@@ -7,7 +7,7 @@ import {
   normalizeAdvisorGoalPreset,
 } from './advisorScoring.js';
 import { filterAdvisorCandidatesByDropItems, normalizeDropItemHridList } from './advisorDropItems.js';
-import { buildNoRngDropCountMap } from './profitEstimator.js';
+import { computeIroncowEfficiencyMetrics, normalizeIroncowDropItemWeights } from './ironcowEfficiency.js';
 import {
   ONE_HOUR,
   RUN_SCOPE_ALL_GROUP_ZONES,
@@ -17,6 +17,8 @@ import {
   toPlayerHrid,
 } from './simulationDomain.js';
 import { clamp, toFiniteNumber } from './utils.js';
+
+const SECONDS_PER_HOUR = 3600;
 
 export const ADVISOR_REFINE_TOP_COUNT_DEFAULT = 8;
 export const ADVISOR_REFINE_ROUNDS_DEFAULT = 20;
@@ -36,6 +38,7 @@ function createDefaultWorkerId(random = Math.random) {
 
 export function normalizeAdvisorFilters(rawFilters = {}) {
   const source = rawFilters != null && typeof rawFilters === 'object' && !Array.isArray(rawFilters) ? rawFilters : {};
+  const dropItemHrids = normalizeDropItemHridList(source.dropItemHrids);
   return {
     includeGroupZones: source.includeGroupZones !== false,
     includeSoloZones: Boolean(source.includeSoloZones),
@@ -55,7 +58,9 @@ export function normalizeAdvisorFilters(rawFilters = {}) {
       ADVISOR_QUICK_ROUNDS_MIN,
       ADVISOR_QUICK_ROUNDS_MAX,
     ),
-    dropItemHrids: normalizeDropItemHridList(source.dropItemHrids),
+    dropItemHrids,
+    // 逐物品权重：只为已选物品保留键，缺失/非法回退 1（见 ironcowEfficiency）。
+    dropItemWeights: normalizeIroncowDropItemWeights(source.dropItemWeights, dropItemHrids),
   };
 }
 
@@ -67,9 +72,16 @@ export function createAdvisorState() {
     // 自定义权重原始输入（用户口径草稿源，G3 2026-09-05）：null = 从未应用过
     // 自定义权重（或旧载荷无此字段），页面草稿回退由归一化 customWeights 回显。
     customWeightInputs: null,
-    ironcowWeights: { dropsPerHour: 0.45, xpPerHour: 0.45, safety: 0.1 },
+    ironcowWeights: { efficiency: 0.35, quantity: 0.35, safety: 0.15, xp: 0.15 },
+    // 铁牛态自动切换到铁牛预设前的原预设（随 advisor 配置落盘，见
+    // simulatorStorage 的 normalizeAdvisorGoalPresetSnapshot）：退出铁牛态时据此
+    // 回退，避免标准模式继续沿用铁牛四维权重（见 AdvisorPage 的 isIroncowGameMode
+    // watch）。落盘是必需的——只存内存会导致刷新后快照丢失、切回标准态无法回退。
+    goalPresetBeforeIroncow: '',
     scannedGoalPreset: '',
     scannedDropItemHrids: [],
+    // 逐物品权重的扫描快照：权重参与效率分母/分子，改动后旧结果即陈旧。
+    scannedDropItemWeights: {},
     dropDataStale: false,
     quickRows: [],
     refinedRows: [],
@@ -136,27 +148,8 @@ export function resolveAdvisorMetricPlayer(selectedPlayers = [], preferredPlayer
   };
 }
 
-// 铁牛模式：对 metric player 计算所选目标物品的期望掉落速率。
-// dropItemHrids 为空时返回零值；非空时用 buildNoRngDropCountMap 取整场
-// 期望数量并按模拟小时折算，dropRatesByItem 固定包含全部所选物品
-//（无掉落记 0），dropsPerHour 为所选物品速率之和。
-function buildAdvisorDropRateMetrics(simResult, metricPlayerHrid, hours, dropItemHrids = []) {
-  const selectedItemHrids = normalizeDropItemHridList(dropItemHrids);
-  const dropRatesByItem = {};
-  if (selectedItemHrids.length === 0 || !simResult) {
-    return { dropsPerHour: 0, dropRatesByItem };
-  }
-
-  const dropCountMap = buildNoRngDropCountMap(simResult, metricPlayerHrid);
-  for (const itemHrid of selectedItemHrids) {
-    dropRatesByItem[itemHrid] = toFiniteNumber(dropCountMap.get(itemHrid), 0) / hours;
-  }
-  const dropsPerHour = selectedItemHrids.reduce(
-    (sum, itemHrid) => sum + toFiniteNumber(dropRatesByItem[itemHrid], 0),
-    0,
-  );
-  return { dropsPerHour, dropRatesByItem };
-}
+// 铁牛模式的掉落速率 / 效率 / 生产工时统一由 ironcowEfficiency 计算
+// （见 summarizeAdvisorTargetResult）：这里不再单独保留旧的 dropRateMetrics 路径。
 
 export function summarizeAdvisorTargetResult(
   simResult,
@@ -164,6 +157,7 @@ export function summarizeAdvisorTargetResult(
   preferredPlayerId,
   pricingOptions = {},
   dropItemHrids = [],
+  dropItemWeights = {},
 ) {
   const playerRows = summarizeResult(simResult, selectedPlayers, pricingOptions);
   const hours = Math.max(1e-9, Number(simResult?.simulatedTime ?? 0) / ONE_HOUR);
@@ -171,12 +165,14 @@ export function summarizeAdvisorTargetResult(
   const metricPlayerHrid = toPlayerHrid(metricPlayer.id);
   const metricRow = playerRows.find((row) => row?.playerHrid === metricPlayerHrid) || playerRows[0] || null;
   const fallbackKillsPerHour = toFiniteNumber(simResult?.encounters, 0) / hours;
-  const { dropsPerHour, dropRatesByItem } = buildAdvisorDropRateMetrics(
+  // 铁牛口径：掉落与消耗都只统计 metric player 本人，保证产出与投入同主体。
+  const efficiencyMetrics = computeIroncowEfficiencyMetrics({
     simResult,
-    metricPlayerHrid,
+    playerHrid: metricPlayerHrid,
     hours,
     dropItemHrids,
-  );
+    dropItemWeights,
+  });
 
   return {
     playerRows,
@@ -186,8 +182,19 @@ export function summarizeAdvisorTargetResult(
     xpPerHour: toFiniteNumber(metricRow?.totalXpPerHour, 0),
     killsPerHour: toFiniteNumber(metricRow?.encountersPerHour, fallbackKillsPerHour),
     deathsPerHour: toFiniteNumber(metricRow?.deathsPerHour, 0),
-    dropsPerHour,
-    dropRatesByItem,
+    dropsPerHour: efficiencyMetrics.dropsPerHour,
+    dropRatesByItem: efficiencyMetrics.dropRatesByItem,
+    dropItemWeights: efficiencyMetrics.dropItemWeights,
+    weightedDropsPerHour: efficiencyMetrics.weightedDropsPerHour,
+    efficiencyPerHour: efficiencyMetrics.efficiencyPerHour,
+    productionSecondsPerHour: efficiencyMetrics.productionSecondsPerHour,
+    foodProductionSecondsPerHour: efficiencyMetrics.foodProductionSecondsPerHour,
+    drinkProductionSecondsPerHour: efficiencyMetrics.drinkProductionSecondsPerHour,
+    productionHoursPerCombatHour: efficiencyMetrics.productionHoursPerCombatHour,
+    totalHoursPerCombatHour: efficiencyMetrics.totalHoursPerCombatHour,
+    consumablesByItem: efficiencyMetrics.consumablesByItem,
+    unproducibleConsumableHrids: efficiencyMetrics.unproducibleConsumableHrids,
+    unresolvedProductionInputHrids: efficiencyMetrics.unresolvedProductionInputHrids,
   };
 }
 
@@ -209,6 +216,30 @@ function normalizeDropRatesByItem(source) {
   return result;
 }
 
+// consumablesByItem 的值是嵌套明细（{ count, secondsPerItem, seconds, category }，
+// 见 ironcowProductionCost.computeIroncowConsumableProduction），不能复用
+// normalizeDropRatesByItem——数值清洗会把整条明细折算成 0，明细被静默抹平。
+function normalizeConsumablesByItem(source) {
+  if (!source || typeof source !== 'object' || Array.isArray(source)) {
+    return {};
+  }
+
+  const result = {};
+  for (const [itemHrid, rawEntry] of Object.entries(source)) {
+    const normalizedHrid = String(itemHrid || '').trim();
+    if (!normalizedHrid || !rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
+      continue;
+    }
+    result[normalizedHrid] = {
+      count: toFiniteNumber(rawEntry.count, 0),
+      secondsPerItem: toFiniteNumber(rawEntry.secondsPerItem, 0),
+      seconds: toFiniteNumber(rawEntry.seconds, 0),
+      category: String(rawEntry.category || '').trim(),
+    };
+  }
+  return result;
+}
+
 export function buildAdvisorBaseRow(candidate, sample) {
   return {
     ...candidate,
@@ -218,12 +249,31 @@ export function buildAdvisorBaseRow(candidate, sample) {
     deathsPerHour: toFiniteNumber(sample?.deathsPerHour, 0),
     dropsPerHour: toFiniteNumber(sample?.dropsPerHour, 0),
     dropRatesByItem: normalizeDropRatesByItem(sample?.dropRatesByItem),
+    dropItemWeights: normalizeDropRatesByItem(sample?.dropItemWeights),
+    weightedDropsPerHour: toFiniteNumber(sample?.weightedDropsPerHour, 0),
+    efficiencyPerHour: toFiniteNumber(sample?.efficiencyPerHour, 0),
+    productionSecondsPerHour: toFiniteNumber(sample?.productionSecondsPerHour, 0),
+    foodProductionSecondsPerHour: toFiniteNumber(sample?.foodProductionSecondsPerHour, 0),
+    drinkProductionSecondsPerHour: toFiniteNumber(sample?.drinkProductionSecondsPerHour, 0),
+    productionHoursPerCombatHour: toFiniteNumber(sample?.productionHoursPerCombatHour, 0),
+    totalHoursPerCombatHour: toFiniteNumber(sample?.totalHoursPerCombatHour, 1),
+    consumablesByItem: normalizeConsumablesByItem(sample?.consumablesByItem),
+    // 无法自给的消耗品（无配方/不可自给的食物饮料）：行上保留供效率列悬浮提示
+    // 标出，履行 ironcowProductionCost「不能静默按 0 工时处理」的契约。
+    unproducibleConsumableHrids: Array.isArray(sample?.unproducibleConsumableHrids)
+      ? [...sample.unproducibleConsumableHrids]
+      : [],
+    unresolvedProductionInputHrids: Array.isArray(sample?.unresolvedProductionInputHrids)
+      ? [...sample.unresolvedProductionInputHrids]
+      : [],
     reasons: [],
     normalizedMetrics: {
       profitPerHour: 0,
       xpPerHour: 0,
       killsPerHour: 0,
       safety: 0,
+      efficiency: 0,
+      quantity: 0,
     },
     finalScore: 0,
     baseFinalScore: 0,
@@ -340,12 +390,58 @@ export function buildAdvisorRowFromRoundMetrics(candidate, roundMetrics = [], op
   const killsSummary = metricSummary?.killsPerHour || {};
   const deathsSummary = metricSummary?.deathsPerHour || {};
   const dropsSummary = metricSummary?.dropsPerHour || {};
+  const weightedDropsSummary = metricSummary?.weightedDropsPerHour || {};
+  const foodProductionSecondsSummary = metricSummary?.foodProductionSecondsPerHour || {};
+  const drinkProductionSecondsSummary = metricSummary?.drinkProductionSecondsPerHour || {};
+  // 效率与生产工时同源派生（2026-11-26 修复）：此前 efficiencyPerHour 取逐轮
+  // robustMean，而 productionHoursPerCombatHour/totalHoursPerCombatHour 取最后一轮，
+  // 多轮/精炼时「战斗 1h + 食物 + 饮料 ≠ 总工时」、效率值也不再等于
+  // weightedDrops / (1 + productionSeconds/3600)，悬浮明细无法验算。这里统一由
+  // 聚合后的食物/饮料秒数与加权掉落量派生，保证工时可加、效率可反推。
+  const weightedDropsPerHour = resolveAdvisorRoundMetricValue(
+    weightedDropsSummary,
+    fallbackSample?.weightedDropsPerHour,
+  );
+  const foodProductionSecondsPerHour = resolveAdvisorRoundMetricValue(
+    foodProductionSecondsSummary,
+    fallbackSample?.foodProductionSecondsPerHour,
+  );
+  const drinkProductionSecondsPerHour = resolveAdvisorRoundMetricValue(
+    drinkProductionSecondsSummary,
+    fallbackSample?.drinkProductionSecondsPerHour,
+  );
+  const productionSecondsPerHour = foodProductionSecondsPerHour + drinkProductionSecondsPerHour;
+  const productionHoursPerCombatHour = productionSecondsPerHour / SECONDS_PER_HOUR;
+  const totalHoursPerCombatHour = 1 + productionHoursPerCombatHour;
+  const efficiencyPerHour = totalHoursPerCombatHour > 0 ? weightedDropsPerHour / totalHoursPerCombatHour : 0;
+  // 评分侧读 metricSummary.robustMean（advisorScoring.resolveMetricSummaryValue），
+  // 只改行值会让展示与评分分家；这里仅统一效率中心值，confidence / robustCv /
+  // sampleCount 等统计量保持逐轮口径不变。
+  const efficiencySummaryEntry = metricSummary?.efficiencyPerHour;
+  if (efficiencySummaryEntry && typeof efficiencySummaryEntry === 'object') {
+    efficiencySummaryEntry.robustMean = efficiencyPerHour;
+  }
   const sample = {
     profitPerHour: resolveAdvisorRoundMetricValue(profitSummary, fallbackSample?.profitPerHour),
     xpPerHour: resolveAdvisorRoundMetricValue(xpSummary, fallbackSample?.xpPerHour),
     killsPerHour: resolveAdvisorRoundMetricValue(killsSummary, fallbackSample?.killsPerHour),
     deathsPerHour: resolveAdvisorRoundMetricValue(deathsSummary, fallbackSample?.deathsPerHour),
     dropsPerHour: resolveAdvisorRoundMetricValue(dropsSummary, fallbackSample?.dropsPerHour),
+    efficiencyPerHour,
+    weightedDropsPerHour,
+    productionSecondsPerHour,
+    foodProductionSecondsPerHour,
+    drinkProductionSecondsPerHour,
+    productionHoursPerCombatHour,
+    totalHoursPerCombatHour,
+    dropItemWeights: normalizeDropRatesByItem(fallbackSample?.dropItemWeights),
+    consumablesByItem: normalizeConsumablesByItem(fallbackSample?.consumablesByItem),
+    unproducibleConsumableHrids: Array.isArray(fallbackSample?.unproducibleConsumableHrids)
+      ? [...fallbackSample.unproducibleConsumableHrids]
+      : [],
+    unresolvedProductionInputHrids: Array.isArray(fallbackSample?.unresolvedProductionInputHrids)
+      ? [...fallbackSample.unresolvedProductionInputHrids]
+      : [],
     dropRatesByItem: aggregateAdvisorDropRatesByItem(safeRounds),
   };
 

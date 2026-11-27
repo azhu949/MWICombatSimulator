@@ -5,7 +5,7 @@
     :aria-label="ariaLabel"
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <TabsList class="grid h-auto w-full gap-1 border-0 bg-transparent p-0 md:grid-cols-3">
+    <TabsList :class="['grid h-auto w-full gap-1 border-0 bg-transparent p-0', tabsGridClass]">
       <TabsTrigger
         v-for="tab in tabs"
         :key="tab.value"
@@ -22,9 +22,10 @@
 </template>
 
 <script setup>
+import { computed } from 'vue';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs/index.js';
 
-defineProps({
+const props = defineProps({
   modelValue: {
     type: String,
     required: true,
@@ -38,6 +39,10 @@ defineProps({
     default: '',
   },
 });
+
+// 分页按钮列数随实际分页数收缩：铁牛态只有「基础设置 / 战斗属性」两页，
+// 固定三列会在右侧留出一整格空档（与首页主体单列布局不合）。
+const tabsGridClass = computed(() => (props.tabs.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'));
 
 defineEmits(['update:modelValue']);
 </script>

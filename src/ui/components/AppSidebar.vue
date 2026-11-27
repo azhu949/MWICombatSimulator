@@ -25,10 +25,10 @@
     </div>
 
     <nav class="min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="Primary navigation">
-      <!-- 铁牛模式（全局）：模拟器功能尚未开发——分组导航整体不渲染，
-           仅保留底部三个通用入口（补丁说明 / GitHub / 反馈）。 -->
+      <!-- 铁牛模式：只保留「首页」（玩家数据导入入口）与「刷图推荐」，
+           底部三个通用入口（补丁说明 / GitHub / 反馈）照常显示。 -->
       <!-- 折叠态（桌面图标模式）：保持原平面图标列表，不渲染手风琴。 -->
-      <template v-if="!ironcowMode && collapsed">
+      <template v-if="collapsed">
         <div v-for="group in navigationGroups" :key="group.id" class="mb-4 last:mb-0">
           <div class="space-y-1">
             <RouterLink
@@ -46,7 +46,7 @@
         </div>
       </template>
       <!-- 展开态（桌面展开 + 移动端抽屉，两者 collapsed 恒为 false）：手风琴分组导航。 -->
-      <Accordion v-if="!ironcowMode && !collapsed" type="multiple" v-model:model-value="expandedGroups">
+      <Accordion v-if="!collapsed" type="multiple" v-model:model-value="expandedGroups">
         <AccordionItem v-for="group in navigationGroups" :key="group.id" :value="group.id" class="border-b-0">
           <!-- 当前分组：收起时组内高亮链接随 content 卸载（reka Presence），trigger 上的
                aria-current 让「我在哪个分组」在收起状态下仍可被识别。 -->
@@ -262,6 +262,18 @@ const navigationGroups = computed(() => {
       label: t(entry.meta.navLabelKey, entry.meta.navLabel),
       icon: iconByRoute[entry.name],
     }));
+
+  // 铁牛模式：第一期只开放「首页」（数据导入入口）与「刷图推荐」——导航只保留
+  // 这两个入口，避免把尚未按铁牛口径接入的页面暴露出来（点击后会落到筹备中空态）。
+  if (props.ironcowMode) {
+    return [
+      {
+        id: 'simulation',
+        label: groupLabels.value.simulation,
+        items: items.filter((item) => item.name === 'home' || item.name === 'advisor'),
+      },
+    ];
+  }
 
   return ['simulation', 'tools', 'support'].map((id) => ({
     id,

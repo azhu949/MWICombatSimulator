@@ -21,7 +21,7 @@
       <!-- 资产分徽章：位于名称输入框外侧，绝不写入 player.name（可编辑字段）。
            悬停显示四分项摘要；点击打开可复制明细面板（Teleport 到 body，见下方）。 -->
       <span
-        v-if="player.assetScore"
+        v-if="showAssetScore && player.assetScore"
         :ref="(el) => setAssetScoreBadgeRef(player.id, el)"
         class="shrink-0 cursor-pointer select-none rounded bg-primary/10 px-1 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-primary"
         :aria-label="t('common:vue.home.assetScoreTitle', 'Gear Score')"
@@ -94,6 +94,8 @@ import {
 const props = defineProps({
   players: { type: Array, default: () => [] },
   activePlayerId: { type: [String, Number], default: '' },
+  // 铁牛模式不涉及金币市场：资产分快照可能残留标准态的旧值，按模式显式关闭徽章渲染。
+  showAssetScore: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['select-player']);

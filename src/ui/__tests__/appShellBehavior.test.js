@@ -44,6 +44,12 @@ function createTestRouter() {
         meta: { navLabelKey: 'multiResults', navLabel: 'Multi-round', navGroup: 'support', navOrder: 4 },
       },
       {
+        path: '/advisor',
+        name: 'advisor',
+        component: EmptyPage,
+        meta: { navLabelKey: 'advisor', navLabel: 'Advisor', navGroup: 'simulation', navOrder: 5 },
+      },
+      {
         path: '/patch-notes',
         name: 'patch-notes',
         component: EmptyPage,
@@ -157,7 +163,7 @@ describe('application shell behavior', () => {
     expect(wrapper.findAll('a').some((link) => link.text().includes('Queue'))).toBe(false);
   });
 
-  it('hides the grouped navigation but keeps the bottom utility entries in ironcow mode', async () => {
+  it('keeps the home and advisor entries in ironcow mode and keeps the bottom utility entries', async () => {
     const router = createTestRouter();
     await router.push('/home');
     await router.isReady();
@@ -170,10 +176,13 @@ describe('application shell behavior', () => {
       { global: { plugins: [router] }, attachTo: document.body },
     );
 
-    // 铁牛模式（模拟器功能尚未开发）：分组导航整体不渲染……
-    expect(wrapper.findAll('a').some((link) => link.text().includes('Home'))).toBe(false);
+    // 铁牛模式第一期开放「首页」（数据导入入口）与「刷图推荐」：导航只保留这两个
+    // 入口，其余页面不渲染（点击后会落到筹备中空态，因此不暴露）。
+    expect(wrapper.findAll('a').some((link) => link.text().includes('Home'))).toBe(true);
+    expect(wrapper.findAll('a').some((link) => link.text().includes('Advisor'))).toBe(true);
     expect(wrapper.findAll('a').some((link) => link.text().includes('Queue'))).toBe(false);
-    // ……仅保留底部三个通用入口（补丁说明 / GitHub / 反馈）。
+    expect(wrapper.findAll('a').some((link) => link.text().includes('Enhancement'))).toBe(false);
+    // ……底部三个通用入口（补丁说明 / GitHub / 反馈）照常保留。
     expect(wrapper.findAll('a').some((link) => link.text().includes('Patch Notes'))).toBe(true);
     expect(wrapper.findAll('a').some((link) => link.text().includes('GitHub'))).toBe(true);
     expect(wrapper.text()).toContain('Feedback');

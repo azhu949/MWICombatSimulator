@@ -16,6 +16,16 @@
                 )
               }}
             </p>
+            <!-- 铁牛态顶栏战斗工具栏整条隐藏，运行入口必须落在页面内。 -->
+            <div v-if="isIroncowGameMode" class="flex flex-wrap items-center gap-2 pt-1">
+              <button type="button" class="button-primary" :disabled="isRunning" @click="runAdvisor()">
+                {{ isRunning ? t('common:advisor.running', 'Scanning...') : t('common:advisor.run', 'Run Advisor') }}
+              </button>
+              <button v-if="isRunning" type="button" class="button-secondary" @click="simulator.stopAdvisorScan()">
+                {{ t('common:advisor.stop', 'Stop Advisor') }}
+              </button>
+              <span v-if="isRunning" class="text-xs text-muted-foreground">{{ runtimeStatusText }}</span>
+            </div>
             <DisclosurePanel
               :title="t('common:advisor.scoreExplainTitle', 'How the Composite Score and Confidence are computed')"
               class="max-w-3xl"
@@ -108,7 +118,7 @@
                       {{
                         t(
                           'common:advisor.scoreExplainIroncow1',
-                          'Iron Cow mode rates targets on drops, XP, and safety: the drops dimension compares the expected per-hour count of your selected items across all candidates, and profit does not affect the score.',
+                          'Iron Cow mode cannot use the player market, so the goal is item throughput per hour of your own time: weighted drops divided by combat time plus the production time of the food and drinks consumed (recursively down to raw materials). Loot-only ingredients count as 0 production time because they already come from combat.',
                         )
                       }}
                     </li>
@@ -116,7 +126,7 @@
                       {{
                         t(
                           'common:advisor.scoreExplainIroncow2',
-                          'The Iron Cow drops/XP/safety weights must sum to 1, otherwise they are not applied.',
+                          'Four weights (efficiency / quantity / safety / XP) must sum to 1, otherwise they are not applied. Per-item weights only rescale the weighted drops of that item.',
                         )
                       }}
                     </li>
@@ -128,7 +138,9 @@
               <span class="rounded-md border border-border bg-muted/40 px-2.5 py-1">{{ selectedPlayersLabel }}</span>
               <span class="rounded-md border border-border bg-muted/40 px-2.5 py-1">{{ metricPlayerLabel }}</span>
               <span class="rounded-md border border-border bg-muted/40 px-2.5 py-1">{{ runtimeStatusText }}</span>
-              <span class="rounded-md border border-border bg-muted/40 px-2.5 py-1">{{ pricingModeText }}</span>
+              <span v-if="!isIroncowGameMode" class="rounded-md border border-border bg-muted/40 px-2.5 py-1">{{
+                pricingModeText
+              }}</span>
             </div>
           </div>
         </div>
@@ -190,7 +202,7 @@
                 {{ t('common:advisor.weightSumLabel', 'Weight sum') }}: {{ ironcowWeightSumText }}
               </p>
               <p v-if="!ironcowWeightSumValid" class="text-xs font-medium text-destructive" role="alert">
-                {{ t('common:advisor.weightSumError', 'The three weights must sum to 1') }}
+                {{ t('common:advisor.weightSumError', 'The four weights must sum to 1') }}
               </p>
               <!-- 摘要恒显上次已应用的合法权重（非法输入不应用时与草稿行不一致，即“沿用上次合法权重”的直观提示）。 -->
               <p class="text-xs text-muted-foreground">
@@ -328,39 +340,53 @@
                 data-advisor-drop-item-search
               />
             </div>
-            <!-- 已选物品 chips：点击即移除（X 图标 + 悬停变红作删除暗示）。 -->
+            <!-- 已选物品 chips：名称/图标点击移除（X 图标作删除暗示），右侧数字框为该物品
+                 在「加权产出」里的权重（默认 1，越大越优先）。 -->
             <div v-if="selectedDropItemEntries.length > 0" class="mt-3 flex flex-wrap items-center gap-1.5">
-              <button
+              <span
                 v-for="entry in selectedDropItemEntries"
                 :key="entry.itemHrid"
-                type="button"
-                class="group inline-flex max-w-64 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs text-primary transition hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed"
-                :class="[
-                  entry.outOfRange
-                    ? 'border-border bg-muted/50 text-muted-foreground line-through opacity-70 hover:border-destructive/50'
-                    : '',
-                  isRunning ? 'pointer-events-none cursor-not-allowed opacity-60' : '',
-                ]"
-                :disabled="isRunning"
-                :title="
-                  entry.outOfRange
-                    ? t('common:advisor.dropItemOutOfRange', 'This item is outside the current scan scope')
-                    : ''
-                "
-                :data-advisor-drop-item-out-of-range="entry.outOfRange ? 'true' : undefined"
-                @click="removeSelectedDropItem(entry.itemHrid)"
+                class="inline-flex max-w-72 items-center gap-1 rounded-full border border-primary/30 bg-primary/10 pl-2.5 pr-1 py-0.5 text-xs text-primary"
+                :class="entry.outOfRange ? 'border-border bg-muted/50 text-muted-foreground' : ''"
               >
-                <svg
-                  v-if="dropItemIconVisible(entry.itemHrid)"
-                  class="h-3.5 w-3.5 shrink-0"
-                  viewBox="0 0 50 50"
-                  aria-hidden="true"
+                <button
+                  type="button"
+                  class="group inline-flex min-w-0 items-center gap-1.5 py-0.5 transition hover:text-destructive disabled:cursor-not-allowed"
+                  :class="isRunning ? 'pointer-events-none cursor-not-allowed opacity-60' : ''"
+                  :disabled="isRunning"
+                  :title="
+                    entry.outOfRange
+                      ? t('common:advisor.dropItemOutOfRange', 'This item is outside the current scan scope')
+                      : t('common:advisor.dropItemsClear', 'Clear')
+                  "
+                  :data-advisor-drop-item-out-of-range="entry.outOfRange ? 'true' : undefined"
+                  @click="removeSelectedDropItem(entry.itemHrid)"
                 >
-                  <use :href="itemIconHref(entry.itemHrid)"></use>
-                </svg>
-                <span class="truncate">{{ entry.name }}</span>
-                <X class="h-3 w-3 shrink-0 opacity-60 transition group-hover:opacity-100" aria-hidden="true" />
-              </button>
+                  <svg
+                    v-if="dropItemIconVisible(entry.itemHrid)"
+                    class="h-3.5 w-3.5 shrink-0"
+                    viewBox="0 0 50 50"
+                    aria-hidden="true"
+                  >
+                    <use :href="itemIconHref(entry.itemHrid)"></use>
+                  </svg>
+                  <span class="truncate">{{ entry.name }}</span>
+                  <X class="h-3 w-3 shrink-0 opacity-60 transition group-hover:opacity-100" aria-hidden="true" />
+                </button>
+                <input
+                  type="number"
+                  min="0.1"
+                  max="1000"
+                  step="0.1"
+                  class="w-14 shrink-0 rounded-full border border-primary/30 bg-background/70 px-1.5 py-0.5 text-center text-[11px] text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60"
+                  :value="dropItemWeightValue(entry.itemHrid)"
+                  :disabled="isRunning || runtime?.scanInFlight"
+                  :aria-label="t('common:advisor.dropItemWeight', 'Item weight')"
+                  data-advisor-drop-item-weight
+                  @click.stop
+                  @change="(event) => onDropItemWeightChange(entry.itemHrid, event)"
+                />
+              </span>
             </div>
             <!-- 候选物品：自适应多列卡片网格，选中行整卡高亮（checkbox 视觉隐藏但保留键盘可达）。 -->
             <div
@@ -450,25 +476,37 @@
                 <p class="text-muted-foreground">
                   {{
                     isIroncowGoal
-                      ? t('common:advisor.dropsPerHour', 'Drops/h')
+                      ? t('common:advisor.efficiencyPerHour', 'Efficiency')
                       : t('common:advisor.dailyProfit', 'Daily Profit')
                   }}
                 </p>
                 <p class="mt-1 text-sm text-foreground">
                   {{
                     isIroncowGoal
-                      ? formatDropRate(card.row.dropsPerHour)
+                      ? formatDropRate(card.row.efficiencyPerHour)
                       : formatAdvisorDailyProfitValue(card.row.profitPerHour)
                   }}
                 </p>
               </div>
               <div class="rounded-md border border-border bg-muted/40 px-3 py-2">
-                <p class="text-muted-foreground">{{ t('common:advisor.xpPerHour', 'XP/h') }}</p>
-                <p class="mt-1 text-sm text-foreground">{{ formatAdvisorCompactValue(card.row.xpPerHour) }}</p>
+                <p class="text-muted-foreground">
+                  {{
+                    isIroncowGoal
+                      ? t('common:advisor.weightedDropsPerHour', 'Weighted Drops/h')
+                      : t('common:advisor.xpPerHour', 'XP/h')
+                  }}
+                </p>
+                <p class="mt-1 text-sm text-foreground">
+                  {{
+                    isIroncowGoal
+                      ? formatDropRate(card.row.weightedDropsPerHour)
+                      : formatAdvisorCompactValue(card.row.xpPerHour)
+                  }}
+                </p>
               </div>
             </div>
             <button
-              v-if="card.row"
+              v-if="card.row && !isIroncowGameMode"
               type="button"
               class="button-secondary mt-3 w-full justify-center"
               @click="applyToHome(card.row)"
@@ -530,17 +568,36 @@
               {{ t('common:advisor.difficulty', 'Difficulty')
               }}<span class="ml-0.5">{{ advisorSortIndicator('difficulty') }}</span>
             </TableHead>
-            <TableHead class="cursor-pointer select-none px-2 py-3" @click="toggleAdvisorSort('profitPerHour')">
+            <!-- 铁牛模式不使用玩家市场：每日收益（金币口径）列整列隐藏（表头与单元格两处条件必须一致）。 -->
+            <TableHead
+              v-if="!isIroncowGameMode"
+              class="cursor-pointer select-none px-2 py-3"
+              @click="toggleAdvisorSort('profitPerHour')"
+            >
               {{ t('common:advisor.dailyProfit', 'Daily Profit')
               }}<span class="ml-0.5">{{ advisorSortIndicator('profitPerHour') }}</span>
             </TableHead>
             <TableHead
               v-if="isIroncowGoal"
               class="cursor-pointer select-none px-2 py-3"
-              @click="toggleAdvisorSort('dropsPerHour')"
+              :title="
+                t(
+                  'common:advisor.efficiencyColumnHint',
+                  'Weighted drops per hour of combat plus the time needed to produce the food and drinks consumed',
+                )
+              "
+              @click="toggleAdvisorSort('efficiencyPerHour')"
             >
-              {{ t('common:advisor.dropsPerHour', 'Drops/h')
-              }}<span class="ml-0.5">{{ advisorSortIndicator('dropsPerHour') }}</span>
+              {{ t('common:advisor.efficiencyPerHour', 'Efficiency')
+              }}<span class="ml-0.5">{{ advisorSortIndicator('efficiencyPerHour') }}</span>
+            </TableHead>
+            <TableHead
+              v-if="isIroncowGoal"
+              class="cursor-pointer select-none px-2 py-3"
+              @click="toggleAdvisorSort('weightedDropsPerHour')"
+            >
+              {{ t('common:advisor.weightedDropsPerHour', 'Weighted Drops/h')
+              }}<span class="ml-0.5">{{ advisorSortIndicator('weightedDropsPerHour') }}</span>
             </TableHead>
             <TableHead v-if="isIroncowGoal" class="px-2 py-3">
               {{ t('common:advisor.dropItemsColumn', 'Drop Items') }}
@@ -580,7 +637,7 @@
               <div class="font-medium text-foreground">{{ getTargetLabel(row) }}</div>
             </TableCell>
             <TableCell class="px-2 py-3 text-foreground/85">{{ getDifficultyLabel(row) }}</TableCell>
-            <TableCell class="px-2 py-3 text-foreground">
+            <TableCell v-if="!isIroncowGameMode" class="px-2 py-3 text-foreground">
               <span
                 :class="
                   Number(row.profitPerHour) === maxAdvisorRowMetrics.profitPerHour
@@ -594,13 +651,28 @@
             <TableCell v-if="isIroncowGoal" class="px-2 py-3 text-foreground">
               <span
                 :class="
-                  Number(row.dropsPerHour) === maxAdvisorRowMetrics.dropsPerHour
+                  Number(row.efficiencyPerHour) === maxAdvisorRowMetrics.efficiencyPerHour
+                    ? maxMetricValueClass
+                    : metricValueClass
+                "
+                :title="getEfficiencyCellTitle(row)"
+              >
+                {{ formatDropRate(row.efficiencyPerHour) }}
+              </span>
+              <p class="mt-1 text-[11px] text-muted-foreground" :title="getEfficiencyCellTitle(row)">
+                {{ formatProductionHours(row) }}
+              </p>
+            </TableCell>
+            <TableCell v-if="isIroncowGoal" class="px-2 py-3 text-foreground">
+              <span
+                :class="
+                  Number(row.weightedDropsPerHour) === maxAdvisorRowMetrics.weightedDropsPerHour
                     ? maxMetricValueClass
                     : metricValueClass
                 "
                 :title="getDropsCellTitle(row)"
               >
-                {{ formatDropRate(row.dropsPerHour) }}
+                {{ formatDropRate(row.weightedDropsPerHour) }}
               </span>
             </TableCell>
             <TableCell v-if="isIroncowGoal" class="px-2 py-3">
@@ -689,7 +761,7 @@
                 </span>
               </div>
             </TableCell>
-            <TableCell class="px-2 py-3 text-right">
+            <TableCell v-if="!isIroncowGameMode" class="px-2 py-3 text-right">
               <button type="button" class="button-secondary" @click="applyToHome(row)">
                 {{ t('common:advisor.applyToHome', 'Apply to Home') }}
               </button>
@@ -757,6 +829,8 @@ import {
   resolveAdvisorWeights,
 } from '../../services/advisorScoring.js';
 import { buildAdvisorDropItemOptions } from '../../services/advisorDropItems.js';
+import { GAME_MODE_IRONCOW } from '../../services/gameMode.js';
+import { normalizeIroncowDropItemWeight } from '../../services/ironcowEfficiency.js';
 import { ensureItemIconSymbols, hasItemIconSymbol, itemIconHref } from '../../services/itemIconSprite.js';
 import { useGameDataText } from '../composables/useGameDataText.js';
 import { useI18nText } from '../composables/useI18nText.js';
@@ -775,14 +849,21 @@ const metricValueClass = 'inline-flex items-center rounded-md border border-tran
 
 const maxMetricValueClass = `${metricValueClass} border-primary/40 bg-primary/10 font-semibold text-primary shadow-sm`;
 
-const presetOptions = computed(() => [
-  { value: ADVISOR_GOAL_PRESET_BALANCED, label: t('common:advisor.presetBalanced', 'Balanced') },
-  { value: ADVISOR_GOAL_PRESET_PROFIT, label: t('common:advisor.presetProfit', 'Profit') },
-  { value: ADVISOR_GOAL_PRESET_XP, label: t('common:advisor.presetXp', 'XP') },
-  { value: ADVISOR_GOAL_PRESET_SAFE, label: t('common:advisor.presetSafe', 'Safe') },
-  { value: ADVISOR_GOAL_PRESET_CUSTOM, label: t('common:advisor.presetCustom', 'Custom') },
-  { value: ADVISOR_GOAL_PRESET_IRONCOW, label: t('common:advisor.presetIroncow', 'Iron Cow') },
-]);
+// 全局铁牛模式：第一期只开放本页，且强制使用「铁牛」评分口径（其它预设按
+// 市场价/收益计算，在铁牛下没有意义）。铁牛态只渲染铁牛预设按钮。
+const isIroncowGameMode = computed(() => simulator.gameMode === GAME_MODE_IRONCOW);
+
+const presetOptions = computed(() => {
+  const options = [
+    { value: ADVISOR_GOAL_PRESET_BALANCED, label: t('common:advisor.presetBalanced', 'Balanced') },
+    { value: ADVISOR_GOAL_PRESET_PROFIT, label: t('common:advisor.presetProfit', 'Profit') },
+    { value: ADVISOR_GOAL_PRESET_XP, label: t('common:advisor.presetXp', 'XP') },
+    { value: ADVISOR_GOAL_PRESET_SAFE, label: t('common:advisor.presetSafe', 'Safe') },
+    { value: ADVISOR_GOAL_PRESET_CUSTOM, label: t('common:advisor.presetCustom', 'Custom') },
+    { value: ADVISOR_GOAL_PRESET_IRONCOW, label: t('common:advisor.presetIroncow', 'Iron Cow') },
+  ];
+  return isIroncowGameMode.value ? options.filter((option) => option.value === ADVISOR_GOAL_PRESET_IRONCOW) : options;
+});
 
 const customInputFields = computed(() => [
   { key: 'profitPerHour', label: t('common:advisor.dailyProfit', 'Daily Profit') },
@@ -790,9 +871,10 @@ const customInputFields = computed(() => [
 ]);
 
 const ironcowInputFields = computed(() => [
+  { key: 'efficiency', label: t('common:advisor.efficiencyPerHour', 'Efficiency') },
+  { key: 'quantity', label: t('common:advisor.weightedDropsPerHour', 'Weighted Drops/h') },
   { key: 'safety', label: t('common:advisor.safety', 'Safety') },
-  { key: 'dropsPerHour', label: t('common:advisor.dropsPerHour', 'Drops/h') },
-  { key: 'xpPerHour', label: t('common:advisor.xpPerHour', 'XP/h') },
+  { key: 'xp', label: t('common:advisor.xpPerHour', 'XP/h') },
 ]);
 
 const isCustomGoal = computed(() => simulator.advisor.goalPreset === ADVISOR_GOAL_PRESET_CUSTOM);
@@ -837,9 +919,10 @@ function onCustomWeightChange() {
 const summaryWeightFields = computed(() => {
   if (isIroncowGoal.value) {
     return [
-      { key: 'dropsPerHour', label: t('common:advisor.dropsPerHour', 'Drops/h') },
-      { key: 'xpPerHour', label: t('common:advisor.xpPerHour', 'XP/h') },
+      { key: 'efficiency', label: t('common:advisor.efficiencyPerHour', 'Efficiency') },
+      { key: 'quantity', label: t('common:advisor.weightedDropsPerHour', 'Weighted Drops/h') },
       { key: 'safety', label: t('common:advisor.safety', 'Safety') },
+      { key: 'xp', label: t('common:advisor.xpPerHour', 'XP/h') },
     ];
   }
   return [
@@ -857,6 +940,7 @@ const filterDraft = reactive({
   refineRounds: 20,
   quickRounds: 3,
   dropItemHrids: [],
+  dropItemWeights: {},
 });
 
 const customWeightDraft = reactive({
@@ -865,11 +949,12 @@ const customWeightDraft = reactive({
   safety: 0.1,
 });
 
-// 铁牛三维权重草稿：安全性 / 掉落 / 经验，应用前由 UI 校验三者之和恰为 1。
+// 铁牛四维权重草稿：效率 / 数量 / 安全 / 经验，应用前由 UI 校验四者之和恰为 1。
 const ironcowWeightDraft = reactive({
-  dropsPerHour: 0.45,
-  xpPerHour: 0.45,
-  safety: 0.1,
+  efficiency: 0.35,
+  quantity: 0.35,
+  safety: 0.15,
+  xp: 0.15,
 });
 
 function roundTo(value, digits = 2) {
@@ -905,18 +990,14 @@ function syncCustomWeightDraft(source, verbatim = false) {
 // store 值恒为有限数（服务层已清洗），非法/缺失字段保留草稿旧值。
 function syncIroncowWeightDraft(source) {
   const safeSource = source || {};
-  const dropsValue = Number(safeSource.dropsPerHour ?? ironcowWeightDraft.dropsPerHour);
-  const xpValue = Number(safeSource.xpPerHour ?? ironcowWeightDraft.xpPerHour);
-  const safetyValue = Number(safeSource.safety ?? ironcowWeightDraft.safety);
-  if (Number.isFinite(dropsValue)) {
-    ironcowWeightDraft.dropsPerHour = dropsValue;
-  }
-  if (Number.isFinite(xpValue)) {
-    ironcowWeightDraft.xpPerHour = xpValue;
-  }
-  if (Number.isFinite(safetyValue)) {
-    ironcowWeightDraft.safety = safetyValue;
-  }
+  const readWeight = (key) => {
+    const incoming = Number(safeSource[key] ?? ironcowWeightDraft[key]);
+    return Number.isFinite(incoming) ? incoming : ironcowWeightDraft[key];
+  };
+  ironcowWeightDraft.efficiency = readWeight('efficiency');
+  ironcowWeightDraft.quantity = readWeight('quantity');
+  ironcowWeightDraft.safety = readWeight('safety');
+  ironcowWeightDraft.xp = readWeight('xp');
 }
 
 function syncFilterDraft(source) {
@@ -928,6 +1009,10 @@ function syncFilterDraft(source) {
   filterDraft.refineRounds = Number(safeSource.refineRounds ?? filterDraft.refineRounds);
   filterDraft.quickRounds = Number(safeSource.quickRounds ?? filterDraft.quickRounds);
   filterDraft.dropItemHrids = Array.isArray(safeSource.dropItemHrids) ? [...safeSource.dropItemHrids] : [];
+  filterDraft.dropItemWeights =
+    safeSource.dropItemWeights && typeof safeSource.dropItemWeights === 'object'
+      ? { ...safeSource.dropItemWeights }
+      : {};
 }
 
 watch(
@@ -1047,6 +1132,13 @@ function applyDropItemSelection(nextHrids) {
     return false;
   }
   filterDraft.dropItemHrids = [...cleanHrids];
+  // 同步逐物品权重：新增物品默认 1，被移除物品的权重一并丢弃（服务层也会按
+  // dropItemHrids 过滤，这里保持草稿与落盘口径一致）。
+  const nextWeights = {};
+  for (const hrid of cleanHrids) {
+    nextWeights[hrid] = normalizeIroncowDropItemWeight(filterDraft.dropItemWeights?.[hrid]);
+  }
+  filterDraft.dropItemWeights = nextWeights;
   // 必须提交整份 filterDraft（与 runAdvisor 同形态），而非仅 dropItemHrids 补丁：
   // updateAdvisorFilters 会用「旧 store filters + patch」整体替换 filters，页面对
   // store filters 的深度 watch 随即回声 syncFilterDraft(store 值)——只传补丁会把
@@ -1075,6 +1167,42 @@ function setDropItemSelected(itemHrid, selected, event) {
 
 function removeSelectedDropItem(itemHrid) {
   applyDropItemSelection(selectedDropItemHrids.value.filter((hrid) => hrid !== itemHrid));
+}
+
+// 逐物品权重：默认 1，越大表示该物品在「加权产出 / 效率」里越重要。
+// 权重参与扫描时的效率计算，改动后沿用同一次 updateAdvisorFilters 落盘，
+// 旧结果会被 dropDataStale 标记（提示重新扫描），不清空用户已有结果。
+function dropItemWeightValue(itemHrid) {
+  return normalizeIroncowDropItemWeight(filterDraft.dropItemWeights?.[itemHrid]);
+}
+
+function onDropItemWeightChange(itemHrid, event) {
+  // 冻结条件与 requestDropItemSelection / store updateAdvisorFilters 同口径：
+  // scanInFlight 覆盖首扫动态导入窗口（isRunning 尚未置位）与停止后 worker
+  // 收尾期（isRunning 已复位）。store 在窗口内静默拒绝写入且不置 dropDataStale，
+  // 因此这里必须拒绝并把输入框回滚到当前生效值，避免「显示新值但实际未落盘」
+  // 的静默丢失（与掉落物品选择路径的 DOM 回滚同口径）。
+  if (isRunning.value || runtime.value?.scanInFlight) {
+    if (event?.target) {
+      event.target.value = String(dropItemWeightValue(itemHrid));
+    }
+    return;
+  }
+  const rawValue = event?.target?.value;
+  const numeric = Number(rawValue);
+  // 清空/非法/非正数一律回滚显示到当前生效值，不写入 0 权重。
+  if (rawValue == null || String(rawValue).trim() === '' || !Number.isFinite(numeric) || numeric <= 0) {
+    if (event?.target) {
+      event.target.value = String(dropItemWeightValue(itemHrid));
+    }
+    return;
+  }
+  const weight = normalizeIroncowDropItemWeight(numeric);
+  filterDraft.dropItemWeights = { ...filterDraft.dropItemWeights, [itemHrid]: weight };
+  simulator.updateAdvisorFilters({ ...filterDraft });
+  if (event?.target) {
+    event.target.value = String(weight);
+  }
 }
 
 function clearSelectedDropItems() {
@@ -1205,6 +1333,8 @@ const maxAdvisorRowMetrics = computed(() => {
   let maxXpPerHour = null;
   let maxKillsPerHour = null;
   let maxDropsPerHour = null;
+  let maxEfficiencyPerHour = null;
+  let maxWeightedDropsPerHour = null;
 
   for (const row of rows) {
     const profitPerHour = Number(row?.profitPerHour);
@@ -1226,6 +1356,22 @@ const maxAdvisorRowMetrics = computed(() => {
     if (Number.isFinite(dropsPerHour) && (maxDropsPerHour == null || dropsPerHour > maxDropsPerHour)) {
       maxDropsPerHour = dropsPerHour;
     }
+
+    const efficiencyPerHour = Number(row?.efficiencyPerHour);
+    if (
+      Number.isFinite(efficiencyPerHour) &&
+      (maxEfficiencyPerHour == null || efficiencyPerHour > maxEfficiencyPerHour)
+    ) {
+      maxEfficiencyPerHour = efficiencyPerHour;
+    }
+
+    const weightedDropsPerHour = Number(row?.weightedDropsPerHour);
+    if (
+      Number.isFinite(weightedDropsPerHour) &&
+      (maxWeightedDropsPerHour == null || weightedDropsPerHour > maxWeightedDropsPerHour)
+    ) {
+      maxWeightedDropsPerHour = weightedDropsPerHour;
+    }
   }
 
   return {
@@ -1233,6 +1379,8 @@ const maxAdvisorRowMetrics = computed(() => {
     xpPerHour: maxXpPerHour,
     killsPerHour: maxKillsPerHour,
     dropsPerHour: maxDropsPerHour,
+    efficiencyPerHour: maxEfficiencyPerHour,
+    weightedDropsPerHour: maxWeightedDropsPerHour,
   };
 });
 
@@ -1246,6 +1394,8 @@ const ADVISOR_SORT_COLUMN_KEYS = [
   'difficulty',
   'profitPerHour',
   'dropsPerHour',
+  'efficiencyPerHour',
+  'weightedDropsPerHour',
   'xpPerHour',
   'killsPerHour',
   'deathsPerHour',
@@ -1264,6 +1414,8 @@ function resolveAdvisorSortValue(row, columnKey) {
       return Number(row?.difficultyTier);
     case 'profitPerHour':
     case 'dropsPerHour':
+    case 'efficiencyPerHour':
+    case 'weightedDropsPerHour':
     case 'xpPerHour':
     case 'killsPerHour':
     case 'deathsPerHour':
@@ -1432,6 +1584,8 @@ function getTopCardTitle(titleKey) {
     best_xp: t('common:advisor.bestXp', 'Best XP'),
     safest: t('common:advisor.safest', 'Safest'),
     best_drops: t('common:advisor.bestDrops', 'Best Drops'),
+    best_efficiency: t('common:advisor.bestEfficiency', 'Best Efficiency'),
+    best_quantity: t('common:advisor.bestQuantity', 'Best Quantity'),
   };
   return titleMap[titleKey] || titleKey;
 }
@@ -1468,20 +1622,69 @@ function getReasonLabel(reason) {
     safest: t('common:advisor.reasonSafest', 'Safest'),
     top_pick: t('common:advisor.reasonTopPick', 'Top Pick'),
     top_drops: t('common:advisor.reasonTopDrops', 'Top Drops'),
+    top_efficiency: t('common:advisor.reasonTopEfficiency', 'Top Efficiency'),
+    top_quantity: t('common:advisor.reasonTopQuantity', 'Top Quantity'),
     validated: t('common:advisor.reasonValidated', 'Validated'),
   };
   return reasonMap[reason] || reason;
 }
 
-// 「掉落/h」列的原生 title 提示：分物品明细（本地化名称 + 各自每小时数量，多行）。
+// 「加权产出/h」列的原生 title 提示：分物品明细（本地化名称 ×权重: 每小时数量）。
 function getDropsCellTitle(row) {
   const dropRatesByItem = row?.dropRatesByItem;
   if (!dropRatesByItem || typeof dropRatesByItem !== 'object' || Array.isArray(dropRatesByItem)) {
     return '';
   }
+  const weights = row?.dropItemWeights && typeof row.dropItemWeights === 'object' ? row.dropItemWeights : {};
   return Object.entries(dropRatesByItem)
-    .map(([itemHrid, rate]) => `${getItemName(itemHrid, itemHrid)}: ${formatDropRate(rate)}/h`)
+    .map(([itemHrid, rate]) => {
+      const weight = Number(weights[itemHrid] ?? 1);
+      return `${getItemName(itemHrid, itemHrid)} ×${formatDropRate(weight)}: ${formatDropRate(rate)}/h`;
+    })
     .join('\n');
+}
+
+// 效率列副标题：每 1 小时战斗需要额外投入多少小时生产食物/饮料。
+function formatProductionHours(row) {
+  const hours = Number(row?.productionHoursPerCombatHour);
+  if (!Number.isFinite(hours) || hours <= 0) {
+    return t('common:advisor.productionHoursNone', 'No consumables');
+  }
+  return t('common:advisor.productionHoursShort', '+{hours}h production', { hours: hours.toFixed(2) });
+}
+
+// 效率列明细：战斗 / 食物生产 / 饮料生产 / 总工时 / 加权产出，以及战利品原料提示。
+function getEfficiencyCellTitle(row) {
+  const foodHours = Number(row?.foodProductionSecondsPerHour || 0) / 3600;
+  const drinkHours = Number(row?.drinkProductionSecondsPerHour || 0) / 3600;
+  const weightedDrops = Number(row?.weightedDropsPerHour || 0);
+  const totalHours = Number(row?.totalHoursPerCombatHour || 1);
+  const lines = [
+    `${t('common:advisor.efficiencyCombatHours', 'Combat')}: 1.000h`,
+    `${t('common:advisor.efficiencyFoodHours', 'Food production')}: ${foodHours.toFixed(3)}h`,
+    `${t('common:advisor.efficiencyDrinkHours', 'Drink production')}: ${drinkHours.toFixed(3)}h`,
+    `${t('common:advisor.efficiencyTotalHours', 'Total time')}: ${totalHours.toFixed(3)}h`,
+    `${t('common:advisor.weightedDropsPerHour', 'Weighted Drops/h')}: ${formatDropRate(weightedDrops)}`,
+  ];
+  const unresolved = Array.isArray(row?.unresolvedProductionInputHrids) ? row.unresolvedProductionInputHrids : [];
+  if (unresolved.length > 0) {
+    lines.push(
+      t('common:advisor.efficiencyLootInputs', '{count} loot-only ingredients counted as 0h', {
+        count: unresolved.length,
+      }),
+    );
+  }
+  // 无法自给的消耗品按 0 工时计入会让效率虚高：逐个列名标出（契约见
+  // ironcowProductionCost.computeIroncowConsumableProduction 的注释）。
+  const unproducible = Array.isArray(row?.unproducibleConsumableHrids) ? row.unproducibleConsumableHrids : [];
+  if (unproducible.length > 0) {
+    lines.push(
+      t('common:advisor.efficiencyUnproducibleConsumables', 'Not self-producible (0h counted): {items}', {
+        items: unproducible.map((itemHrid) => getItemName(itemHrid, itemHrid)).join(', '),
+      }),
+    );
+  }
+  return lines.join('\n');
 }
 
 // 「掉落物品」列：dropRatesByItem 固定含全部所选物品（无掉落记 0），
@@ -1533,6 +1736,11 @@ function setPreset(preset) {
     return;
   }
   applyStatus.value = '';
+  // 用户手动切到非铁牛预设即视为已自行选择口径：清空铁牛自动切换前的快照，
+  // 退出铁牛态时不再回退（避免覆盖用户手选）。
+  if (preset !== ADVISOR_GOAL_PRESET_IRONCOW) {
+    simulator.advisor.goalPresetBeforeIroncow = '';
+  }
   // 切入铁牛模式时把权重草稿重置为上次已应用的合法权重，避免残留半输入状态。
   if (preset === ADVISOR_GOAL_PRESET_IRONCOW) {
     syncIroncowWeightDraft(simulator.advisor.ironcowWeights);
@@ -1592,9 +1800,10 @@ function normalizeIroncowDraftWeight(value) {
 // （role="alert"）即拒绝的可见反馈，apply 无需额外提示。
 const ironcowWeightSum = computed(
   () =>
-    normalizeIroncowDraftWeight(ironcowWeightDraft.dropsPerHour) +
-    normalizeIroncowDraftWeight(ironcowWeightDraft.xpPerHour) +
-    normalizeIroncowDraftWeight(ironcowWeightDraft.safety),
+    normalizeIroncowDraftWeight(ironcowWeightDraft.efficiency) +
+    normalizeIroncowDraftWeight(ironcowWeightDraft.quantity) +
+    normalizeIroncowDraftWeight(ironcowWeightDraft.safety) +
+    normalizeIroncowDraftWeight(ironcowWeightDraft.xp),
 );
 const ironcowWeightSumValid = computed(
   () => Math.abs(ironcowWeightSum.value - 1) <= ADVISOR_IRONCOW_WEIGHT_SUM_TOLERANCE,
@@ -1627,17 +1836,18 @@ function applyIroncowWeights() {
   if (isRunning.value) {
     return;
   }
-  const dropsPerHour = normalizeIroncowDraftWeight(ironcowWeightDraft.dropsPerHour);
-  const xpPerHour = normalizeIroncowDraftWeight(ironcowWeightDraft.xpPerHour);
+  const efficiency = normalizeIroncowDraftWeight(ironcowWeightDraft.efficiency);
+  const quantity = normalizeIroncowDraftWeight(ironcowWeightDraft.quantity);
   const safety = normalizeIroncowDraftWeight(ironcowWeightDraft.safety);
+  const xp = normalizeIroncowDraftWeight(ironcowWeightDraft.xp);
 
-  if (Math.abs(dropsPerHour + xpPerHour + safety - 1) > ADVISOR_IRONCOW_WEIGHT_SUM_TOLERANCE) {
+  if (Math.abs(efficiency + quantity + safety + xp - 1) > ADVISOR_IRONCOW_WEIGHT_SUM_TOLERANCE) {
     return;
   }
 
   simulator.rerankAdvisorResults({
     goalPreset: ADVISOR_GOAL_PRESET_IRONCOW,
-    ironcowWeights: { dropsPerHour, xpPerHour, safety },
+    ironcowWeights: { efficiency, quantity, safety, xp },
   });
   syncIroncowWeightDraft(simulator.advisor.ironcowWeights);
 }
@@ -1647,6 +1857,64 @@ function onIroncowWeightChange() {
     applyIroncowWeights();
   }
 }
+
+// 退出铁牛态时回退到自动切换前的预设（快照随 advisor 配置落盘，刷新后仍可用）：
+// 标准态下的 goalPreset 必须回到用户原本选择的口径，否则推荐页会继续用铁牛
+// 四维权重、忽略收益口径且没有任何提示。
+function restorePresetAfterIroncowMode() {
+  if (isIroncowGameMode.value) {
+    return;
+  }
+  const restorePreset = String(simulator.advisor.goalPresetBeforeIroncow || '');
+  if (!restorePreset || restorePreset === ADVISOR_GOAL_PRESET_IRONCOW) {
+    return;
+  }
+  // 扫描运行中不切换（与 setPreset 的运行中拦截同口径）：由 isRunning 的
+  // watch 在运行结束后补做回退。
+  if (isRunning.value) {
+    return;
+  }
+  simulator.advisor.goalPresetBeforeIroncow = '';
+  setPreset(restorePreset);
+}
+
+// 铁牛全局模式下强制使用铁牛预设：进入本页或运行中切入铁牛时自动切换一次
+//（immediate 覆盖「刷新后仍是标准预设」的持久化状态）。setPreset 不自动扫描，
+// 只重排已有结果。自动切换在切换前记录原预设，切回标准态时回退（2026-11-26 修复：
+// 旧实现只切不回，铁牛预设被写进 localStorage 并残留到标准态；快照改为随 advisor
+// 配置落盘，修复刷新后快照丢失、切回标准态无法恢复的回归）。
+let ironcowWatchInitialized = false;
+watch(
+  isIroncowGameMode,
+  (value) => {
+    const isInitialRun = !ironcowWatchInitialized;
+    ironcowWatchInitialized = true;
+    if (value) {
+      if (simulator.advisor.goalPreset !== ADVISOR_GOAL_PRESET_IRONCOW) {
+        simulator.advisor.goalPresetBeforeIroncow = simulator.advisor.goalPreset;
+        setPreset(ADVISOR_GOAL_PRESET_IRONCOW);
+      } else if (isInitialRun && !simulator.advisor.goalPresetBeforeIroncow) {
+        // 旧存档（快照落盘之前的版本）刷新进来时已是铁牛预设且没有快照：原口径
+        // 无法还原，按默认 balanced 兜底，避免切回标准态后永久停留在铁牛四维
+        // 权重。仅首次执行兜底——运行时切入铁牛模式且用户手选过铁牛预设
+        //（标准态下拉同样提供该项），保持其选择不动。
+        simulator.advisor.goalPresetBeforeIroncow = ADVISOR_GOAL_PRESET_BALANCED;
+      }
+      return;
+    }
+    // 首次挂载（immediate）与「就在本页切回标准态」两条路径共用同一回退逻辑。
+    restorePresetAfterIroncowMode();
+  },
+  { immediate: true },
+);
+
+// 铁牛态扫描运行中切回标准态是允许的（App 的模式锁只锁「标准 → 铁牛」），
+// 此时 setPreset 会被运行中守卫拦下：等本次运行结束后补做回退。
+watch(isRunning, (running) => {
+  if (!running) {
+    restorePresetAfterIroncowMode();
+  }
+});
 
 async function runAdvisor() {
   applyStatus.value = '';

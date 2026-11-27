@@ -20,12 +20,13 @@
           <h1 class="min-w-0 flex-1 truncate font-heading text-sm font-semibold text-foreground">
             {{ currentPageTitle }}
           </h1>
-          <template v-if="showCombatToolbar && simulator.players.length">
+          <template v-if="showPlayerCardsStrip && simulator.players.length">
             <div class="mx-1 h-4 w-px bg-border" aria-hidden="true" />
             <PlayerCardsStrip
               class="min-w-0 max-w-[78%]"
               :players="simulator.players"
               :active-player-id="simulator.activePlayerId"
+              :show-asset-score="!isIroncowMode"
               @select-player="simulator.setActivePlayer"
             />
           </template>
@@ -150,10 +151,10 @@
       />
 
       <main class="mx-auto w-full max-w-[1500px] px-3 py-4 sm:px-5 sm:py-5">
-        <!-- 铁牛模式筹备中：主内容区替换为极简空态（引导加入 QQ 群讨论）；
-             补丁说明页（唯一保留的通用信息页）仍正常渲染，其余路由一律不渲染。 -->
+        <!-- 铁牛模式：开放「首页」（玩家数据导入的唯一入口）与「刷图推荐」页，
+             其余路由仍替换为筹备中空态；补丁说明页正常渲染。 -->
         <div
-          v-if="isIroncowMode && route.name !== 'patch-notes'"
+          v-if="isIroncowMode && route.name !== 'patch-notes' && route.name !== 'home' && route.name !== 'advisor'"
           class="flex min-h-[50vh] items-center justify-center"
           data-ironcow-placeholder
         >
@@ -908,6 +909,11 @@ const { getAbilityName, getActionName, getEquipmentSlotName, getHouseRoomName, g
 // 持久化由 store 承载（simulator.gameMode / setGameMode）。
 const isIroncowMode = computed(() => simulator.gameMode === GAME_MODE_IRONCOW);
 const showCombatToolbar = computed(() => !isIroncowMode.value && route.meta?.showCombatToolbar !== false);
+// 顶栏玩家卡片条：铁牛态不显示战斗指令栏（不跑模拟），但角色选择与命名是纯配置入口，
+// 与金币市场无关——保留显示；其中的资产分徽章按模式关闭（铁牛不算金币口径的价值）。
+const showPlayerCardsStrip = computed(
+  () => (showCombatToolbar.value || isIroncowMode.value) && route.meta?.showCombatToolbar !== false,
+);
 const showHomeSimulationActions = computed(() => route.name === 'home');
 const showAdvisorActions = computed(() => route.name === 'advisor');
 const advisorRunning = computed(() => Boolean(simulator.advisor.runtime?.isRunning));

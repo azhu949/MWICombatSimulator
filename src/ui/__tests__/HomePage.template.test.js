@@ -101,9 +101,14 @@ describe('Home workspace tabs', () => {
   });
 
   it('renders complete results in a full-width results tab', () => {
-    expect(sources.page).toContain('v-if="activeWorkspaceTab === \'results\'" ref="homeResultsSection"');
+    expect(sources.page).toContain(
+      'v-if="!isIroncowMode && activeWorkspaceTab === \'results\'" ref="homeResultsSection"',
+    );
     expect(sources.page).toContain('<AsyncSimulationResultsView v-if="homeHasResults" />');
-    expect(sources.page).toContain('v-if="activeWorkspaceTab !== \'results\'"');
+    // 结果分页与桌面摘要栏在铁牛态不渲染（标准态行为不变）。
+    expect(sources.page).toContain('v-if="!isIroncowMode && activeWorkspaceTab !== \'results\'"');
+    // 桌面摘要栏在铁牛态整列不渲染，外层网格同步退化为单列（避免右侧留出 340px 空档）。
+    expect(sources.page).toContain("activeWorkspaceTab !== 'results' && !isIroncowMode");
     expect(sources.page).not.toContain('completeResultsExpanded');
   });
 

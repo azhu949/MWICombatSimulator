@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 const appSource = readFileSync(new URL('../App.vue', import.meta.url), 'utf8');
 const sidebarSource = readFileSync(new URL('../components/AppSidebar.vue', import.meta.url), 'utf8');
+const homePageSource = readFileSync(new URL('../pages/HomePage.vue', import.meta.url), 'utf8');
+const homeSimulationPanelSource = readFileSync(
+  new URL('../components/home/HomeSimulationPanel.vue', import.meta.url),
+  'utf8',
+);
 const commandBarSource = readFileSync(new URL('../components/CombatCommandBar.vue', import.meta.url), 'utf8');
 const routerSource = readFileSync(new URL('../router/index.js', import.meta.url), 'utf8');
 const stylesSource = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
@@ -36,13 +41,19 @@ describe('App shell contracts', () => {
     expect(appSource).toContain('<PlayerCardsStrip');
     expect(appSource).toContain('v-if="showCombatToolbar"');
     expect(appSource).toContain('route.meta?.showCombatToolbar !== false');
-    expect(appSource).toContain('v-if="showCombatToolbar && simulator.players.length"');
+    expect(appSource).toContain('v-if="showPlayerCardsStrip && simulator.players.length"');
   });
 
   it('moves the player cards (name + gear score) into the global header', () => {
     expect(appSource).toContain(':players="simulator.players"');
     expect(appSource).toContain(':active-player-id="simulator.activePlayerId"');
     expect(appSource).toContain('@select-player="simulator.setActivePlayer"');
+    // 铁牛态隐藏战斗指令栏，但顶栏玩家卡片条保留（角色选择/命名与市场无关），
+    // 资产分徽章按模式关闭（铁牛不计金币口径价值）。
+    expect(appSource).toContain(':show-asset-score="!isIroncowMode"');
+    expect(appSource).toContain(
+      '() => (showCombatToolbar.value || isIroncowMode.value) && route.meta?.showCombatToolbar !== false,',
+    );
     expect(appSource).toContain('class="min-w-0 max-w-[78%]"');
     expect(commandBarSource).not.toContain('select-player');
     expect(commandBarSource).not.toContain('v-model="player.name"');
@@ -225,14 +236,16 @@ describe('App shell contracts', () => {
     expect(toggleGameModeBlock).toContain('if (!isIroncowMode.value && hasTriggerOptimizerRunInProgress()) {');
   });
 
-  it('renders an empty placeholder instead of pages while in ironcow mode', () => {
-    // 铁牛模式空态契约：模拟器功能尚未开发——主内容区替换为极简占位（仅补丁说明页
-    // 例外）；战斗工具栏与市场价指示器隐藏；侧边栏分组导航整体不渲染，只保留
-    // 底部三个通用入口（补丁说明 / GitHub / 反馈）。
+  it('renders an empty placeholder instead of pages while in ironcow mode, except home and advisor', () => {
+    // 铁牛模式空态契约：尚未按铁牛口径接入的页面替换为极简占位；首页（玩家数据
+    // 导入入口）与刷图推荐页放行，补丁说明页例外；战斗工具栏与市场价指示器隐藏。
     expect(appSource).toContain(
       'const showCombatToolbar = computed(() => !isIroncowMode.value && route.meta?.showCombatToolbar !== false);',
     );
-    expect(appSource).toContain("isIroncowMode && route.name !== 'patch-notes'");
+    // 占位条件逐项断言（规避 prettier 折行差异）：三种放行页 + 铁牛模式门。
+    expect(appSource).toContain("route.name !== 'patch-notes'");
+    expect(appSource).toContain("route.name !== 'home'");
+    expect(appSource).toContain("route.name !== 'advisor'");
     expect(appSource).toContain('data-ironcow-placeholder');
     expect(appSource).toContain('common:vue.app.ironcowInProgress');
     expect(appSource).toContain('common:vue.app.ironcowJoinGroup');
@@ -240,8 +253,27 @@ describe('App shell contracts', () => {
     expect(appSource).toContain('<MarketPriceIndicator v-if="!isIroncowMode" />');
     expect(appSource).toContain(':ironcow-mode="isIroncowMode"');
     expect(sidebarSource).toContain('ironcowMode: { type: Boolean, default: false }');
-    expect(sidebarSource).toContain('v-if="!ironcowMode && collapsed"');
-    expect(sidebarSource).toContain('v-if="!ironcowMode && !collapsed"');
+    expect(sidebarSource).toContain('v-if="collapsed"');
+    expect(sidebarSource).toContain('v-if="!collapsed"');
+    // 铁牛态导航只保留「首页」与「刷图推荐」两个入口（其余页面仍是筹备中空态）。
+    expect(sidebarSource).toContain("item.name === 'home' || item.name === 'advisor'");
+    // 铁牛态首页保留装备、配装、等级与战斗属性（含基础设置/战斗属性分页），
+    // 只隐藏模拟入口（模拟参数、完整结果分页、工作台摘要）与市场相关块；
+    // 数据导入入口留在「角色与加成」面板的按钮区（不设独立导入卡片）。
+    expect(homePageSource).not.toContain('data-ironcow-home-import');
+    expect(homePageSource).toContain('const isIroncowMode = computed(() => simulator.gameMode === GAME_MODE_IRONCOW);');
+    expect(homePageSource).toContain("tab.value !== 'results'");
+    expect(homePageSource).toContain('v-if="!isIroncowMode"');
+    // 铁牛态仍保留加成来源与加成开关（房屋 / 成就 / 公会 shrine / 战斗卷轴 / MooPass /
+    // 社区经验与掉落），只隐藏模拟参数、市场估值与开始/停止按钮。
+    expect(homeSimulationPanelSource).toContain("t('common:vue.home.ironcowPanelTitle', 'Character & Bonuses')");
+    expect(homeSimulationPanelSource).toContain("$emit('open-import-export')");
+    expect(homeSimulationPanelSource).toContain("$emit('open-house-rooms')");
+    expect(homeSimulationPanelSource).toContain("$emit('open-achievements')");
+    expect(homeSimulationPanelSource).toContain("$emit('open-guild-buffs')");
+    expect(homeSimulationPanelSource).toContain('simulator.simulationSettings.mooPass');
+    expect(homeSimulationPanelSource).toContain('simulator.simulationSettings.comExpEnabled');
+    expect(homeSimulationPanelSource).toContain('simulator.simulationSettings.comDropEnabled');
   });
 
   it('suppresses the simulation complete dialog in ironcow mode without a switch-cleanup watcher', () => {

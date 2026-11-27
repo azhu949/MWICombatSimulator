@@ -57,6 +57,9 @@ function createAdvisorScanContext({
   // 门控口径与 buildAdvisorCandidates 的物品过滤及上方空物品校验一致：
   // 仅 goalPreset==='ironcow' 时把物品列表传入掉落速率计算。
   const scanDropItemHrids = normalizedGoalPreset === ADVISOR_GOAL_PRESET_IRONCOW ? normalizedFilters.dropItemHrids : [];
+  // 逐物品权重与所选物品同门控：非铁牛不参与评分，避免残留权重影响其它预设。
+  const scanDropItemWeights =
+    normalizedGoalPreset === ADVISOR_GOAL_PRESET_IRONCOW ? normalizedFilters.dropItemWeights : {};
   let quickRoundsTotal = candidates.length * normalizedFilters.quickRounds;
   let refineTotal = refineTopCount * normalizedFilters.refineRounds;
   let totalWorkUnits = Math.max(1, quickRoundsTotal + refineTotal);
@@ -145,6 +148,7 @@ function createAdvisorScanContext({
       metricPlayer.id,
       pricingOptions,
       scanDropItemHrids,
+      scanDropItemWeights,
     );
     samples.push(sample);
     quickSamplesById.set(candidate.id, samples);
@@ -365,6 +369,7 @@ async function runAdvisorRefinePhase(context, store) {
           context.metricPlayer.id,
           context.pricingOptions,
           context.scanDropItemHrids,
+          context.normalizedFilters.dropItemWeights,
         ),
       );
       roundMetricsById.set(row.id, roundMetrics);
@@ -552,6 +557,7 @@ export async function executeAdvisorScan({ store, loadPlayerMapperModule }) {
     store.advisor.metricPlayerName = metricPlayer.name;
     store.advisor.scannedGoalPreset = normalizedGoalPreset;
     store.advisor.scannedDropItemHrids = [...normalizedFilters.dropItemHrids];
+    store.advisor.scannedDropItemWeights = { ...normalizedFilters.dropItemWeights };
 
     const simulationTimeHours = Math.max(1, Number(store.simulationSettings.simulationTimeHours || 24));
     const simulationTimeLimit = simulationTimeHours * ONE_HOUR;

@@ -18,7 +18,14 @@ import { persistAdvisorSettingsToStorage } from '../services/simulatorStorage.js
 // 掉落数据陈旧检测：只有铁牛预设消费掉落数据，非铁牛一律视为不陈旧。
 // 铁牛下若结果行并非产自铁牛扫描（scannedGoalPreset !== 'ironcow'），或
 // 扫描时的目标物品集合与当前 filters.dropItemHrids 不一致 → dropDataStale=true。
-function computeAdvisorDropDataStale({ goalPreset, scannedGoalPreset, scannedDropItemHrids, currentDropItemHrids }) {
+function computeAdvisorDropDataStale({
+  goalPreset,
+  scannedGoalPreset,
+  scannedDropItemHrids,
+  currentDropItemHrids,
+  scannedDropItemWeights,
+  currentDropItemWeights,
+}) {
   if (String(goalPreset || '') !== ADVISOR_GOAL_PRESET_IRONCOW) {
     return false;
   }
@@ -36,6 +43,23 @@ function computeAdvisorDropDataStale({ goalPreset, scannedGoalPreset, scannedDro
       return true;
     }
   }
+
+  // 逐物品权重也参与效率计算：任一物品权重与扫描快照不同即视为陈旧
+  //（缺省按 1 计，与 normalizeIroncowDropItemWeights 的口径一致）。
+  const safeScannedWeights =
+    scannedDropItemWeights && typeof scannedDropItemWeights === 'object' ? scannedDropItemWeights : {};
+  const safeCurrentWeights =
+    currentDropItemWeights && typeof currentDropItemWeights === 'object' ? currentDropItemWeights : {};
+  for (const itemHrid of currentSet) {
+    const scannedWeight = Number(safeScannedWeights[itemHrid] ?? 1);
+    const currentWeight = Number(safeCurrentWeights[itemHrid] ?? 1);
+    if (!Number.isFinite(scannedWeight) || !Number.isFinite(currentWeight)) {
+      return true;
+    }
+    if (Math.abs(scannedWeight - currentWeight) > 1e-9) {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -48,6 +72,8 @@ export function createAdvisorActions({ loadPlayerMapperModule }) {
     persistAdvisorSettings() {
       return persistAdvisorSettingsToStorage({
         goalPreset: this.advisor.goalPreset,
+        // 铁牛态自动切换前的预设快照随配置落盘：刷新后切回标准态才能回退。
+        goalPresetBeforeIroncow: this.advisor.goalPresetBeforeIroncow,
         customWeights: this.advisor.customWeights,
         customWeightInputs: this.advisor.customWeightInputs,
         ironcowWeights: this.advisor.ironcowWeights,
@@ -96,6 +122,8 @@ export function createAdvisorActions({ loadPlayerMapperModule }) {
         scannedGoalPreset: this.advisor.scannedGoalPreset,
         scannedDropItemHrids: this.advisor.scannedDropItemHrids,
         currentDropItemHrids: this.advisor.filters?.dropItemHrids,
+        scannedDropItemWeights: this.advisor.scannedDropItemWeights,
+        currentDropItemWeights: this.advisor.filters?.dropItemWeights,
       });
       this.advisor.quickRows = rankedQuickRows;
       this.advisor.refinedRows = rankedRefinedRows;
@@ -132,6 +160,8 @@ export function createAdvisorActions({ loadPlayerMapperModule }) {
         scannedGoalPreset: this.advisor.scannedGoalPreset,
         scannedDropItemHrids: this.advisor.scannedDropItemHrids,
         currentDropItemHrids: normalizedFilters.dropItemHrids,
+        scannedDropItemWeights: this.advisor.scannedDropItemWeights,
+        currentDropItemWeights: normalizedFilters.dropItemWeights,
       });
       this.persistAdvisorSettings();
       return normalizedFilters;
@@ -142,6 +172,7 @@ export function createAdvisorActions({ loadPlayerMapperModule }) {
     clearAdvisorResults() {
       this.advisor.scannedGoalPreset = '';
       this.advisor.scannedDropItemHrids = [];
+      this.advisor.scannedDropItemWeights = {};
       this.advisor.dropDataStale = false;
       this.advisor.quickRows = [];
       this.advisor.refinedRows = [];

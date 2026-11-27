@@ -946,7 +946,7 @@ describe('simulatorStorage', () => {
       const normalized = persistAdvisorSettingsToStorage({
         goalPreset: 'IRONCOW',
         customWeights: { profitPerHour: -3, xpPerHour: 1 },
-        ironcowWeights: { dropsPerHour: 0.5, xpPerHour: 0.2, safety: 0.1 },
+        ironcowWeights: { efficiency: 0.5, quantity: 0.2, safety: 0.1, xp: 0 },
         filters: {
           includeGroupZones: false,
           includeSoloZones: true,
@@ -959,11 +959,13 @@ describe('simulatorStorage', () => {
 
       expect(normalized).toEqual({
         goalPreset: 'ironcow',
+        // 铁牛自动切换前的预设快照：旧载荷未携带 → 无快照（空串）。
+        goalPresetBeforeIroncow: '',
         customWeights: { profitPerHour: 0, xpPerHour: 0.9, safety: 0.1 },
         // 输入未携带 customWeightInputs（旧载荷形态）→ null，页面回退归一化回显。
         customWeightInputs: null,
-        // 三权和 ≠ 1 → 回退默认 0.45/0.45/0.1
-        ironcowWeights: { dropsPerHour: 0.45, xpPerHour: 0.45, safety: 0.1 },
+        // 四权和 ≠ 1 → 回退默认 0.35/0.35/0.15/0.15
+        ironcowWeights: { efficiency: 0.35, quantity: 0.35, safety: 0.15, xp: 0.15 },
         filters: {
           includeGroupZones: false,
           includeSoloZones: true,
@@ -972,6 +974,8 @@ describe('simulatorStorage', () => {
           refineRounds: 20,
           quickRounds: 10,
           dropItemHrids: ['/items/marine_scale', '/items/pearl'],
+          // 逐物品权重：只为已选物品保留键，缺失回退 1。
+          dropItemWeights: { '/items/marine_scale': 1, '/items/pearl': 1 },
         },
       });
 
@@ -1014,7 +1018,7 @@ describe('simulatorStorage', () => {
       const defaults = normalizeAdvisorSettings();
       expect(defaults.goalPreset).toBe('balanced');
       expect(defaults.filters.dropItemHrids).toEqual([]);
-      expect(defaults.ironcowWeights).toEqual({ dropsPerHour: 0.45, xpPerHour: 0.45, safety: 0.1 });
+      expect(defaults.ironcowWeights).toEqual({ efficiency: 0.35, quantity: 0.35, safety: 0.15, xp: 0.15 });
 
       expect(loadAdvisorSettingsFromStorage()).toEqual(defaults);
 

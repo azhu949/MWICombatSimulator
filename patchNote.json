@@ -1,4 +1,44 @@
 {
+  "2026年11月27日（v3.2.3）": {
+    "label": {
+      "zh": "2026年11月27日（v3.2.3）",
+      "en": "November 27, 2026 (v3.2.3)"
+    },
+    "newFeatures": {
+      "zh": [
+        "铁牛模式开放「首页」与「刷图推荐」，其余页面仍为筹备中。",
+        "刷图推荐新增铁牛「效率」维度：加权产出 ÷（1 小时战斗 + 生产该小时消耗品的递归工时），与数量、安全、经验四维加权评分。",
+        "目标掉落物品支持逐物品权重调整，权重参与加权产出与效率计算。",
+        "食物优化器新增「锁定不优化」，可固定最多 2 格当前食物。"
+      ],
+      "en": [
+        "Iron Cow mode now opens Home and Advisor; other pages remain under construction.",
+        "Advisor adds an Iron Cow Efficiency dimension: weighted drops divided by one hour of combat plus the recursive production time of the consumables used, scored with quantity, safety and XP weights.",
+        "Target drop items now support per-item weights that feed the weighted drops and efficiency calculations.",
+        "Food optimizer adds \"lock in place\", pinning up to 2 currently worn foods."
+      ]
+    },
+    "improvements": {
+      "zh": [
+        "刷图推荐在铁牛态新增效率、加权产出列与生产工时提示，隐藏金币收益口径。",
+        "铁牛态首页隐藏模拟与市场相关区块，顶栏玩家卡片条保留用于切换角色。"
+      ],
+      "en": [
+        "In Iron Cow mode the Advisor table shows efficiency and weighted drops per hour with production-time hints, and hides coin profit figures.",
+        "In Iron Cow mode Home hides simulation and market blocks; the top bar keeps the player card strip for switching characters."
+      ]
+    },
+    "bugFixes": {
+      "zh": [
+        "修复铁牛模式下无法从顶栏启动扫描的问题，运行入口移至刷图推荐页内。",
+        "侧栏「导入脚本」入口改为先弹出渠道选择，不再直接跳转安装页。"
+      ],
+      "en": [
+        "Fixed being unable to start a scan from the top bar in Iron Cow mode; the run control now lives on the Advisor page.",
+        "The sidebar \"Import script\" entry now always opens the channel picker instead of jumping to the install page."
+      ]
+    }
+  },
   "2026年10月26日（v3.2.2）": {
     "label": {
       "zh": "2026年10月26日（v3.2.2）",

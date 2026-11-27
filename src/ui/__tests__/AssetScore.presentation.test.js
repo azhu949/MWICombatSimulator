@@ -13,7 +13,8 @@ function readSource(relativePath) {
 describe('资产分 UI 接线', () => {
   it('PlayerCardsStrip（顶栏）：徽章绑定 player.assetScore，且不写入名称输入框', () => {
     const source = readSource('../components/PlayerCardsStrip.vue');
-    expect(source).toContain('v-if="player.assetScore"');
+    // 徽章仍绑定 player.assetScore；showAssetScore 是模式开关（铁牛态不计金币口径价值）。
+    expect(source).toContain('v-if="showAssetScore && player.assetScore"');
     expect(source).toContain(':title="buildAssetScoreTooltip(player.assetScore)"');
     expect(source).toContain('formatAssetScoreLabel(player.assetScore)');
     // 名称输入框仍是纯 v-model，未被资产分污染。

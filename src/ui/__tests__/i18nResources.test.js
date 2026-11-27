@@ -77,8 +77,12 @@ describe('common locale resources', () => {
     expect(zhCommon?.advisor?.dropDataStale).toContain('重新扫描');
     expect(zhCommon?.advisor?.errorNoDropItems).toContain('目标掉落物品');
     expect(enCommon?.advisor?.errorNoDropItems).toContain('target drop item');
-    expect(zhCommon?.advisor?.scoreExplainIroncow1).toContain('收益不参与评分');
-    expect(enCommon?.advisor?.scoreExplainIroncow1).toContain('profit does not affect the score');
+    // 铁牛口径：不涉及金币市场，目标是「自己时间内的物品产出效率」（递归全链工时）。
+    expect(zhCommon?.advisor?.scoreExplainIroncow1).toContain('自己时间内的物品产出效率');
+    expect(zhCommon?.advisor?.scoreExplainIroncow1).toContain('递归');
+    expect(zhCommon?.advisor?.scoreExplainIroncow1).not.toContain('收益不参与评分');
+    expect(enCommon?.advisor?.scoreExplainIroncow1).toContain('item throughput per hour of your own time');
+    expect(enCommon?.advisor?.scoreExplainIroncow1).not.toContain('profit does not affect the score');
   });
 
   it('defines synchronized skilling workspace labels', () => {

@@ -1,8 +1,11 @@
 <template>
   <section class="space-y-4">
+    <!-- 铁牛模式：保留装备、配装、等级与战斗属性（含「基础设置」「战斗属性」分页），
+         只隐藏模拟入口（模拟参数、完整结果分页、工作台摘要）与市场相关块；
+         数据导入与当前玩家切换在「角色与加成」面板内。 -->
     <HomeWorkspaceTabs
       :model-value="activeWorkspaceTab"
-      :tabs="workspaceTabs"
+      :tabs="visibleWorkspaceTabs"
       :aria-label="t('common:vue.home.workspaceTabsAria', 'Home workspace sections')"
       @update:model-value="requestWorkspaceTabChange"
     />
@@ -22,6 +25,7 @@
     </div>
 
     <HomeSummaryPanel
+      v-if="!isIroncowMode"
       class="xl:hidden"
       :eyebrow="t('common:vue.home.workspaceEyebrow', 'Workspace')"
       :title="t('common:vue.home.workspaceTitle', 'Simulation Workspace')"
@@ -44,7 +48,12 @@
       @view-results="openHomeResultsPanel"
     />
 
-    <div :class="['grid gap-4', activeWorkspaceTab !== 'results' ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : '']">
+    <div
+      :class="[
+        'grid gap-4',
+        activeWorkspaceTab !== 'results' && !isIroncowMode ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : '',
+      ]"
+    >
       <div class="min-w-0 space-y-4">
         <div class="grid gap-4 xl:grid-cols-12">
           <div
@@ -69,7 +78,7 @@
         <HomeLoadoutPanels v-if="activeWorkspaceTab === 'base'" :trigger-controller="triggerController" />
         <HomeCombatAttributesPanel v-if="activeWorkspaceTab === 'advanced'" :sections="combatStatSections" />
 
-        <section v-if="activeWorkspaceTab === 'results'" ref="homeResultsSection" class="space-y-4">
+        <section v-if="!isIroncowMode && activeWorkspaceTab === 'results'" ref="homeResultsSection" class="space-y-4">
           <div v-if="simulator.runtime.isRunning" class="surface-panel">
             <h2 class="font-heading text-lg font-semibold text-primary">
               {{ t('common:vue.home.homeResultsRunningTitle', 'Simulation in progress') }}
@@ -99,7 +108,7 @@
       </div>
 
       <div
-        v-if="activeWorkspaceTab !== 'results'"
+        v-if="!isIroncowMode && activeWorkspaceTab !== 'results'"
         class="hidden xl:block xl:self-start xl:sticky"
         style="top: calc(var(--app-sticky-shell-height, 3rem) + 1rem)"
       >
@@ -150,9 +159,10 @@
 </template>
 
 <script setup>
-import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { applyTampermonkeyImportMessage } from '../../services/tampermonkeyImportBridge.js';
+import { GAME_MODE_IRONCOW } from '../../services/gameMode.js';
 import { useSimulatorStore } from '../../stores/simulatorStore.js';
 import HomeAchievementsModal from '../components/home/HomeAchievementsModal.vue';
 import HomeCombatAttributesPanel from '../components/home/HomeCombatAttributesPanel.vue';
@@ -208,14 +218,32 @@ const openPlayerSnapshotInfoModal = ref(false);
 const openExperimentalModal = ref(false);
 const TAMPERMONKEY_BRIDGE_CHANNEL = 'mwi-tm-bridge';
 
+// 铁牛模式：不跑模拟、不使用玩家市场。首页保留装备、配装、等级、战斗属性与
+// 加成入口，只隐藏模拟参数/结果与市场相关块。
+const isIroncowMode = computed(() => simulator.gameMode === GAME_MODE_IRONCOW);
+
+// 铁牛态没有「完整结果」标签（不跑模拟）；基础设置与战斗属性照常可用，
+// 装备、配装、等级与属性推导都是只读/配置信息，与玩家市场无关。
+const visibleWorkspaceTabs = computed(() =>
+  isIroncowMode.value ? workspaceTabs.value.filter((tab) => tab.value !== 'results') : workspaceTabs.value,
+);
+
 function requestWorkspaceTabChange(nextTab) {
-  const normalizedTab = ['base', 'advanced', 'results'].includes(nextTab) ? nextTab : 'base';
+  const allowedTabs = visibleWorkspaceTabs.value.map((tab) => tab.value);
+  const normalizedTab = allowedTabs.includes(nextTab) ? nextTab : 'base';
   if (normalizedTab === activeWorkspaceTab.value) return true;
   if (!triggerController.canLeave()) return false;
   triggerController.reset();
   activeWorkspaceTab.value = normalizedTab;
   return true;
 }
+
+// 进入铁牛态（含刷新后恢复）时若停在已移除的「完整结果」分页，回落基础设置。
+watch(isIroncowMode, (value) => {
+  if (value && activeWorkspaceTab.value === 'results') {
+    activeWorkspaceTab.value = 'base';
+  }
+});
 
 async function scrollToHomeResults(clearFocus = false) {
   await nextTick();

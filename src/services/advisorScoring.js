@@ -32,22 +32,35 @@ export const ADVISOR_GOAL_PRESET_OPTIONS = [
 ];
 
 export const ADVISOR_WEIGHT_KEYS = ['profitPerHour', 'xpPerHour', 'safety'];
-// dropsPerHour 仅进入 buildAdvisorMetricSummary 的逐指标聚合（铁牛模式的
-// 展示与评分读 metricSummary.dropsPerHour）；铁牛模式的置信度/稳定性均值键
-// 见下方 ADVISOR_IRONCOW_SCORING_METRIC_KEYS（防止全 0 掉落稀释老模式置信度
-// 造成排名回归，非铁牛模式仍用 ADVISOR_SCORING_METRIC_KEYS）。
-export const ADVISOR_RAW_METRIC_KEYS = ['profitPerHour', 'xpPerHour', 'killsPerHour', 'deathsPerHour', 'dropsPerHour'];
+// dropsPerHour / weightedDropsPerHour / efficiencyPerHour / 生产工时等只进入
+// buildAdvisorMetricSummary 的逐指标聚合（铁牛模式的展示与评分读 metricSummary）；
+// 铁牛模式的置信度/稳定性均值键见下方 ADVISOR_IRONCOW_SCORING_METRIC_KEYS
+//（防止全 0 掉落稀释老模式置信度造成排名回归，非铁牛仍用 ADVISOR_SCORING_METRIC_KEYS）。
+export const ADVISOR_RAW_METRIC_KEYS = [
+  'profitPerHour',
+  'xpPerHour',
+  'killsPerHour',
+  'deathsPerHour',
+  'dropsPerHour',
+  'weightedDropsPerHour',
+  'efficiencyPerHour',
+  'productionSecondsPerHour',
+  'foodProductionSecondsPerHour',
+  'drinkProductionSecondsPerHour',
+];
 const ADVISOR_SCORING_METRIC_KEYS = ['profitPerHour', 'xpPerHour', 'deathsPerHour'];
-const ADVISOR_IRONCOW_SCORING_METRIC_KEYS = ['dropsPerHour', 'xpPerHour', 'deathsPerHour'];
+const ADVISOR_IRONCOW_SCORING_METRIC_KEYS = ['efficiencyPerHour', 'weightedDropsPerHour', 'xpPerHour', 'deathsPerHour'];
 
-// 铁牛默认三维权重：掉落 0.45 / 经验 0.45 / 安全 0.1（收益维度不参与评分）。
+// 铁牛默认四维权重：效率（加权产出 / 总工时）0.35、数量（加权产出/h）0.35、
+// 安全（死亡/h 反向）0.15、经验 0.15；收益维度不参与评分。
 export const ADVISOR_IRONCOW_DEFAULT_WEIGHTS = Object.freeze({
-  dropsPerHour: 0.45,
-  xpPerHour: 0.45,
-  safety: 0.1,
+  efficiency: 0.35,
+  quantity: 0.35,
+  safety: 0.15,
+  xp: 0.15,
 });
-// 铁牛权重和的兜底容差：UI 负责校验三权和恰为 1（≠1 不应用），评分层对
-// 非法和（|sum-1| > 0.001）回退默认 0.45/0.45/0.1。AdvisorPage 的实时
+// 铁牛权重和的兜底容差：UI 负责校验四权和恰为 1（≠1 不应用），评分层对
+// 非法和（|sum-1| > 0.001）回退默认 0.35/0.35/0.15/0.15。AdvisorPage 的实时
 // 校验与应用复用该导出常量（单一事实源），防止本地字面量漂移导致
 // 「UI 校验通过、服务层却静默回退默认权重」。
 export const ADVISOR_IRONCOW_WEIGHT_SUM_TOLERANCE = 0.001;
@@ -74,9 +87,10 @@ const ADVISOR_PRESET_WEIGHT_MAP = Object.freeze({
     safety: 0.1,
   }),
   [ADVISOR_GOAL_PRESET_IRONCOW]: Object.freeze({
-    dropsPerHour: 0.45,
-    xpPerHour: 0.45,
-    safety: 0.1,
+    efficiency: 0.35,
+    quantity: 0.35,
+    safety: 0.15,
+    xp: 0.15,
   }),
 });
 
@@ -321,18 +335,19 @@ export function normalizeAdvisorWeights(rawWeights = {}, fallbackPreset = ADVISO
 }
 
 // 铁牛权重清洗：各值有限非负（非法/缺失按 0 计），|sum-1| 超容差回退默认
-// 0.45/0.45/0.1。UI 负责保证三权和恰为 1，这里仅是评分层兜底。
+// 0.35/0.35/0.15/0.15。UI 负责保证四权和恰为 1，这里仅是评分层兜底。
 export function normalizeIroncowWeights(rawWeights) {
   const source = rawWeights != null && typeof rawWeights === 'object' ? rawWeights : {};
-  const dropsPerHour = Math.max(0, toFiniteNumber(source.dropsPerHour, 0));
-  const xpPerHour = Math.max(0, toFiniteNumber(source.xpPerHour, 0));
+  const efficiency = Math.max(0, toFiniteNumber(source.efficiency, 0));
+  const quantity = Math.max(0, toFiniteNumber(source.quantity, 0));
   const safety = Math.max(0, toFiniteNumber(source.safety, 0));
+  const xp = Math.max(0, toFiniteNumber(source.xp, 0));
 
-  if (Math.abs(dropsPerHour + xpPerHour + safety - 1) > ADVISOR_IRONCOW_WEIGHT_SUM_TOLERANCE) {
+  if (Math.abs(efficiency + quantity + safety + xp - 1) > ADVISOR_IRONCOW_WEIGHT_SUM_TOLERANCE) {
     return { ...ADVISOR_IRONCOW_DEFAULT_WEIGHTS };
   }
 
-  return { dropsPerHour, xpPerHour, safety };
+  return { efficiency, quantity, safety, xp };
 }
 
 export function resolveAdvisorWeights(goalPreset, customWeights = {}, ironcowWeights = null) {
@@ -363,7 +378,7 @@ export function rankAdvisorRows(rows = [], options = {}) {
 
   const isIroncow = normalizeAdvisorGoalPreset(options?.goalPreset) === ADVISOR_GOAL_PRESET_IRONCOW;
   const weights = resolveAdvisorWeights(options?.goalPreset, options?.customWeights, options?.ironcowWeights);
-  // 置信度/稳定性均值键按模式切换：铁牛用掉落/经验/死亡，其余模式保持
+  // 置信度/稳定性均值键按模式切换：铁牛用效率/数量/经验/死亡，其余模式保持
   // profit/xp/deaths（防止全 0 掉落稀释老模式置信度造成排名回归）。
   const scoringMetricKeys = isIroncow ? ADVISOR_IRONCOW_SCORING_METRIC_KEYS : ADVISOR_SCORING_METRIC_KEYS;
   const quickRankById = options?.quickRankById instanceof Map ? options.quickRankById : new Map();
@@ -380,8 +395,12 @@ export function rankAdvisorRows(rows = [], options = {}) {
     safeRows.map((row) => resolveMetricSummaryValue(row, 'deathsPerHour')),
     { higherIsBetter: false },
   );
-  const dropsScores = rankScoreList(
-    safeRows.map((row) => resolveMetricSummaryValue(row, 'dropsPerHour')),
+  const efficiencyScores = rankScoreList(
+    safeRows.map((row) => resolveMetricSummaryValue(row, 'efficiencyPerHour')),
+    { higherIsBetter: true },
+  );
+  const quantityScores = rankScoreList(
+    safeRows.map((row) => resolveMetricSummaryValue(row, 'weightedDropsPerHour')),
     { higherIsBetter: true },
   );
   const stabilityScores = rankScoreList(
@@ -394,14 +413,16 @@ export function rankAdvisorRows(rows = [], options = {}) {
       profitPerHour: toFiniteNumber(profitScores?.scores?.[index], ADVISOR_SCORE_INVALID),
       xpPerHour: toFiniteNumber(xpScores?.scores?.[index], ADVISOR_SCORE_INVALID),
       safety: toFiniteNumber(safetyScores?.scores?.[index], ADVISOR_SCORE_INVALID),
-      dropsPerHour: toFiniteNumber(dropsScores?.scores?.[index], ADVISOR_SCORE_INVALID),
+      efficiency: toFiniteNumber(efficiencyScores?.scores?.[index], ADVISOR_SCORE_INVALID),
+      quantity: toFiniteNumber(quantityScores?.scores?.[index], ADVISOR_SCORE_INVALID),
     };
-    // 铁牛综合分 = 掉落分×dropsPerHour + 经验分×xpPerHour + 安全分×safety，
-    // 收益维度不参与评分；非铁牛数学保持不变（drops 权重按 0 处理）。
+    // 铁牛综合分 = 效率分×efficiency + 数量分×quantity + 安全分×safety + 经验分×xp，
+    // 收益维度不参与评分；非铁牛数学保持不变。
     const baseFinalScore = isIroncow
-      ? normalizedMetrics.dropsPerHour * weights.dropsPerHour +
-        normalizedMetrics.xpPerHour * weights.xpPerHour +
-        normalizedMetrics.safety * weights.safety
+      ? normalizedMetrics.efficiency * weights.efficiency +
+        normalizedMetrics.quantity * weights.quantity +
+        normalizedMetrics.safety * weights.safety +
+        normalizedMetrics.xpPerHour * weights.xp
       : normalizedMetrics.profitPerHour * weights.profitPerHour +
         normalizedMetrics.xpPerHour * weights.xpPerHour +
         normalizedMetrics.safety * weights.safety;
@@ -428,10 +449,13 @@ export function rankAdvisorRows(rows = [], options = {}) {
     if (right.finalScore !== left.finalScore) {
       return right.finalScore - left.finalScore;
     }
-    // 平手裁决：铁牛 → 掉落降序 → 经验降序 → 死亡升序 → order；其余保持现状。
+    // 平手裁决：铁牛 → 效率降序 → 数量降序 → 经验降序 → 死亡升序 → order；其余保持现状。
     if (isIroncow) {
-      if (toFiniteNumber(right.dropsPerHour, 0) !== toFiniteNumber(left.dropsPerHour, 0)) {
-        return toFiniteNumber(right.dropsPerHour, 0) - toFiniteNumber(left.dropsPerHour, 0);
+      if (toFiniteNumber(right.efficiencyPerHour, 0) !== toFiniteNumber(left.efficiencyPerHour, 0)) {
+        return toFiniteNumber(right.efficiencyPerHour, 0) - toFiniteNumber(left.efficiencyPerHour, 0);
+      }
+      if (toFiniteNumber(right.weightedDropsPerHour, 0) !== toFiniteNumber(left.weightedDropsPerHour, 0)) {
+        return toFiniteNumber(right.weightedDropsPerHour, 0) - toFiniteNumber(left.weightedDropsPerHour, 0);
       }
     } else if (toFiniteNumber(right.profitPerHour, 0) !== toFiniteNumber(left.profitPerHour, 0)) {
       return toFiniteNumber(right.profitPerHour, 0) - toFiniteNumber(left.profitPerHour, 0);
@@ -449,10 +473,11 @@ export function rankAdvisorRows(rows = [], options = {}) {
     row.rank = index + 1;
   });
 
-  // 理由徽章：铁牛模式下 top_profit 让位给 top_drops（掉落最大行），
+  // 理由徽章：铁牛模式下 top_profit 让位给 top_efficiency / top_quantity，
   // top_xp / safest / top_pick / validated 规则不变。
   const bestProfitRow = isIroncow ? null : getSortedBestRow(rankedRows, (row) => row.profitPerHour, 'desc');
-  const bestDropsRow = isIroncow ? getSortedBestRow(rankedRows, (row) => row.dropsPerHour, 'desc') : null;
+  const bestEfficiencyRow = isIroncow ? getSortedBestRow(rankedRows, (row) => row.efficiencyPerHour, 'desc') : null;
+  const bestQuantityRow = isIroncow ? getSortedBestRow(rankedRows, (row) => row.weightedDropsPerHour, 'desc') : null;
   const bestXpRow = getSortedBestRow(rankedRows, (row) => row.xpPerHour, 'desc');
   const safestRow = getSortedBestRow(rankedRows, (row) => row.deathsPerHour, 'asc');
 
@@ -461,8 +486,11 @@ export function rankAdvisorRows(rows = [], options = {}) {
     if (bestProfitRow?.id === row.id) {
       reasons.push('top_profit');
     }
-    if (bestDropsRow?.id === row.id) {
-      reasons.push('top_drops');
+    if (bestEfficiencyRow?.id === row.id) {
+      reasons.push('top_efficiency');
+    }
+    if (bestQuantityRow?.id === row.id) {
+      reasons.push('top_quantity');
     }
     if (bestXpRow?.id === row.id) {
       reasons.push('top_xp');
@@ -488,24 +516,27 @@ export function buildAdvisorTopCards(rows = [], options = {}) {
     return [];
   }
 
-  // 规范化后的 options.preset 为 'ironcow' 时第 4 张卡由「最安全」改为「掉落最佳」
-  // （与 rankAdvisorRows 的 goalPreset 口径一致，容忍 'IRONCOW' 等非规范写法）；
-  // 未传 options（或非铁牛）时输出与历史行为完全一致。
+  // 铁牛：整体最佳 / 效率最佳 / 数量最佳 / 经验最佳（收益不参与评分）；
+  // 非铁牛：整体 / 收益 / 经验 / 最安全，保持历史行为。口径与 rankAdvisorRows
+  // 的 goalPreset 一致，容忍 'IRONCOW' 等非规范写法。
   const isIroncow = normalizeAdvisorGoalPreset(options?.preset) === ADVISOR_GOAL_PRESET_IRONCOW;
   const cards = [];
   const bestOverall = safeRows[0] || null;
-  const bestProfit = getSortedBestRow(safeRows, (row) => row.profitPerHour, 'desc');
+  const bestProfit = isIroncow ? null : getSortedBestRow(safeRows, (row) => row.profitPerHour, 'desc');
+  const bestEfficiency = isIroncow ? getSortedBestRow(safeRows, (row) => row.efficiencyPerHour, 'desc') : null;
+  const bestQuantity = isIroncow ? getSortedBestRow(safeRows, (row) => row.weightedDropsPerHour, 'desc') : null;
   const bestXp = getSortedBestRow(safeRows, (row) => row.xpPerHour, 'desc');
-  const safest = getSortedBestRow(safeRows, (row) => row.deathsPerHour, 'asc');
-  const bestDrops = isIroncow ? getSortedBestRow(safeRows, (row) => row.dropsPerHour, 'desc') : null;
+  const safest = isIroncow ? null : getSortedBestRow(safeRows, (row) => row.deathsPerHour, 'asc');
 
   const definitions = [
     { key: 'overall', titleKey: 'best_overall', row: bestOverall },
-    { key: 'profit', titleKey: 'best_profit', row: bestProfit },
-    { key: 'xp', titleKey: 'best_xp', row: bestXp },
     isIroncow
-      ? { key: 'drops', titleKey: 'best_drops', row: bestDrops }
-      : { key: 'safe', titleKey: 'safest', row: safest },
+      ? { key: 'efficiency', titleKey: 'best_efficiency', row: bestEfficiency }
+      : { key: 'profit', titleKey: 'best_profit', row: bestProfit },
+    isIroncow
+      ? { key: 'quantity', titleKey: 'best_quantity', row: bestQuantity }
+      : { key: 'xp', titleKey: 'best_xp', row: bestXp },
+    isIroncow ? { key: 'xp', titleKey: 'best_xp', row: bestXp } : { key: 'safe', titleKey: 'safest', row: safest },
   ];
 
   for (const definition of definitions) {

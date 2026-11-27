@@ -900,8 +900,8 @@ describe('advisor store', () => {
       expect(row.dropsPerHour).toBe(12);
       expect(row.dropRatesByItem).toEqual({ '/items/marine_scale': 12 });
     }
-    expect(simulator.advisor.topCards.map((card) => card.key)).toEqual(['overall', 'profit', 'xp', 'drops']);
-    expect(rows.some((row) => row.reasons.includes('top_drops'))).toBe(true);
+    expect(simulator.advisor.topCards.map((card) => card.key)).toEqual(['overall', 'efficiency', 'quantity', 'xp']);
+    expect(rows.some((row) => row.reasons.includes('top_efficiency'))).toBe(true);
     expect(rows.some((row) => row.reasons.includes('top_profit'))).toBe(false);
 
     const persisted = JSON.parse(global.localStorage.getItem('mwi.advisor.settings.v1'));
@@ -1149,7 +1149,7 @@ describe('advisor store', () => {
     expect(persisted.goalPreset).toBe('balanced');
     expect(persisted.filters.dropItemHrids).toEqual(['/items/marine_scale']);
     expect(persisted.filters.quickRounds).toBe(2);
-    expect(persisted.ironcowWeights).toEqual({ dropsPerHour: 0.45, xpPerHour: 0.45, safety: 0.1 });
+    expect(persisted.ironcowWeights).toEqual({ efficiency: 0.35, quantity: 0.35, safety: 0.15, xp: 0.15 });
   });
 
   it('rejects advisor filter updates while a scan is running or starting', () => {
@@ -1202,7 +1202,7 @@ describe('advisor store', () => {
         savedAt: 123,
         goalPreset: 'ironcow',
         customWeights: { profitPerHour: 0.7, xpPerHour: 0.2, safety: 0.1 },
-        ironcowWeights: { dropsPerHour: 0.2, xpPerHour: 0.7, safety: 0.1 },
+        ironcowWeights: { efficiency: 0.2, quantity: 0.7, safety: 0.1, xp: 0 },
         filters: {
           includeSoloZones: true,
           quickRounds: 2,
@@ -1214,7 +1214,7 @@ describe('advisor store', () => {
     const { simulator } = createStoreWithMocks();
 
     expect(simulator.advisor.goalPreset).toBe('ironcow');
-    expect(simulator.advisor.ironcowWeights).toEqual({ dropsPerHour: 0.2, xpPerHour: 0.7, safety: 0.1 });
+    expect(simulator.advisor.ironcowWeights).toEqual({ efficiency: 0.2, quantity: 0.7, safety: 0.1, xp: 0 });
     expect(simulator.advisor.customWeights.profitPerHour).toBeCloseTo(0.7, 10);
     expect(simulator.advisor.customWeights.xpPerHour).toBeCloseTo(0.2, 10);
     expect(simulator.advisor.customWeights.safety).toBeCloseTo(0.1, 10);

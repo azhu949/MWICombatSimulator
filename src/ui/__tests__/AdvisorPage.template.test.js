@@ -46,7 +46,7 @@ describe('AdvisorPage iron-cow surface', () => {
     );
   });
 
-  it('applies iron-cow weights only when the three weights sum to 1', () => {
+  it('applies iron-cow weights only when the four weights sum to 1', () => {
     // 容差常量从服务层导入复用（单一事实源），禁止本地复制字面量漂移。
     expect(pageSource).toMatch(
       /import \{[^}]*ADVISOR_IRONCOW_WEIGHT_SUM_TOLERANCE[^}]*\} from '\.\.\/\.\.\/services\/advisorScoring\.js';/,
@@ -54,23 +54,21 @@ describe('AdvisorPage iron-cow surface', () => {
     expect(pageSource).not.toContain('const ADVISOR_IRONCOW_WEIGHT_SUM_TOLERANCE');
     expect(pageSource).toContain('ironcowWeightSumValid');
     expect(pageSource).toContain("t('common:advisor.weightSumLabel', 'Weight sum')");
-    expect(pageSource).toContain("t('common:advisor.weightSumError', 'The three weights must sum to 1')");
+    expect(pageSource).toContain("t('common:advisor.weightSumError', 'The four weights must sum to 1')");
     expect(pageSource).toMatch(
-      /Math\.abs\(dropsPerHour \+ xpPerHour \+ safety - 1\) > ADVISOR_IRONCOW_WEIGHT_SUM_TOLERANCE[\s\S]{0,40}return;/,
+      /Math\.abs\(efficiency \+ quantity \+ safety \+ xp - 1\) > ADVISOR_IRONCOW_WEIGHT_SUM_TOLERANCE[\s\S]{0,40}return;/,
     );
     expect(pageSource).toContain(
-      'goalPreset: ADVISOR_GOAL_PRESET_IRONCOW,\n    ironcowWeights: { dropsPerHour, xpPerHour, safety },',
+      'goalPreset: ADVISOR_GOAL_PRESET_IRONCOW,\n    ironcowWeights: { efficiency, quantity, safety, xp },',
     );
     // 实时校验与应用共用 normalizeIroncowDraftWeight + 同一容差（原始和口径，
     // 清洗不取整）：红字报错 ⇔ apply 拒绝，消除「校验通过却静默不生效」的窗口
     //（2026-09-03 修复共用口径；2026-09-05 修复取整口径：0.333/0.334/0.333
     // 原始和 1.000 合法，旧 roundTo(·,2) 口径取整和 0.99 误报红字并静默拒绝）。
     expect(pageSource).toMatch(
-      /const ironcowWeightSum = computed\(\s*\(\) =>\s*normalizeIroncowDraftWeight\(ironcowWeightDraft\.dropsPerHour\) \+/,
+      /const ironcowWeightSum = computed\(\s*\(\) =>\s*normalizeIroncowDraftWeight\(ironcowWeightDraft\.efficiency\) \+/,
     );
-    expect(
-      (pageSource.match(/normalizeIroncowDraftWeight\(ironcowWeightDraft\./g) ?? []).length,
-    ).toBeGreaterThanOrEqual(6);
+    expect((pageSource.match(/normalizeIroncowDraftWeight\(ironcowWeightDraft\./g) ?? []).length).toBe(8);
     // 清洗不取整（有限且非负保留原值，否则 0），校验/应用使用原始和与 0.001 容差。
     const normalizeIroncowFnSource = sliceBetween('function normalizeIroncowDraftWeight(', 'const ironcowWeightSum =');
     expect(normalizeIroncowFnSource).toContain('const numeric = Number(value);');
@@ -177,7 +175,7 @@ describe('AdvisorPage iron-cow surface', () => {
     // 区域限定锁定新调用在 applyDropItemSelection 内（runAdvisor 也有同串调用），
     // 并断言旧的部分补丁调用形态已全局消失。
     expect(pageSource).toMatch(
-      /function applyDropItemSelection\(nextHrids\) \{[\s\S]{0,900}?simulator\.updateAdvisorFilters\(\{ \.\.\.filterDraft \}\);/,
+      /function applyDropItemSelection\(nextHrids\) \{[\s\S]{0,1600}?simulator\.updateAdvisorFilters\(\{ \.\.\.filterDraft \}\);/,
     );
     expect(pageSource).not.toContain('simulator.updateAdvisorFilters({ dropItemHrids: [...cleanHrids] });');
     // 官方图标 sprite + 本地化名称。
@@ -253,7 +251,8 @@ describe('AdvisorPage iron-cow surface', () => {
       'target',
       'difficulty',
       'profitPerHour',
-      'dropsPerHour',
+      'efficiencyPerHour',
+      'weightedDropsPerHour',
       'xpPerHour',
       'killsPerHour',
       'deathsPerHour',
@@ -268,25 +267,32 @@ describe('AdvisorPage iron-cow surface', () => {
     expect(pageSource).toContain('cursor-pointer select-none px-2 py-3');
   });
 
-  it('adds the drops-per-hour column with a per-item tooltip only in iron-cow mode', () => {
+  it('adds the efficiency and weighted-drops columns with per-item tooltips only in iron-cow mode', () => {
     expect(pageSource).toContain('v-if="isIroncowGoal"\n              class="cursor-pointer select-none px-2 py-3"');
-    expect(pageSource).toContain('{{ formatDropRate(row.dropsPerHour) }}');
+    expect(pageSource).toContain('{{ formatDropRate(row.efficiencyPerHour) }}');
+    expect(pageSource).toContain('{{ formatDropRate(row.weightedDropsPerHour) }}');
+    expect(pageSource).toContain(':title="getEfficiencyCellTitle(row)"');
     expect(pageSource).toContain(':title="getDropsCellTitle(row)"');
     expect(pageSource).toContain('getDropsCellTitle');
-    expect(pageSource).toContain('Number(row.dropsPerHour) === maxAdvisorRowMetrics.dropsPerHour');
+    expect(pageSource).toContain('Number(row.efficiencyPerHour) === maxAdvisorRowMetrics.efficiencyPerHour');
+    expect(pageSource).toContain('Number(row.weightedDropsPerHour) === maxAdvisorRowMetrics.weightedDropsPerHour');
     expect(pageSource).toContain('dropRatesByItem');
   });
 
   it('formats tiny non-zero drop rates with significant digits instead of rounding them to 0.0', () => {
     // 极低速率（boss 专属/负掉率开门物品，如高级魔法护符 ~0.0004/h）曾因
     // formatMetric 的 2 位小数上限被显示成 "0.0"，与真 0 无法区分。
-    // formatDropRate 对 0 < 值 < 0.01 改用 2 位有效数字，三处消费点
-    // （结果表格单元格、掉落最佳卡片、分物品悬浮提示）必须全部走它。
+    // formatDropRate 对 0 < 值 < 0.01 改用 2 位有效数字，四个消费点
+    // （效率列、加权产出列、顶卡数值、分物品悬浮提示）必须全部走它。
     expect(pageSource).toContain('function formatDropRate(value)');
     expect(pageSource).toContain('maximumSignificantDigits: 2');
-    expect(pageSource).toContain('formatDropRate(row.dropsPerHour)');
-    expect(pageSource).toContain('formatDropRate(card.row.dropsPerHour)');
-    expect(pageSource).toContain('${getItemName(itemHrid, itemHrid)}: ${formatDropRate(rate)}/h');
+    expect(pageSource).toContain('formatDropRate(row.efficiencyPerHour)');
+    expect(pageSource).toContain('formatDropRate(row.weightedDropsPerHour)');
+    expect(pageSource).toContain('formatDropRate(card.row.efficiencyPerHour)');
+    expect(pageSource).toContain('formatDropRate(card.row.weightedDropsPerHour)');
+    expect(pageSource).toContain(
+      '${getItemName(itemHrid, itemHrid)} ×${formatDropRate(weight)}: ${formatDropRate(rate)}/h',
+    );
   });
 
   it('renders a drop-items column with positive-rate badges only in iron-cow mode', () => {
@@ -311,14 +317,18 @@ describe('AdvisorPage iron-cow surface', () => {
     expect(pageSource).toMatch(/droppingHrids[\s\S]{0,120}loadDropItemIcons\(hrids\)/);
   });
 
-  it('warns about stale drop data and swaps the fourth top card in iron-cow mode', () => {
+  it('warns about stale drop data and swaps the ironcow top cards in iron-cow mode', () => {
     expect(pageSource).toContain('v-if="simulator.advisor.dropDataStale"');
     expect(pageSource).toContain('border-warning/40 bg-warning/10');
     expect(pageSource).toContain("'common:advisor.dropDataStale',");
     expect(pageSource).toContain('data-advisor-drop-data-stale');
-    expect(pageSource).toContain("best_drops: t('common:advisor.bestDrops', 'Best Drops')");
-    expect(pageSource).toContain("isIroncowGoal\n                      ? t('common:advisor.dropsPerHour', 'Drops/h')");
-    expect(pageSource).toContain('formatDropRate(card.row.dropsPerHour)');
+    expect(pageSource).toContain("best_efficiency: t('common:advisor.bestEfficiency', 'Best Efficiency')");
+    expect(pageSource).toContain("best_quantity: t('common:advisor.bestQuantity', 'Best Quantity')");
+    expect(pageSource).toContain(
+      "isIroncowGoal\n                      ? t('common:advisor.efficiencyPerHour', 'Efficiency')",
+    );
+    expect(pageSource).toContain('formatDropRate(card.row.efficiencyPerHour)');
+    expect(pageSource).toContain('formatDropRate(card.row.weightedDropsPerHour)');
   });
 
   it('maps the iron-cow scan errors, reasons, and scoring explanation copy', () => {
@@ -327,6 +337,8 @@ describe('AdvisorPage iron-cow surface', () => {
       /'common:advisor\.errorNoDropItems',\s*'Please select at least one target drop item\.',/,
     );
     expect(pageSource).toContain("top_drops: t('common:advisor.reasonTopDrops', 'Top Drops')");
+    expect(pageSource).toContain("top_efficiency: t('common:advisor.reasonTopEfficiency', 'Top Efficiency')");
+    expect(pageSource).toContain("top_quantity: t('common:advisor.reasonTopQuantity', 'Top Quantity')");
     expect(pageSource).toContain("'common:advisor.scoreExplainIroncow1',");
     expect(pageSource).toContain("'common:advisor.scoreExplainIroncow2',");
   });
@@ -363,10 +375,12 @@ describe('AdvisorPage iron-cow surface', () => {
     expect(pageSource).not.toContain('const progressPercent = computed(');
     expect(pageSource).not.toContain('const progressText = computed(');
     expect(pageSource).not.toContain(' lg:justify-between');
-    // 运行中禁用点共 11 处：掉落物品面板 3 处（「清空」/已选 chips/候选 checkbox）
-    // + 预设按钮 1 + 铁牛权重输入 1 + 筛选复选框 3 + 轮数 NumberField 3；
-    // 自定义权重为合并条件 isRunning || !isCustomGoal，不计入精确计数。
-    expect(pageSource.match(/:disabled="isRunning"/g)?.length ?? 0).toBe(11);
+    // 运行中禁用点共 12 处：掉落物品面板 3 处（「清空」/已选 chips/候选
+    // checkbox）+ 预设按钮 1 + 铁牛权重输入 1 + 筛选复选框 3 + 轮数
+    // NumberField 3 + 铁牛态页面内运行按钮 1；逐物品权重框改为
+    // isRunning || scanInFlight（需覆盖首扫/收尾窗口），不计入精确计数；
+    // 自定义权重为合并条件 isRunning || !isCustomGoal，同样不计入。
+    expect(pageSource.match(/:disabled="isRunning"/g)?.length ?? 0).toBe(12);
   });
 });
 
@@ -573,14 +587,14 @@ describe('AdvisorPage 权重输入行为（挂载级）', () => {
     wrapper.unmount();
   });
 
-  it('ironcow mode: 0.333/0.334/0.333 sums to 1.000 without the alert and applies verbatim', async () => {
+  it('ironcow mode: 0.333/0.334/0.333/0 sums to 1.000 without the alert and applies verbatim', async () => {
     const { wrapper, simulator } = await mountAdvisorPage();
     simulator.rerankAdvisorResults({ goalPreset: 'ironcow' });
     await flushPromises();
 
     const inputs = findWeightInputs(wrapper);
-    expect(inputs).toHaveLength(3);
-    const typed = ['0.333', '0.334', '0.333'];
+    expect(inputs).toHaveLength(4);
+    const typed = ['0.333', '0.334', '0.333', '0'];
     for (let index = 0; index < inputs.length; index += 1) {
       inputs[index].setValue(typed[index]);
       await inputs[index].trigger('change');
@@ -591,35 +605,36 @@ describe('AdvisorPage 权重输入行为（挂载级）', () => {
     expect(findSumAlert(wrapper).exists()).toBe(false);
     expect(findSumText(wrapper)).toBe(`${i18next.t('common:advisor.weightSumLabel')}: 1.000`);
     expect(simulator.advisor.ironcowWeights).toEqual({
-      dropsPerHour: 0.334,
-      xpPerHour: 0.333,
+      efficiency: 0.333,
+      quantity: 0.334,
       safety: 0.333,
+      xp: 0,
     });
     // 应用后回显不取整，输入框仍是 3 位小数（旧 roundTo(·,2) 口径会回显 0.33）。
-    expect(inputs.map((input) => input.element.value)).toEqual(['0.333', '0.334', '0.333']);
+    expect(inputs.map((input) => input.element.value)).toEqual(['0.333', '0.334', '0.333', '0']);
 
     wrapper.unmount();
   });
 
-  it('ironcow mode: 0.351/0.35/0.301 shows the sum alert and keeps the last legal weights', async () => {
+  it('ironcow mode: 0.351/0.35/0.301/0 shows the sum alert and keeps the last legal weights', async () => {
     const { wrapper, simulator } = await mountAdvisorPage();
     simulator.rerankAdvisorResults({ goalPreset: 'ironcow' });
     await flushPromises();
 
     const inputs = findWeightInputs(wrapper);
-    // 输入框 DOM 顺序为 [安全性, 掉落/h, 经验/h]（ironcowInputFields）。
-    // 先应用一次合法值，确立「上次合法权重」基线 {0.45, 0.45, 0.1}。
-    const legal = ['0.1', '0.45', '0.45'];
+    // 输入框 DOM 顺序为 [效率, 加权产出, 安全性, 经验]（ironcowInputFields）。
+    // 先应用一次合法值，确立「上次合法权重」基线。
+    const legal = ['0.2', '0.3', '0.4', '0.1'];
     for (let index = 0; index < inputs.length; index += 1) {
       inputs[index].setValue(legal[index]);
       await inputs[index].trigger('change');
       await flushPromises();
     }
-    expect(simulator.advisor.ironcowWeights).toEqual({ dropsPerHour: 0.45, xpPerHour: 0.45, safety: 0.1 });
+    expect(simulator.advisor.ironcowWeights).toEqual({ efficiency: 0.2, quantity: 0.3, safety: 0.4, xp: 0.1 });
 
-    // 输入 0.351/0.35/0.301（原始和 1.002）：红字出现（role="alert"），blur 的
+    // 输入 0.351/0.35/0.301/0（原始和 1.002）：红字出现（role="alert"），blur 的
     // apply 被拒绝，store 保持上次合法值。
-    const illegal = ['0.351', '0.35', '0.301'];
+    const illegal = ['0.351', '0.35', '0.301', '0'];
     for (let index = 0; index < inputs.length; index += 1) {
       inputs[index].setValue(illegal[index]);
       await inputs[index].trigger('change');
@@ -628,7 +643,7 @@ describe('AdvisorPage 权重输入行为（挂载级）', () => {
     expect(findSumAlert(wrapper).exists()).toBe(true);
     expect(findSumAlert(wrapper).classes()).toContain('text-destructive');
     expect(findSumText(wrapper)).toBe(`${i18next.t('common:advisor.weightSumLabel')}: 1.002`);
-    expect(simulator.advisor.ironcowWeights).toEqual({ dropsPerHour: 0.45, xpPerHour: 0.45, safety: 0.1 });
+    expect(simulator.advisor.ironcowWeights).toEqual({ efficiency: 0.2, quantity: 0.3, safety: 0.4, xp: 0.1 });
 
     // 小于 1 的非法和也必须显示差值，避免 0.998 被取整为 1.00。
     await inputs[2].setValue('0.297');
@@ -636,7 +651,7 @@ describe('AdvisorPage 权重输入行为（挂载级）', () => {
     await flushPromises();
     expect(findSumText(wrapper)).toBe(`${i18next.t('common:advisor.weightSumLabel')}: 0.998`);
     expect(findSumAlert(wrapper).exists()).toBe(true);
-    expect(simulator.advisor.ironcowWeights).toEqual({ dropsPerHour: 0.45, xpPerHour: 0.45, safety: 0.1 });
+    expect(simulator.advisor.ironcowWeights).toEqual({ efficiency: 0.2, quantity: 0.3, safety: 0.4, xp: 0.1 });
 
     wrapper.unmount();
   });
@@ -646,18 +661,18 @@ describe('AdvisorPage 权重输入行为（挂载级）', () => {
     simulator.rerankAdvisorResults({ goalPreset: 'ironcow' });
     await flushPromises();
 
-    // 基线默认 {0.45, 0.45, 0.1}（DOM 顺序 [安全性, 掉落/h, 经验/h]）。
+    // 基线默认 {0.35, 0.35, 0.15, 0.15}（DOM 顺序 [效率, 加权产出, 安全性, 经验]）。
     const inputs = findWeightInputs(wrapper);
-    expect(inputs).toHaveLength(3);
+    expect(inputs).toHaveLength(4);
 
     // G2 回归（首次负数输入，等价粘贴 -0.5）：旧实现草稿原样存 -0.5，回显
-    // -0.5 而权重和按该字段 0 计（0.45+0.45+0=0.90），用户按回显自算 0.40，
-    // 回显与和显示分裂。修复后输入阶段清洗为 0：回显 '0'，和值 0.90 与可见
+    // -0.5 而权重和按该字段 0 计（0.35+0.15+0.15=0.65），用户按回显自算 0.30，
+    // 回显与和显示分裂。修复后输入阶段清洗为 0：回显 '0'，和值 0.650 与可见
     // 字段求和一致，红字报错（apply 拒绝的可见反馈）。
     inputs[0].setValue('-0.5');
     await flushPromises();
     expect(inputs[0].element.value).toBe('0');
-    expect(findSumText(wrapper)).toBe(`${i18next.t('common:advisor.weightSumLabel')}: 0.900`);
+    expect(findSumText(wrapper)).toBe(`${i18next.t('common:advisor.weightSumLabel')}: 0.650`);
     expect(findSumAlert(wrapper).exists()).toBe(true);
 
     // 二次负数输入（草稿已为 0，再写 0 不触发响应式更新、Vue 不回写 :value）：
@@ -665,12 +680,17 @@ describe('AdvisorPage 权重输入行为（挂载级）', () => {
     inputs[0].setValue('-0.5');
     await flushPromises();
     expect(inputs[0].element.value).toBe('0');
-    expect(findSumText(wrapper)).toBe(`${i18next.t('common:advisor.weightSumLabel')}: 0.900`);
+    expect(findSumText(wrapper)).toBe(`${i18next.t('common:advisor.weightSumLabel')}: 0.650`);
 
-    // blur 的 apply 被拒（和 0.90 ≠ 1），store 保持上次合法权重。
+    // blur 的 apply 被拒（和 0.650 ≠ 1），store 保持上次合法权重。
     await inputs[0].trigger('change');
     await flushPromises();
-    expect(simulator.advisor.ironcowWeights).toEqual({ dropsPerHour: 0.45, xpPerHour: 0.45, safety: 0.1 });
+    expect(simulator.advisor.ironcowWeights).toEqual({
+      efficiency: 0.35,
+      quantity: 0.35,
+      safety: 0.15,
+      xp: 0.15,
+    });
 
     wrapper.unmount();
   });

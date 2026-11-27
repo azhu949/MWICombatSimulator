@@ -45,7 +45,7 @@
               />
             </div>
           </div>
-          <div class="mt-2">
+          <div v-if="!isIroncowMode" class="mt-2">
             <p class="control-label">
               {{ t('common:vue.home.marketEnhancements', 'Market Enhancements') }}
             </p>
@@ -70,7 +70,7 @@
             </p>
           </div>
           <div
-            v-if="equipmentHintViewModel[slot]?.costDraft"
+            v-if="!isIroncowMode && equipmentHintViewModel[slot]?.costDraft"
             class="mt-2 rounded-lg border border-border bg-muted/50 p-2"
           >
             <p class="text-xs text-foreground/85">
@@ -114,6 +114,7 @@
 <script setup>
 import { computed } from 'vue';
 import { EQUIPMENT_SLOT_KEYS } from '../../../shared/playerConfig.js';
+import { GAME_MODE_IRONCOW } from '../../../services/gameMode.js';
 import { useSimulatorStore } from '../../../stores/simulatorStore.js';
 import { useHomeBuildComparison } from '../../composables/useHomeBuildComparison.js';
 import { useGameDataText } from '../../composables/useGameDataText.js';
@@ -123,6 +124,9 @@ import { formatUpgradeCost } from './homeFormatters.js';
 
 const simulator = useSimulatorStore();
 const { t } = useI18nText();
+// 铁牛模式不使用玩家市场：市场强化建议（按市价档位）与升级成本/卖价提示整体
+// 隐藏，装备选择与强化等级输入照常可用。
+const isIroncowMode = computed(() => simulator.gameMode === GAME_MODE_IRONCOW);
 const { getEquipmentSlotName, getItemName, getOfficialGameText } = useGameDataText();
 const { activePlayer, isEquipmentSlotChanged } = useHomeBuildComparison();
 const equipmentSlots = EQUIPMENT_SLOT_KEYS;
@@ -147,7 +151,8 @@ const equipmentComboboxOptionsBySlot = computed(() =>
 );
 const equipmentHintViewModel = computed(() => {
   const model = {};
-  if (!activePlayer.value?.equipment) {
+  // 铁牛态无市场价消费方：跳过强化建议档位与升级成本推导。
+  if (isIroncowMode.value || !activePlayer.value?.equipment) {
     return model;
   }
   for (const slot of equipmentSlots) {

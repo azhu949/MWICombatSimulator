@@ -1,10 +1,14 @@
 <template>
   <div class="surface-panel">
     <h2 class="mb-3 font-heading text-lg font-semibold text-primary">
-      {{ t('common:vue.home.simulationTitle', 'Simulation') }}
+      {{
+        isIroncowMode
+          ? t('common:vue.home.ironcowPanelTitle', 'Character & Bonuses')
+          : t('common:vue.home.simulationTitle', 'Simulation')
+      }}
     </h2>
 
-    <div class="mb-3 grid gap-3 sm:grid-cols-2">
+    <div v-if="!isIroncowMode" class="mb-3 grid gap-3 sm:grid-cols-2">
       <label class="block">
         <span class="control-label">{{ t('common:vue.home.mode', 'Mode') }}</span>
         <Select v-model="simulationModeProxy">
@@ -61,7 +65,11 @@
     </div>
 
     <div
-      v-if="simulator.simulationSettings.mode === 'zone' && simulator.simulationSettings.runScope === 'single'"
+      v-if="
+        !isIroncowMode &&
+        simulator.simulationSettings.mode === 'zone' &&
+        simulator.simulationSettings.runScope === 'single'
+      "
       class="mb-3 grid gap-3 sm:grid-cols-2"
     >
       <label class="block">
@@ -79,7 +87,11 @@
     </div>
 
     <div
-      v-if="simulator.simulationSettings.mode === 'zone' && simulator.simulationSettings.runScope === 'single'"
+      v-if="
+        !isIroncowMode &&
+        simulator.simulationSettings.mode === 'zone' &&
+        simulator.simulationSettings.runScope === 'single'
+      "
       class="mb-3 grid gap-3 sm:grid-cols-2"
     >
       <div class="block">
@@ -132,7 +144,9 @@
 
     <div
       v-else-if="
-        simulator.simulationSettings.mode === 'labyrinth' && simulator.simulationSettings.runScope === 'single'
+        !isIroncowMode &&
+        simulator.simulationSettings.mode === 'labyrinth' &&
+        simulator.simulationSettings.runScope === 'single'
       "
       class="mb-3 grid gap-3 sm:grid-cols-2"
     >
@@ -159,7 +173,10 @@
       </label>
     </div>
 
-    <p v-if="simulator.simulationSettings.runScope !== 'single'" class="mb-3 text-xs text-muted-foreground">
+    <p
+      v-if="!isIroncowMode && simulator.simulationSettings.runScope !== 'single'"
+      class="mb-3 text-xs text-muted-foreground"
+    >
       {{
         t(
           'common:vue.home.batchHint',
@@ -169,7 +186,11 @@
     </p>
 
     <div
-      v-if="simulator.simulationSettings.mode === 'zone' && simulator.simulationSettings.runScope === 'all_group_zones'"
+      v-if="
+        !isIroncowMode &&
+        simulator.simulationSettings.mode === 'zone' &&
+        simulator.simulationSettings.runScope === 'all_group_zones'
+      "
       class="mb-3 rounded-md border border-border bg-muted/50 p-3"
     >
       <div class="mb-2 flex items-center justify-between gap-2">
@@ -196,7 +217,11 @@
     </div>
 
     <div
-      v-if="simulator.simulationSettings.mode === 'zone' && simulator.simulationSettings.runScope === 'all_solo_zones'"
+      v-if="
+        !isIroncowMode &&
+        simulator.simulationSettings.mode === 'zone' &&
+        simulator.simulationSettings.runScope === 'all_solo_zones'
+      "
       class="mb-3 rounded-md border border-border bg-muted/50 p-3"
     >
       <div class="mb-2 flex items-center justify-between gap-2">
@@ -223,7 +248,7 @@
     </div>
 
     <div
-      v-if="simulator.simulationSettings.mode === 'labyrinth'"
+      v-if="!isIroncowMode && simulator.simulationSettings.mode === 'labyrinth'"
       class="mb-3 rounded-md border border-border bg-muted/50 p-3"
     >
       <p class="control-label">{{ getOfficialGameText('labyrinthPanel', 'crates', 'Crates') }}</p>
@@ -275,7 +300,7 @@
     </div>
 
     <div class="mb-3 grid gap-3 sm:grid-cols-2">
-      <label class="block">
+      <label v-if="!isIroncowMode" class="block">
         <span class="control-label">{{ t('common:vue.home.simulationHours', 'Simulation Hours') }}</span>
         <input
           v-model.number="simulator.simulationSettings.simulationTimeHours"
@@ -285,7 +310,7 @@
           max="72"
         />
       </label>
-      <label v-if="simulator.simulationSettings.runScope === 'single'" class="block">
+      <label v-if="!isIroncowMode && simulator.simulationSettings.runScope === 'single'" class="block">
         <span class="control-label"
           >{{ t('common:vue.home.simulationRounds', 'Rounds')
           }}<span class="ml-1 text-xs font-normal text-muted-foreground">{{
@@ -356,7 +381,8 @@
       /></label>
     </div>
 
-    <div class="mb-3 grid gap-3 sm:grid-cols-2">
+    <!-- 市场相关：不可交易物估值与收益税。铁牛态不使用玩家市场，整块隐藏。 -->
+    <div v-if="!isIroncowMode" class="mb-3 grid gap-3 sm:grid-cols-2">
       <label class="block">
         <span class="control-label">{{
           t('common:vue.home.nonTradableValuationLabel', 'Non-tradable Valuation (Cowbells/Capes)')
@@ -389,6 +415,7 @@
 
     <div class="flex flex-wrap gap-2" data-tm-import-anchor="simulator-home-actions">
       <button
+        v-if="!isIroncowMode"
         type="button"
         class="button-primary"
         :disabled="simulator.runtime.isRunning"
@@ -397,6 +424,7 @@
         {{ t('common:controls.startSimulation', 'Start Simulation') }}
       </button>
       <button
+        v-if="!isIroncowMode"
         type="button"
         class="button-danger"
         :disabled="!simulator.runtime.isRunning"
@@ -441,6 +469,7 @@
 <script setup>
 import { computed, onBeforeUnmount, watch } from 'vue';
 import { LABYRINTH_ROOM_LEVEL_MAX, LABYRINTH_ROOM_LEVEL_MIN } from '../../../shared/labyrinthConfig.js';
+import { GAME_MODE_IRONCOW } from '../../../services/gameMode.js';
 import {
   COMBAT_LABYRINTH_SHOP_UPGRADES,
   LABYRINTH_SHOP_UPGRADE_MAX_LEVEL,
@@ -469,6 +498,10 @@ defineEmits([
 
 const simulator = useSimulatorStore();
 const { t } = useI18nText();
+// 铁牛模式：不跑模拟、不使用玩家市场。面板保留角色档案、配装选择、加成开关
+// （战斗卷轴 / MooPass / 社区经验与掉落）与加成来源入口（房屋、成就、公会 shrine），
+// 只隐藏模拟参数、市场估值与开始/停止按钮。
+const isIroncowMode = computed(() => simulator.gameMode === GAME_MODE_IRONCOW);
 const { getActionName, getItemName, getMonsterName, getOfficialGameText } = useGameDataText();
 const EMPTY_SELECT_VALUE = '__none__';
 const SIMULATION_UI_PERSIST_DELAY_MS = 250;

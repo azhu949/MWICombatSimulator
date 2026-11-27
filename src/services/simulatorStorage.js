@@ -20,6 +20,8 @@ import {
 } from './marketPriceService.js';
 import {
   ADVISOR_GOAL_PRESET_BALANCED,
+  ADVISOR_GOAL_PRESET_IRONCOW,
+  ADVISOR_GOAL_PRESET_OPTIONS,
   normalizeAdvisorGoalPreset,
   normalizeAdvisorWeights,
   normalizeIroncowWeights,
@@ -999,7 +1001,8 @@ export function persistQueueRunSettingsByPlayerToStorage(queueStateByPlayer = {}
   return byPlayer;
 }
 
-// Advisor 配置持久化：仅配置字段（goalPreset 含 ironcow / customWeights /
+// Advisor 配置持久化：仅配置字段（goalPreset 含 ironcow / 铁牛自动切换前的
+// 预设快照 goalPresetBeforeIroncow / customWeights /
 // customWeightInputs 原始输入 / ironcowWeights / filters 含 dropItemHrids），
 // 不恢复结果行与扫描运行时状态（scanned* / dropDataStale / quickRows 等均属
 // 会话内状态，不落盘）。规范化直接复用 advisorScoring / advisorDomain 的清洗
@@ -1021,10 +1024,26 @@ function normalizeAdvisorCustomWeightInputs(rawInputs) {
   return { profitPerHour, xpPerHour };
 }
 
+// 铁牛态自动切换前的预设快照：退出铁牛态时据此回退（AdvisorPage 的
+// isIroncowGameMode watch），必须随设置落盘，否则刷新后切回标准态无法恢复。
+// 只接受铁牛以外的合法预设：'ironcow' 自身（回退目标不能是铁牛预设）、空值、
+// 未知值一律视为无快照（''）。不能复用 normalizeAdvisorGoalPreset——它把非法值
+// 回退成 'balanced'，会把「无快照」误判成「原预设是 balanced」。
+function normalizeAdvisorGoalPresetSnapshot(rawPreset) {
+  const normalized = String(rawPreset || '')
+    .trim()
+    .toLowerCase();
+  if (!ADVISOR_GOAL_PRESET_OPTIONS.includes(normalized) || normalized === ADVISOR_GOAL_PRESET_IRONCOW) {
+    return '';
+  }
+  return normalized;
+}
+
 export function normalizeAdvisorSettings(rawSettings) {
   const source = isPlainObject(rawSettings) ? rawSettings : {};
   return {
     goalPreset: normalizeAdvisorGoalPreset(source.goalPreset),
+    goalPresetBeforeIroncow: normalizeAdvisorGoalPresetSnapshot(source.goalPresetBeforeIroncow),
     customWeights: normalizeAdvisorWeights(source.customWeights, ADVISOR_GOAL_PRESET_BALANCED),
     customWeightInputs: normalizeAdvisorCustomWeightInputs(source.customWeightInputs),
     ironcowWeights: normalizeIroncowWeights(source.ironcowWeights),

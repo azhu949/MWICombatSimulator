@@ -213,8 +213,9 @@ describe('App 资产分触发向量行为', () => {
   it('铁牛态启动不拉行情也不初算资产分，切回标准态后补一次防抖重算', async () => {
     const { wrapper, simulator, player, refreshSpy } = await mountAppInIroncowMode();
 
-    // 铁牛态主内容区为占位：市场价指示器与顶栏资产分徽章均不挂载（无消费方）。
-    expect(wrapper.find('[data-ironcow-placeholder]').exists()).toBe(true);
+    // 铁牛态主内容区已放行首页（数据导入入口），其余页才是占位；行情消费方仍
+    // 全部卸载：市场价指示器与顶栏资产分徽章均不挂载。
+    expect(wrapper.find('[data-ironcow-placeholder]').exists()).toBe(false);
 
     // 推进延迟初始化窗口（requestIdleCallback timeout 1200 与 setTimeout 60 两条
     // 路径都覆盖）：行情强制拉取被门控跳过，而升级参考数据加载仍照常执行——后者

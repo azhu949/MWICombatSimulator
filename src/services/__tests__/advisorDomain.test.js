@@ -49,14 +49,17 @@ describe('advisorDomain', () => {
       refineRounds: ADVISOR_REFINE_ROUNDS_MIN,
       quickRounds: ADVISOR_QUICK_ROUNDS_MAX,
       dropItemHrids: ['/items/marine_scale'],
+      // 逐物品权重：只为已选物品保留键，缺失回退 1（铁牛加权产出/效率的输入）。
+      dropItemWeights: { '/items/marine_scale': 1 },
     });
 
     expect(normalizeAdvisorFilters().dropItemHrids).toEqual([]);
+    expect(normalizeAdvisorFilters().dropItemWeights).toEqual({});
 
     const state = createAdvisorState();
     expect(state.filters).toEqual(normalizeAdvisorFilters());
     expect(state.goalPreset).toBe(ADVISOR_GOAL_PRESET_BALANCED);
-    expect(state.ironcowWeights).toEqual({ dropsPerHour: 0.45, xpPerHour: 0.45, safety: 0.1 });
+    expect(state.ironcowWeights).toEqual({ efficiency: 0.35, quantity: 0.35, safety: 0.15, xp: 0.15 });
     expect(state.scannedGoalPreset).toBe('');
     expect(state.scannedDropItemHrids).toEqual([]);
     expect(state.dropDataStale).toBe(false);
