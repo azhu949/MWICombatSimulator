@@ -1,4 +1,44 @@
 {
+  "2026年12月24日（v3.3.1）": {
+    "label": {
+      "zh": "2026年12月24日（v3.3.1）",
+      "en": "December 24, 2026 (v3.3.1)"
+    },
+    "newFeatures": {
+      "zh": [
+        "主站导入脚本更新至 0.1.58：同时在线多个角色时弹出角色列表，点选后导入该角色或其队伍。",
+        "本人导入不再需要打开个人资料或查看装配，自动按主站当前队伍选中的收藏装配读取。",
+        "队友装配改为读取主站“查看装配”消息，按角色与站点缓存 10 分钟。"
+      ],
+      "en": [
+        "Main-site import userscript updated to 0.1.58: when several characters are online at once, a character list pops up so you can pick the character or party to import.",
+        "Importing yourself no longer requires opening your profile or View Loadout; the saved loadout selected by your current party is used automatically.",
+        "Teammate loadouts are now read from the main site's View Loadout message and cached per character and site for 10 minutes."
+      ]
+    },
+    "improvements": {
+      "zh": [
+        "导入前校验装备、技能、食物、饮品与两类 trigger 是否齐全，缺项时取消整次导入并列出缺少项，不再用旧配置补齐。",
+        "首页按钮分为模拟、导入、配置三行，导入按钮与状态提示同一行显示。",
+        "先校验并导入完整快照，再清理其他角色槽位与队伍选择，避免导入失败留下半成品。"
+      ],
+      "en": [
+        "Imports now verify that gear, skills, food, drinks and both trigger types are complete; a missing field cancels the whole import and lists what is missing instead of filling in from old configs.",
+        "Home buttons are split into simulation, import and configuration rows, with the import button and its status message sharing one row.",
+        "The complete snapshot is validated and imported before other player slots and the party selection are cleared, so a failed import leaves no partial state."
+      ]
+    },
+    "bugFixes": {
+      "zh": [
+        "修复把个人资料误认作“查看装配”的问题，仅在主站返回“查看装配”消息时才采用其配置。",
+        "修复多角色标签页之间请求与缓存混用的问题，按标签页与请求 ID 隔离并复核角色身份。"
+      ],
+      "en": [
+        "Fixed personal profiles being mistaken for a View Loadout; only the main site's View Loadout message is used now.",
+        "Fixed requests and caches being mixed up between tabs with multiple characters; they are now isolated by tab and request ID and the character identity is rechecked."
+      ]
+    }
+  },
   "2026年12月24日（v3.3.0）": {
     "label": {
       "zh": "2026年12月24日（v3.3.0）",
