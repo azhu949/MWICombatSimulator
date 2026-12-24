@@ -1,13 +1,15 @@
 # initClientData 顶层 Key 参考
 
+> **变更注记(2026-12-24,符石/巨龙星球/星座神殿大更新)**:数据快照已同步至游戏版本 `v1.20261223.0`(2026-12-24 发布,`versionTimestamp` 为 `2026-12-24T02:06:56.826282972Z`)。载荷顶层 key 增至 60 个:新增符石四张映射并导出为 #57 `talismanIconDetailMap`(19 条)、#58 `talismanModifierDetailMap`(88 条)、#59 `talismanTypeDetailMap`(2 条)、#60 `talismanInfo`(符石全局参数对象,非 map),已导出 key 合计 34 个,未导出 26 个(下文 #1-#29 原分析仍有效,其中 #8/#10/#28 已导出)。既有表的条目数随新内容变化(以新快照为准):#33 `actionDetailMap` 803 条(新增巨龙星球区域 `/actions/combat/dragon_planet`、`/actions/combat/evergreen_dragon`、`/actions/combat/frostfire_dragon`、`/actions/combat/sky_dragon`、星座神殿 `/actions/combat/constellation_temple`、龙鳞咖啡与 100 级资源/加工/配方)、#35 `combatMonsterDetailMap` 105 条、#47 `itemDetailMap` 1019 条、#30 `abilityDetailMap` 59 条(新增龙息/流星雨等蓄力技能)、#34 `buffTypeDetailMap` 73 条、#38 `combatTriggerConditionDetailMap` 57 条、#42 `equipmentTypeDetailMap` 26 条(新增 `belt`)、#41 `damageTypeDetailMap` 5 条(新增 `/damage_types/dragonbreath`)、#48 `itemLocationDetailMap` 27 条、#28 `labyrinthShopItemDetailMap` 22 条、#10 `shopItemDetailMap` 70 条、#31 `achievementDetailMap` 84 条、#50 `openableLootDropMap` 24 条、#36 `combatStyleDetailMap` 7 条。本次更新新增并随装备携带、但尚未进入战斗公式的字段:`itemDetailMap` 装备 `talismanSlots` / `talismanPower`(随腰带导入,在 `combatStats` 中求和并序列化给引擎,但没有任何战斗公式读取,属性面板也不展示;符石词条未模拟);本次更新新增并被消费的字段:`abilityDetailMap[].isCharged` 与 `abilityEffects[].overallResistanceDamageRatio` / `overallResistanceDamageRatioLevelBonus`(盾击按综合抗性附加伤害);buff `ratioBoostCap`(挑衅上限)与 `isPerDamageDealt`(盾击命中后的每点伤害增益);触发条件 `charging_status` / `boss_status` / `dragon_scale_coffee`;怪物与难度倍率、地牢 20% 经验加成移除等公式变化见代码注释「2026-12-24 更新」。新增但暂未消费的字段:生活装备 `*ChallengeSuccess`(迷宫生活房间挑战成功率)、`talismanInfo` 与符石修饰词的掉落/制作参数(模拟器不做符石随机词条模拟)。
+
 > **变更注记(2026-09-02,资产分/Gear Score 变更复审)**:#8 `taskShopItemDetailMap`、#10 `shopItemDetailMap`、#28 `labyrinthShopItemDetailMap` 三个商店类 key 已随本次变更由 `scripts/extract-game-data.js` 导出至 `src/combatsimulator/data/*.json`(导出清单为目录扫描式,见 `scripts/game-data-targets.js`),并由 `src/services/assetScoreService.js`(L33-35 静态引入)经「商店兑换获取成本」渠道合并消费(三表并入 `STATIC_SHOP_ENTRY_LIST`,L217-221)。下文三键的概览状态与分析结论已同步修订,并新增状态「已导出/已接入」。此外,本变更的资产分成本法(`assetScoreService.js`)还读取多张已导出数据——直读原始表(#33 `actionDetailMap`、#45 `houseRoomDetailMap`、#47 `itemDetailMap`)或经构建索引(#43 经 `shared/guildBuffs.js` 的 `guildBuffDetailIndex`、#56 经 `shared/gameDataIndex.js`)——推翻了下文三处「未消费」断言(#43 `levelCosts.guildTokenCost`/`creditCosts`、#45 `usableInActionTypeMap`、#47 `guildCreditConversions`)并新增了若干消费方,均已逐条加注「修订(2026-09-02)」。其余结论仍以原文为准。
 
 本文档记录 `init_client_data` 载荷中的**全部顶层 key**,并逐个评估它们对模拟器是否有用。分为两部分:
 
 - **未导出 key(29 个,编号 1-29)**:指本基准分析(2026-08-17)时尚未被 `scripts/extract-game-data.js` 解析的 key,已完成分析;除 #8/#10/#28 三个商店类 key 已于 2026-09-02 转为「已导出/已接入」(见文首注记)外,其余 26 个均判定无用。
-- **已导出 key(27 个,编号 30-56)**:已被解析并导出到 `src/combatsimulator/data/*.json`,已完成逐个分析(字段消费/冗余),状态均为「已导出/已分析」;2026-09-02 起 #8/#10/#28 亦已导出并接入,实际已导出 key 合计 30 个(见文首注记)。
+- **已导出 key(31 个,编号 30-60)**:已被解析并导出到 `src/combatsimulator/data/*.json`,已完成逐个分析(字段消费/冗余),状态均为「已导出/已分析」(其中 #57-#60 符石四表暂不消费);2026-09-02 起 #8/#10/#28 亦已导出并接入,2026-12-24 新增 #57-#60,实际已导出 key 合计 34 个(见文首注记)。
 
-- 源文件:`tmp/initClientData.txt`(游戏版本 `v1.20260814.0`,2026-08-14 发布)
+- 源文件:`tmp/initClientData.txt`(游戏版本 `v1.20260814.0`,2026-08-14 发布;2026-12-24 已同步至 `v1.20261223.0`,见文首变更注记)
 - 分析状态列用于标记每个 key 的评估结论:待分析 / 有用(已接入)/ 无用(暂不接入)/ 已导出(已分析)/ 已导出/已接入(2026-09-02 起新增,专指 #8/#10/#28:原判无用,现已导出并被模拟器消费)。
 
 ## 概览（未导出 key,编号 1-29）
@@ -23,7 +25,7 @@
 | 7   | `randomTaskTypeDetailMap`         | object | 9      | 无用（不接入） | 随机任务类型定义           |
 | 8   | `taskShopItemDetailMap`           | object | 4      | 已导出/已接入  | 任务商店兑换物品           |
 | 9   | `shopCategoryDetailMap`           | object | 2      | 无用（不接入） | 商店分类                   |
-| 10  | `shopItemDetailMap`               | object | 62     | 已导出/已接入  | 商店物品及 token 兑换价    |
+| 10  | `shopItemDetailMap`               | object | 70     | 已导出/已接入  | 商店物品及 token 兑换价    |
 | 11  | `actionTypeDetailMap`             | object | 13     | 无用（不接入） | 动作类型定义               |
 | 12  | `actionCategoryDetailMap`         | object | 65     | 无用（不接入） | 动作分类定义               |
 | 13  | `purchaseBundleDetailMap`         | object | 14     | 无用（不接入） | 付费充值包(牛铃/MooPass)   |
@@ -41,40 +43,44 @@
 | 25  | `guildBuildingDetailMap`          | object | 23     | 无用（不接入） | 公会建筑等级 buff          |
 | 26  | `leaderboardTypeDetailMap`        | object | 5      | 无用（不接入） | 排行榜类型                 |
 | 27  | `leaderboardCategoryDetailMap`    | object | 30     | 无用（不接入） | 排行榜分类                 |
-| 28  | `labyrinthShopItemDetailMap`      | object | 21     | 已导出/已接入  | 迷宫商店兑换物品           |
+| 28  | `labyrinthShopItemDetailMap`      | object | 22     | 已导出/已接入  | 迷宫商店兑换物品           |
 | 29  | `keys`                            | array  | 101    | 无用（不接入） | JS 关键字/API 注入列表     |
 
-## 已导出的 Key（27 个，状态:已导出/已分析）
+## 已导出的 Key（31 个，状态:已导出/已分析）
 
-以下 key 已被 `scripts/extract-game-data.js` 解析并导出到 `src/combatsimulator/data/*.json`，由模拟器直接消费。此处分两个表格记录其条目数/结构,供后续逐个分析「哪些字段被真正消费、哪些只是随文件落地」。
+以下 key 已被 `scripts/extract-game-data.js` 解析并导出到 `src/combatsimulator/data/*.json`，除 #57-#60 符石四表暂不消费外，均由模拟器直接消费。此处分两个表格记录其条目数/结构,供后续逐个分析「哪些字段被真正消费、哪些只是随文件落地」。
 
 ### 已导出 Key 概览（对象型 Map）
 
-| #   | Key                                | 类型   | 条目数 | 分析状态      | 代码状态   | 描述                                    |
-| --- | ---------------------------------- | ------ | ------ | ------------- | ---------- | --------------------------------------- |
-| 30  | `abilityDetailMap`                 | object | 57 条  | 已导出/已分析 | 无需修改   | 战斗能力定义(伤害/治疗/增益效果)        |
-| 31  | `achievementDetailMap`             | object | 77 条  | 已导出/已分析 | 无需修改   | 成就定义(按 tier 分组,全解锁给 buff)    |
-| 32  | `achievementTierDetailMap`         | object | 6 条   | 已导出/已分析 | 无需修改   | 成就 tier(全解锁发 buff)                |
-| 33  | `actionDetailMap`                  | object | 760 条 | 已导出/已分析 | **已修复** | 动作/战斗区定义(含怪物刷新/boss/地下城) |
-| 34  | `buffTypeDetailMap`                | object | 65 条  | 已导出/已分析 | 无需修改   | buff 类型字典(名称显示用)               |
-| 35  | `combatMonsterDetailMap`           | object | 95 条  | 已导出/已分析 | 无需修改   | 怪物定义(属性/技能/掉落,战斗核心)       |
-| 36  | `combatStyleDetailMap`             | object | 6 条   | 已导出/已分析 | 无需修改   | 战斗风格(经验分配表核心)                |
-| 37  | `combatTriggerComparatorDetailMap` | object | 4 条   | 已导出/已分析 | 无需修改   | 触发器比较器(校验/UI/值判定)            |
-| 38  | `combatTriggerConditionDetailMap`  | object | 54 条  | 已导出/已分析 | **已修复** | 触发器条件(目标匹配/比较器限制)         |
-| 39  | `combatTriggerDependencyDetailMap` | object | 4 条   | 已导出/已分析 | 无需修改   | 触发器依赖(单/多目标分支)               |
-| 40  | `communityBuffTypeDetailMap`       | object | 5 条   | 已导出/已分析 | 无需修改   | 社区 buff(模板数值+兜底)                |
-| 41  | `damageTypeDetailMap`              | object | 4 条   | 已导出/已分析 | 无需修改   | 伤害类型字典(名称显示用)                |
-| 42  | `equipmentTypeDetailMap`           | object | 25 条  | 已导出/已分析 | 无需修改   | 装备类型(构建期槽位映射)                |
-| 43  | `guildBuffDetailMap`               | object | 10 条  | 已导出/已分析 | 无需修改   | 公会 buff(等级上限+每级加成)            |
-| 44  | `guildShrineDetailMap`             | object | 5 条   | 已导出/已分析 | 无需修改   | 公会圣坛(等级上限)                      |
-| 45  | `houseRoomDetailMap`               | object | 17 条  | 已导出/已分析 | 无需修改   | 住宅房间(房间 buff+升级成本)            |
-| 46  | `itemCategoryDetailMap`            | object | 10 条  | 已导出/已分析 | 无需修改   | 物品分类字典(名称显示)                  |
-| 47  | `itemDetailMap`                    | object | 957 条 | 已导出/已分析 | 无需修改   | 物品全量定义(装备/消耗品/强化/卷轴)     |
-| 48  | `itemLocationDetailMap`            | object | 26 条  | 已导出/已分析 | 无需修改   | 物品位置(导入装备归类)                  |
-| 49  | `labyrinthCrateDetailMap`          | object | 9 条   | 已导出/已分析 | 无需修改   | 迷宫补给箱 buff                         |
-| 50  | `openableLootDropMap`              | object | 22 条  | 已导出/已分析 | 无需修改   | 宝箱掉落表(市场估值/强化获取)           |
-| 51  | `personalBuffTypeDetailMap`        | object | 12 条  | 已导出/已分析 | 无需修改   | 个人 buff(战斗卷轴模板)                 |
-| 52  | `skillDetailMap`                   | object | 18 条  | 已导出/已分析 | 无需修改   | 技能字典(名称显示)                      |
+| #   | Key                                | 类型   | 条目数   | 分析状态      | 代码状态   | 描述                                    |
+| --- | ---------------------------------- | ------ | -------- | ------------- | ---------- | --------------------------------------- |
+| 30  | `abilityDetailMap`                 | object | 59 条    | 已导出/已分析 | 无需修改   | 战斗能力定义(伤害/治疗/增益效果)        |
+| 31  | `achievementDetailMap`             | object | 84 条    | 已导出/已分析 | 无需修改   | 成就定义(按 tier 分组,全解锁给 buff)    |
+| 32  | `achievementTierDetailMap`         | object | 6 条     | 已导出/已分析 | 无需修改   | 成就 tier(全解锁发 buff)                |
+| 33  | `actionDetailMap`                  | object | 803 条   | 已导出/已分析 | **已修复** | 动作/战斗区定义(含怪物刷新/boss/地下城) |
+| 34  | `buffTypeDetailMap`                | object | 73 条    | 已导出/已分析 | 无需修改   | buff 类型字典(名称显示用)               |
+| 35  | `combatMonsterDetailMap`           | object | 105 条   | 已导出/已分析 | 无需修改   | 怪物定义(属性/技能/掉落,战斗核心)       |
+| 36  | `combatStyleDetailMap`             | object | 7 条     | 已导出/已分析 | 无需修改   | 战斗风格(经验分配表核心)                |
+| 37  | `combatTriggerComparatorDetailMap` | object | 4 条     | 已导出/已分析 | 无需修改   | 触发器比较器(校验/UI/值判定)            |
+| 38  | `combatTriggerConditionDetailMap`  | object | 57 条    | 已导出/已分析 | **已修复** | 触发器条件(目标匹配/比较器限制)         |
+| 39  | `combatTriggerDependencyDetailMap` | object | 4 条     | 已导出/已分析 | 无需修改   | 触发器依赖(单/多目标分支)               |
+| 40  | `communityBuffTypeDetailMap`       | object | 5 条     | 已导出/已分析 | 无需修改   | 社区 buff(模板数值+兜底)                |
+| 41  | `damageTypeDetailMap`              | object | 5 条     | 已导出/已分析 | 无需修改   | 伤害类型字典(名称显示用)                |
+| 42  | `equipmentTypeDetailMap`           | object | 26 条    | 已导出/已分析 | 无需修改   | 装备类型(构建期槽位映射)                |
+| 43  | `guildBuffDetailMap`               | object | 10 条    | 已导出/已分析 | 无需修改   | 公会 buff(等级上限+每级加成)            |
+| 44  | `guildShrineDetailMap`             | object | 5 条     | 已导出/已分析 | 无需修改   | 公会圣坛(等级上限)                      |
+| 45  | `houseRoomDetailMap`               | object | 17 条    | 已导出/已分析 | 无需修改   | 住宅房间(房间 buff+升级成本)            |
+| 46  | `itemCategoryDetailMap`            | object | 10 条    | 已导出/已分析 | 无需修改   | 物品分类字典(名称显示)                  |
+| 47  | `itemDetailMap`                    | object | 1019 条  | 已导出/已分析 | 无需修改   | 物品全量定义(装备/消耗品/强化/卷轴)     |
+| 48  | `itemLocationDetailMap`            | object | 27 条    | 已导出/已分析 | 无需修改   | 物品位置(导入装备归类)                  |
+| 49  | `labyrinthCrateDetailMap`          | object | 9 条     | 已导出/已分析 | 无需修改   | 迷宫补给箱 buff                         |
+| 50  | `openableLootDropMap`              | object | 24 条    | 已导出/已分析 | 无需修改   | 宝箱掉落表(市场估值/强化获取)           |
+| 51  | `personalBuffTypeDetailMap`        | object | 12 条    | 已导出/已分析 | 无需修改   | 个人 buff(战斗卷轴模板)                 |
+| 52  | `skillDetailMap`                   | object | 18 条    | 已导出/已分析 | 无需修改   | 技能字典(名称显示)                      |
+| 57  | `talismanIconDetailMap`            | object | 19 条    | 已导出/已分析 | 无需修改   | 符石图标(2026-12-24 新增,暂不消费)      |
+| 58  | `talismanModifierDetailMap`        | object | 88 条    | 已导出/已分析 | 无需修改   | 符石修饰词(2026-12-24 新增,暂不消费)    |
+| 59  | `talismanTypeDetailMap`            | object | 2 条     | 已导出/已分析 | 无需修改   | 符石类型(2026-12-24 新增,暂不消费)      |
+| 60  | `talismanInfo`                     | object | 全局参数 | 已导出/已分析 | 无需修改   | 符石全局参数(2026-12-24 新增,暂不消费)  |
 
 ### 已导出 Key 概览（数组/表）
 
@@ -85,7 +91,7 @@
 | 55  | `enhancementLevelTotalBonusMultiplierTable` | array | 21 元素  | 已导出/已分析 | 无需修改 | 强化总加成倍率表(0-20 级) |
 | 56  | `levelExperienceTable`                      | array | 201 元素 | 已导出/已分析 | 无需修改 | 等级经验阈值表(0-200 级)  |
 
-> 代码状态说明:**待修(高/中/低)**表示已确认但尚未处理的问题;**已修复**表示本轮分析中发现并已处理;**无需修改**表示复核后没有代码改动需求。当前没有待修项。未导出的 29 个 key 已判定不接入,不存在修复问题。
+> 代码状态说明:**待修(高/中/低)**表示已确认但尚未处理的问题;**已修复**表示本轮分析中发现并已处理;**无需修改**表示复核后没有代码改动需求。当前没有待修项。未导出的 26 个 key 已判定不接入,不存在修复问题。
 
 ## 逐个详情
 

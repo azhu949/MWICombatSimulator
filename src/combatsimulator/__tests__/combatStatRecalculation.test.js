@@ -58,7 +58,7 @@ function referenceMonster(hrid, difficultyTier, roomLevel, buffs = {}) {
   reference.isPlayer = false;
   const scale = roomLevel / 100;
   for (const level of LEVELS) {
-    const multiplier = 1 + (level === 'defense' ? 0.15 : 0.25) * difficultyTier;
+    const multiplier = 1 + (level === 'defense' ? 0.15 : level === 'stamina' ? 0.5 : 0.25) * difficultyTier;
     reference[`${level}Level`] = multiplier * (definition.combatDetails[`${level}Level`] + 20 * difficultyTier) * scale;
   }
   const stats = reference.combatDetails.combatStats;
@@ -374,7 +374,8 @@ describe('combat stat recalculation', () => {
       expect(monster.combatDetails).toStrictEqual(reference.combatDetails);
       expect(monster.baseCombatStats).toStrictEqual(reference.baseCombatStats);
       expect(monster.experience).toBe(
-        (1 + 0.5 * monster.difficultyTier) * (combatMonsterDetailMap[hrid].experience + 5 * monster.difficultyTier),
+        (1 + 0.6 * monster.difficultyTier + 0.15 * monster.difficultyTier * (monster.difficultyTier - 1)) *
+          (combatMonsterDetailMap[hrid].experience + 5 * monster.difficultyTier),
       );
       monster.difficultyTier += 1;
       monster.roomLevel += 13;

@@ -1,4 +1,46 @@
 {
+  "2026年12月24日（v3.3.0）": {
+    "label": {
+      "zh": "2026年12月24日（v3.3.0）",
+      "en": "December 24, 2026 (v3.3.0)"
+    },
+    "newFeatures": {
+      "zh": [
+        "游戏数据与官方中英文词条同步至 2026 年 12 月 24 日版本：新增星座神殿地牢、巨龙星球区域、100 级资源与加工品、新配方与新装备。",
+        "地牢收益计算新增星座神殿，批量对比默认包含星座神殿。",
+        "支持腰带装备：腰带可导入并穿戴，其符石槽位与符石威力属性随装备读取；符石词条效果尚未模拟，暂不纳入战斗结算。",
+        "新增综合抗性与龙息抗性：巨龙 Boss 的龙息、流星雨为蓄力技能，施放后进入蓄力状态，眩晕、沉默或死亡会打断蓄力；龙鳞咖啡提供龙息抗性。",
+        "盾击改为按综合抗性附加伤害，命中后获得相当于造成伤害 20% 的护甲与抗性持续 10 秒；挑衅会降低攻击者的护甲与抗性。",
+        "生活技能中装备的技能专属经验加成改按独立的行动经验乘区计算，与智慧加成相乘。"
+      ],
+      "en": [
+        "Game data and official translations synced to the December 24, 2026 version: Constellation Temple dungeon, Dragon Planet zones, level-100 resources and processed goods, new recipes and equipment.",
+        "Dungeon profit calculation now includes the Constellation Temple, and batch comparison includes it by default.",
+        "Belts are supported: belts can be imported and equipped, and their talisman slot and talisman power values are carried with the equipment; talisman modifiers are not simulated yet and do not affect combat results.",
+        "Added Overall Resistance and Dragonbreath Resistance: Dragon bosses' Dragonbreath and Meteor Shower are charged abilities that enter a charging state after casting; stun, silence or death interrupts the charge. Dragon Scale Coffee grants Dragonbreath Resistance.",
+        "Shield Bash now scales its bonus damage with Overall Resistance and grants armor and resistances equal to 20% of damage dealt for 10 seconds on hit; Provoke lowers the attacker's armor and resistances.",
+        "Equipment's skill-specific experience bonuses are now a separate Action Experience multiplier that multiplies with Wisdom."
+      ]
+    },
+    "improvements": {
+      "zh": [
+        "高难度档位的怪物生命、经验与掉落倍率按新规则计算（生命每档 +50%，掉落每档 +20%），地牢不再提供 20% 经验加成。",
+        "怪物首次释放技能的时机调整为普通技能 30%~70%、特殊技能 10%~40%。",
+        "荆棘与反伤伤害可以暴击，并受自身增幅加成。",
+        "武器机制更新：所有弓攻击间隔改为 3 秒；混沌连枷的暴乱对最后一个敌人的攻击伤害 +5%，裂空之弩的穿透对最后一个敌人的攻击获得 10% 护甲穿透（单敌也生效），君王之剑格挡时治疗生命百分比最低的队友 100 点生命。"
+      ],
+      "en": [
+        "Monster health, experience and drop rates at higher difficulty tiers follow the new rules (+50% health and +20% drops per tier), and dungeons no longer grant a 20% experience bonus.",
+        "The first ability cast timing of monsters is now 30%-70% of the cooldown for regular abilities and 10%-40% for special abilities.",
+        "Thorns and retaliation damage can now critically hit and scale with the owner's amplify.",
+        "Weapon mechanics updated: all bows attack every 3 seconds; Chaotic Flail's Mayhem deals +5% damage to the last enemy, Sundering Crossbow's Pierce grants 10% armor penetration against the last enemy (both also apply against a single enemy), and Regal Sword's Parry heals the lowest HP% ally for 100 HP."
+      ]
+    },
+    "bugFixes": {
+      "zh": [],
+      "en": []
+    }
+  },
   "2026年11月27日（v3.2.3）": {
     "label": {
       "zh": "2026年11月27日（v3.2.3）",

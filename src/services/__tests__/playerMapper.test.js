@@ -371,7 +371,7 @@ describe('playerMapper', () => {
     expect(simulationPlayer.combatDetails.combatStats.combatDropQuantity).toBe(0);
   });
 
-  it('applies dungeon action buffs to combat preview players', () => {
+  it('no longer applies dungeon experience buffs to combat preview players (2026-12-24 移除地牢 20% 经验加成)', () => {
     const player = createEmptyPlayerConfig(1);
 
     const basePreview = buildCombatPreviewData(player);
@@ -383,7 +383,7 @@ describe('playerMapper', () => {
     });
 
     expect(basePreview.player.combatDetails.combatStats.combatExperience).toBe(0);
-    expect(dungeonPreview.player.combatDetails.combatStats.combatExperience).toBeCloseTo(0.2, 6);
+    expect(dungeonPreview.player.combatDetails.combatStats.combatExperience).toBe(0);
   });
 
   it('applies labyrinth crate buffs to combat preview players', () => {

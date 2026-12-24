@@ -26,6 +26,12 @@ pub struct Buff {
     pub multiplier_for_skill_hrid: Hrid,
     #[serde(default)]
     pub multiplier_per_skill_level: f64,
+    /// 2026-12-24 更新：比率增益上限（如挑衅 expose 的 50% 上限）。
+    #[serde(default)]
+    pub ratio_boost_cap: Option<f64>,
+    /// 2026-12-24 更新：按实际造成伤害缩放 flatBoost（如盾击的护甲/抗性增益）。
+    #[serde(default)]
+    pub is_per_damage_dealt: bool,
 }
 
 fn nan_default() -> f64 {
@@ -54,6 +60,10 @@ pub struct BuffInput {
     pub multiplier_for_skill_hrid: Option<Hrid>,
     #[serde(default)]
     pub multiplier_per_skill_level: Option<f64>,
+    #[serde(default)]
+    pub ratio_boost_cap: Option<f64>,
+    #[serde(default)]
+    pub is_per_damage_dealt: bool,
     #[serde(default = "default_level")]
     pub level: f64,
     #[serde(default)]
@@ -71,6 +81,8 @@ pub fn buff_from_input(input: &BuffInput) -> Buff {
         start_time: input.start_time,
         multiplier_for_skill_hrid: input.multiplier_for_skill_hrid.unwrap_or(Hrid::EMPTY),
         multiplier_per_skill_level: input.multiplier_per_skill_level.unwrap_or(0.0),
+        ratio_boost_cap: input.ratio_boost_cap,
+        is_per_damage_dealt: input.is_per_damage_dealt,
     }
 }
 
@@ -238,6 +250,8 @@ mod tests {
             flat_boost_level_bonus: 0.0,
             multiplier_for_skill_hrid: None,
             multiplier_per_skill_level: None,
+            ratio_boost_cap: None,
+            is_per_damage_dealt: false,
             level: 1.0,
             start_time: None,
         }

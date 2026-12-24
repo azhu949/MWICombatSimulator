@@ -182,6 +182,7 @@ const EXACT_KEY_BUFF_CONDITIONS: &[&str] = &[
     "/combat_trigger_conditions/maim",
     "/combat_trigger_conditions/curse",
     "/combat_trigger_conditions/weaken",
+    "/combat_trigger_conditions/dragon_scale_coffee",
 ];
 
 /// 第二组条件（`startsWith` 前缀查询，取首个命中键）。
@@ -401,6 +402,12 @@ impl Trigger {
             Ok(TriggerValue::Boolean(source.is_blinded || source.blind_expire_time == Some(current_time)))
         } else if self.condition_hrid == Hrid::TRIGGER_COND_SILENCE_STATUS {
             Ok(TriggerValue::Boolean(source.is_silenced || source.silence_expire_time == Some(current_time)))
+        } else if self.condition_hrid == Hrid::TRIGGER_COND_CHARGING_STATUS {
+            // 2026-12-24 更新：蓄力状态（龙息 / 流星雨）。
+            Ok(TriggerValue::Boolean(source.is_charging))
+        } else if self.condition_hrid == Hrid::TRIGGER_COND_BOSS_STATUS {
+            // 2026-12-24 更新：Boss 状态。
+            Ok(TriggerValue::Boolean(source.is_boss))
         } else {
             Err(UnitError::error(format!("Unknown conditionHrid in trigger: {}", self.condition_hrid)))
         }
@@ -458,6 +465,8 @@ mod tests {
             start_time: Some(0.0),
             multiplier_for_skill_hrid: Hrid::EMPTY,
             multiplier_per_skill_level: 0.0,
+            ratio_boost_cap: None,
+            is_per_damage_dealt: false,
         }
     }
 

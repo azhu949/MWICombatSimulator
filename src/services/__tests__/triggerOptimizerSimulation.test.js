@@ -249,7 +249,7 @@ describe('triggerOptimizerSimulation', () => {
 
     it('难度会缩放血量：同一区域 tier4 的尺度必须按同难度重算（不能沿用 tier0）', () => {
       const hard = resolveEnemyHpScale(zonePayload(4));
-      expect(hard).toEqual({ min: 2500, max: 10300, group: 12400, waveSize: 4 });
+      expect(hard).toEqual({ min: 3700, max: 15400, group: 18400, waveSize: 4 });
       const base = resolveEnemyHpScale(zonePayload(0));
       expect(hard.min).toBeGreaterThan(base.min);
       expect(hard.group).toBeGreaterThan(base.group);

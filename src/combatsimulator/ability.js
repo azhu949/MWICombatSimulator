@@ -16,6 +16,8 @@ class Ability {
     this.cooldownDuration = gameAbility.cooldownDuration;
     this.castDuration = gameAbility.castDuration;
     this.isSpecialAbility = gameAbility.isSpecialAbility;
+    // 2026-12-24 更新：蓄力技能（龙息 / 流星雨）。
+    this.isCharged = Boolean(gameAbility.isCharged);
 
     this.abilityEffects = [];
 
@@ -31,6 +33,9 @@ class Ability {
         damageOverTimeRatio: effect.damageOverTimeRatio,
         damageOverTimeDuration: effect.damageOverTimeDuration,
         armorDamageRatio: effect.armorDamageRatio + (this.level - 1) * effect.armorDamageRatioLevelBonus,
+        overallResistanceDamageRatio:
+          (effect.overallResistanceDamageRatio ?? 0) +
+          (this.level - 1) * (effect.overallResistanceDamageRatioLevelBonus ?? 0),
         hpDrainRatio: effect.hpDrainRatio,
         pierceChance: effect.pierceChance,
         blindChance: effect.blindChance,

@@ -1132,6 +1132,12 @@ function processAttackForCombatPreview(source, target, abilityEffect = null) {
       sourceAutoAttackMaxDamage = source.combatDetails.magicMaxDamage;
       targetEvasionRating = target.combatDetails.magicEvasionRating;
       break;
+    case '/combat_styles/dragonbreath':
+      // 2026-12-24 更新：龙息命中与伤害取施法者攻击等级，闪避取目标防御等级。
+      sourceAccuracyRating = source.combatDetails.dragonbreathAccuracyRating;
+      sourceAutoAttackMaxDamage = source.combatDetails.dragonbreathMaxDamage;
+      targetEvasionRating = target.combatDetails.dragonbreathEvasionRating;
+      break;
     default:
       throw new Error(`Unknown combat style: ${combatStyle}`);
   }
@@ -1181,6 +1187,15 @@ function processAttackForCombatPreview(source, target, abilityEffect = null) {
       targetPenetration = target.combatDetails.combatStats.firePenetration;
       thornType = 'elementalThorns';
       break;
+    case '/damage_types/dragonbreath':
+      sourceDamageMultiplier = 1;
+      sourceResistance = source.combatDetails.totalOverallResistance;
+      sourcePenetration = 0;
+      targetResistance = target.combatDetails.totalOverallResistance + target.combatDetails.dragonbreathResistance;
+      targetThornPower = 0;
+      targetPenetration = 0;
+      thornType = 'elementalThorns';
+      break;
     default:
       throw new Error(`Unknown damage type: ${damageType}`);
   }
@@ -1199,10 +1214,18 @@ function processAttackForCombatPreview(source, target, abilityEffect = null) {
   let baseDamageFlat = abilityEffect ? abilityEffect.damageFlat : 0;
   let baseDamageRatio = abilityEffect ? abilityEffect.damageRatio : 1;
   let armorDamageRatioFlat = abilityEffect ? abilityEffect.armorDamageRatio * source.combatDetails.totalArmor : 0;
+  let overallResistanceDamageRatioFlat = abilityEffect
+    ? (abilityEffect.overallResistanceDamageRatio ?? 0) * source.combatDetails.totalOverallResistance
+    : 0;
 
-  let sourceMinDamage = sourceDamageMultiplier * (1 + baseDamageFlat + armorDamageRatioFlat);
+  let sourceMinDamage =
+    sourceDamageMultiplier * (1 + baseDamageFlat + armorDamageRatioFlat + overallResistanceDamageRatioFlat);
   let sourceMaxDamage =
-    sourceDamageMultiplier * (baseDamageRatio * sourceAutoAttackMaxDamage + baseDamageFlat + armorDamageRatioFlat);
+    sourceDamageMultiplier *
+    (baseDamageRatio * sourceAutoAttackMaxDamage +
+      baseDamageFlat +
+      armorDamageRatioFlat +
+      overallResistanceDamageRatioFlat);
   let damageRoll = getCombatPreviewDeterministicInt(sourceMinDamage, sourceMaxDamage);
   damageRoll *= 1 + source.combatDetails.combatStats.taskDamage;
   damageRoll *= 1 + target.combatDetails.combatStats.damageTaken;

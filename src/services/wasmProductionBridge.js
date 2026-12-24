@@ -81,6 +81,8 @@ function serializeBuff(buff) {
     ...(Number.isFinite(buff.startTime) ? { startTime: buff.startTime } : {}),
     ...(buff.multiplierForSkillHrid === undefined ? {} : { multiplierForSkillHrid: buff.multiplierForSkillHrid }),
     ...(buff.multiplierPerSkillLevel === undefined ? {} : { multiplierPerSkillLevel: buff.multiplierPerSkillLevel }),
+    ...(buff.ratioBoostCap == null ? {} : { ratioBoostCap: buff.ratioBoostCap }),
+    ...(buff.isPerDamageDealt ? { isPerDamageDealt: true } : {}),
   };
 }
 
@@ -94,6 +96,10 @@ function serializeAbilityEffect(effect) {
     damageRatio: assertFinite(effect.damageRatio, 'abilityEffect.damageRatio'),
     bonusAccuracyRatio: assertFinite(effect.bonusAccuracyRatio, 'abilityEffect.bonusAccuracyRatio'),
     armorDamageRatio: assertFinite(effect.armorDamageRatio, 'abilityEffect.armorDamageRatio'),
+    overallResistanceDamageRatio: assertFinite(
+      effect.overallResistanceDamageRatio ?? 0,
+      'abilityEffect.overallResistanceDamageRatio',
+    ),
     ...(effect.damageOverTimeRatio === undefined ? {} : { damageOverTimeRatio: effect.damageOverTimeRatio }),
     ...(effect.damageOverTimeDuration === undefined ? {} : { damageOverTimeDuration: effect.damageOverTimeDuration }),
     ...(effect.hpDrainRatio === undefined ? {} : { hpDrainRatio: effect.hpDrainRatio }),
@@ -117,6 +123,7 @@ function serializeAbility(ability) {
     cooldownDuration: assertFinite(ability.cooldownDuration, `ability ${ability.hrid}.cooldownDuration`),
     castDuration: assertFinite(ability.castDuration, `ability ${ability.hrid}.castDuration`),
     isSpecialAbility: Boolean(ability.isSpecialAbility),
+    isCharged: Boolean(ability.isCharged),
     abilityEffects: (ability.abilityEffects ?? []).map((effect) => serializeAbilityEffect(effect)),
     triggers: (ability.triggers ?? []).map((trigger) => serializeTrigger(trigger)),
     lastUsed: assertFinite(ability.lastUsed, `ability ${ability.hrid}.lastUsed`),
@@ -182,6 +189,7 @@ export function dumpUnitSpec(unit) {
   return {
     hrid: unit.hrid,
     isPlayer: Boolean(unit.isPlayer),
+    isBoss: Boolean(unit.isBoss),
     // JS 侧由真实 Player / Monster 构建：类覆写会重写「类自有」面板字段，
     // Rust 侧据此在 clearCCs 的基准刷新点恢复构造期快照。
     classOwnedStats: true,

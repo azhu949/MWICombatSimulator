@@ -112,7 +112,7 @@ function appendExpectedDropsFromTable(dropTable = [], isRare, context, dropCount
     } else {
       const baseDropRate =
         toFiniteNumber(drop.dropRate, 0) + toFiniteNumber(drop.dropRatePerDifficultyTier, 0) * context.difficultyTier;
-      const tierMultiplier = 1 + 0.1 * context.difficultyTier;
+      const tierMultiplier = 1 + 0.2 * context.difficultyTier;
       const scaledDropRate = Math.min(1, baseDropRate * tierMultiplier);
       effectiveRate = Math.min(1, scaledDropRate * context.dropRateMultiplier);
     }
@@ -332,7 +332,7 @@ function appendRandomDropsForContext(monster, context, randomSource, totalDropMa
 
     const baseDropRate =
       toFiniteNumber(drop.dropRate, 0) + toFiniteNumber(drop.dropRatePerDifficultyTier, 0) * difficultyTier;
-    const tierMultiplier = 1 + 0.1 * difficultyTier;
+    const tierMultiplier = 1 + 0.2 * difficultyTier;
     const scaledDropRate = Math.min(1, tierMultiplier * baseDropRate);
     if (scaledDropRate <= 0) {
       continue;

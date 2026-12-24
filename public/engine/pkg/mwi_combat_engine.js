@@ -1,7 +1,7 @@
 /* @ts-self-types="./mwi_combat_engine.d.ts" */
 
 /**
- * Slice-1 smoke export: proves the JS<->WASM bridge and the build chain work.
+ * Smoke export: proves the JS<->WASM bridge and the build chain work.
  * @param {number} a
  * @param {number} b
  * @returns {string}
@@ -80,7 +80,7 @@ export function run_event_queue_operations(ops_json) {
 }
 
 /**
- * Production entry (slice 5): runs a real zone simulation with real `SimResult`
+ * Production entry: runs a real zone simulation with real `SimResult`
  * aggregation and returns `{ "simResult": {...}, "error": null }`.
  * See `prod_probe.rs` for the schema and supported subset.
  * @param {string} request_json

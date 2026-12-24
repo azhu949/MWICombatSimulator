@@ -127,7 +127,7 @@ function legacyTotalDropMap(simResult, playerToDisplay, randomFn) {
       if (toFiniteNumber(drop.minDifficultyTier, 0) > difficultyTier) {
         continue;
       }
-      const multiplier = 1 + 0.1 * difficultyTier;
+      const multiplier = 1 + 0.2 * difficultyTier;
       const dropRate = Math.min(
         1,
         multiplier *

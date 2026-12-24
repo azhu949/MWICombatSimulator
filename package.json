@@ -1,6 +1,6 @@
 {
   "name": "mwicombatsimulator",
-  "version": "3.2.3",
+  "version": "3.3.0",
   "description": "",
   "scripts": {
     "dev": "node scripts/sync-userscript-to-public.mjs && vite",

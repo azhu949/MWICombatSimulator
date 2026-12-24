@@ -8,7 +8,7 @@
 
 补充参考：
 
-- 如需查看 `initClientData` 所有顶层 key 的评估状态与逐 key 分析（含已导出的 27 个 key 与未导出的 29 个 key），可查看 [`docs/init-client-data-key-reference.md`](./init-client-data-key-reference.md)。
+- 如需查看 `initClientData` 所有顶层 key 的评估状态与逐 key 分析（含已导出的 34 个 key 与未导出的 26 个 key），可查看 [`docs/init-client-data-key-reference.md`](./init-client-data-key-reference.md)。
 
 ## 游戏数据来源（重要）
 
@@ -43,6 +43,12 @@
 - `openableLootDropMap.json`
 - `personalBuffTypeDetailMap.json`
 - `skillDetailMap.json`
+- `talismanIconDetailMap.json`（2026-12-24 更新新增）
+- `talismanInfo.json`（2026-12-24 更新新增）
+- `talismanModifierDetailMap.json`（2026-12-24 更新新增）
+- `talismanTypeDetailMap.json`（2026-12-24 更新新增）
+
+> 2026-12-24 更新：数据快照已同步至游戏版本 `v1.20261223.0`（符石、巨龙星球、星座神殿）。新增符石四个数据映射；`equipmentTypeDetailMap` 新增 `belt` 槽位（运行时索引 `EQUIPMENT_SLOT_KEYS` 同步新增 `belt`）；`itemDetailMap` 新增 `talismanSlots` / `talismanPower` 属性，`abilityDetailMap` 新增 `isCharged` 与 `overallResistanceDamageRatio(+LevelBonus)`，buff 新增 `ratioBoostCap` / `isPerDamageDealt`，触发条件新增 `charging_status` / `boss_status` / `dragon_scale_coffee`。
 
 如果某个已维护文件对应的 key 当前不在 `init_client_data` 载荷里，脚本会跳过该文件并输出提示，不会因为单个缺失字段而整体失败。
 

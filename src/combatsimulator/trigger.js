@@ -114,6 +114,7 @@ class Trigger {
       case '/combat_trigger_conditions/maim':
       case '/combat_trigger_conditions/curse':
       case '/combat_trigger_conditions/weaken':
+      case '/combat_trigger_conditions/dragon_scale_coffee':
         let buffHrid = '/buff_uniques';
         buffHrid += this.conditionHrid.slice(this.conditionHrid.lastIndexOf('/'));
         return source.combatBuffs[buffHrid];
@@ -154,6 +155,12 @@ class Trigger {
         return source.isBlinded || source.blindExpireTime == currentTime;
       case '/combat_trigger_conditions/silence_status':
         return source.isSilenced || source.silenceExpireTime == currentTime;
+      case '/combat_trigger_conditions/charging_status':
+        // 2026-12-24 更新：蓄力状态（龙息 / 流星雨）。
+        return Boolean(source.isCharging);
+      case '/combat_trigger_conditions/boss_status':
+        // 2026-12-24 更新：Boss 状态。
+        return Boolean(source.isBoss);
       default:
         throw new Error('Unknown conditionHrid in trigger: ' + this.conditionHrid);
     }

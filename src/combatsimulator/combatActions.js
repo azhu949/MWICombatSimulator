@@ -1,9 +1,21 @@
-// 共享战斗动作核心。
+// 共享战斗动作核心（JS B 层，不是 Rust 引擎的逐位参照）。
 //
 // 战斗「单步动作」方法（施法 / 消耗品 / 触发器检查 / 遭遇战收尾 / 经验与团灭记账）
-// 的单一事实来源。`CombatSimulator`（完整事件驱动引擎）与 `CombatPreviewContext`
-// （playerMapper 的零时刻预览）共同继承本类：动作语义只在一份代码里演化，
-// 预览面板与真实模拟不会漂移。
+// 的共享实现。完整的 JS 事件驱动引擎（combatSimulator.js / 事件循环与事件处理器 /
+// simResult 记账）已物理删除，生产模拟只走 Rust 引擎（engine/src/ 编译的 wasm）。
+// 目前只有 `CombatPreviewContext`（playerMapper 的零时刻预览）继承本类：与 Rust 侧
+// 保持一致的范围仅限预览路径可达的动作语义与 CombatUtilities 纯函数；本类不与
+// Rust 引擎逐位对照，模拟层的回归防线是 wasm golden 与 cargo test。
+//
+// 仅在 Rust 引擎实现、本层有意不同步的战斗逻辑（Rust 侧在此范围内变更时同步维护本清单）：
+// - 自动攻击事件处理，含格挡成功后的格挡治疗 apply_parry_heal（engine/src/simulator.rs）；
+// - 自动攻击对最后一个目标的武器属性修正：暴乱 mayhem +5% 伤害、穿透 pierce
+//   +10% 护甲穿透（engine/src/combat_utilities.rs 的 process_attack_with_modifiers；
+//   本层 CombatUtilities.processAttack 没有修正参数）；
+// - 命中后施加的挑衅 expose 减益 apply_expose_debuff（engine/src/simulator.rs）；
+// - 蓄力状态 isCharging 的置位与眩晕 / 沉默打断（engine/src/simulator.rs）；本层只在
+//   CombatUnit.clearCCs 中重置 isCharging，从不置真，trigger.js 的 charging_status
+//   在本层求值恒为 false。
 //
 // 基类对实例状态的契约（由子类构造器提供）：
 // - this.players / this.enemies：战斗单位数组（enemies 可为 null / undefined）；
@@ -72,6 +84,13 @@ function isPositiveFiniteNumber(value) {
 // EventTarget：CombatSimulator 的 progress 事件依赖它；预览上下文不派发事件，
 // 继承只是让两个子类共享同一基类构造契约（super() 链）。
 class CombatActionsCore extends EventTarget {
+  constructor() {
+    super();
+    // 本次施法已造成的伤害：供 isPerDamageDealt 增益（盾击）按伤害缩放，
+    // 每次施法开始时归零，由伤害效果逐目标累加。
+    this.lastAbilityDamageDealt = 0;
+  }
+
   addToWipeLogs(logEntry) {
     if (!this.logCombatEvents) return;
     const { buffer, maxSize } = this.wipeLogs;
@@ -606,6 +625,7 @@ class CombatActionsCore extends EventTarget {
     }
 
     this.spendAbilityMana(source, ability);
+    this.lastAbilityDamageDealt = 0;
 
     let haste = source.combatDetails.combatStats.abilityHaste;
     let cooldownDuration = ability.cooldownDuration;
@@ -722,6 +742,12 @@ class CombatActionsCore extends EventTarget {
             currentBuff.ratioBoost *= multiplier;
           }
 
+          if (currentBuff.isPerDamageDealt) {
+            // 必须克隆后缩放：直接改写会污染技能定义，导致重复施放时被反复缩放。
+            currentBuff = structuredClone(currentBuff);
+            currentBuff.flatBoost *= this.lastAbilityDamageDealt;
+          }
+
           const sourceKey = addAbilityBuff(target, currentBuff, this.simulationTime, source, ability);
           if (scheduleExpirationEvents) {
             this.scheduleBuffExpirationEvent(target, currentBuff, sourceKey);
@@ -736,9 +762,16 @@ class CombatActionsCore extends EventTarget {
     }
 
     for (const buff of abilityEffect.buffs) {
-      const sourceKey = addAbilityBuff(source, buff, this.simulationTime, source, ability);
+      let currentBuff = buff;
+      if (currentBuff.isPerDamageDealt) {
+        // 必须克隆后缩放：直接改写会污染技能定义，导致重复施放时被反复缩放。
+        currentBuff = structuredClone(currentBuff);
+        currentBuff.flatBoost *= this.lastAbilityDamageDealt;
+      }
+
+      const sourceKey = addAbilityBuff(source, currentBuff, this.simulationTime, source, ability);
       if (scheduleExpirationEvents) {
-        this.scheduleBuffExpirationEvent(source, buff, sourceKey);
+        this.scheduleBuffExpirationEvent(source, currentBuff, sourceKey);
       }
     }
   }
@@ -848,6 +881,7 @@ class CombatActionsCore extends EventTarget {
         }
 
         let attackResult = CombatUtilities.processAttack(source, target, abilityEffect);
+        this.lastAbilityDamageDealt += attackResult.damageDone;
 
         if (
           this.logCombatEvents &&

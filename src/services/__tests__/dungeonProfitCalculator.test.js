@@ -30,6 +30,7 @@ const DUNGEON_HRIDS = {
   enchanted: '/actions/combat/enchanted_fortress',
   pirate: '/actions/combat/pirate_cove',
   sinister: '/actions/combat/sinister_circus',
+  constellation: '/actions/combat/constellation_temple',
 };
 
 const catalog = buildDungeonCatalog();
@@ -86,8 +87,8 @@ function isDescendingBy(rows, key) {
 }
 
 describe('buildDungeonCatalog 地牢目录', () => {
-  it('构建 4 条地牢档案，门票/主箱/精炼箱/宝箱钥匙/代币 hrid 与数据一致', () => {
-    expect(catalog).toHaveLength(4);
+  it('构建 5 条地牢档案，门票/主箱/精炼箱/宝箱钥匙/代币 hrid 与数据一致', () => {
+    expect(catalog).toHaveLength(5);
 
     const chimerical = catalogByHrid.get(DUNGEON_HRIDS.chimerical);
     expect(chimerical.name).toBe('Chimerical Den');
@@ -97,12 +98,13 @@ describe('buildDungeonCatalog 地牢目录', () => {
     expect(chimerical.chestKeyHrid).toBe('/items/chimerical_chest_key');
     expect(chimerical.tokenHrid).toBe('/items/chimerical_token');
 
-    // 四地牢的 hrid 命名规律一致（门票/宝箱/宝箱钥匙/代币）。
+    // 五地牢的 hrid 命名规律一致（门票/宝箱/宝箱钥匙/代币）。
     const expected = [
       ['chimerical', 'chimerical'],
       ['enchanted', 'enchanted'],
       ['pirate', 'pirate'],
       ['sinister', 'sinister'],
+      ['constellation', 'constellation'],
     ];
     for (const [key, slug] of expected) {
       const entry = catalogByHrid.get(DUNGEON_HRIDS[key]);
@@ -121,30 +123,34 @@ describe('buildDungeonCatalog 地牢目录', () => {
     }
   });
 
-  it('默认每轮分钟数 = maxWaves × 15s / 60（12.5 / 16.25 / 16.25 / 15）', () => {
+  it('默认每轮分钟数 = maxWaves × 15s / 60（12.5 / 16.25 / 16.25 / 15 / 12.5）', () => {
     const wavesByHrid = {
       [DUNGEON_HRIDS.chimerical]: 50,
       [DUNGEON_HRIDS.enchanted]: 65,
       [DUNGEON_HRIDS.pirate]: 65,
       [DUNGEON_HRIDS.sinister]: 60,
+      [DUNGEON_HRIDS.constellation]: 50,
     };
     const minutesByHrid = {
       [DUNGEON_HRIDS.chimerical]: 12.5,
       [DUNGEON_HRIDS.enchanted]: 16.25,
       [DUNGEON_HRIDS.pirate]: 16.25,
       [DUNGEON_HRIDS.sinister]: 15,
+      [DUNGEON_HRIDS.constellation]: 12.5,
     };
     const largeChestMaxByHrid = {
       [DUNGEON_HRIDS.chimerical]: 5,
       [DUNGEON_HRIDS.enchanted]: 7,
       [DUNGEON_HRIDS.pirate]: 8,
       [DUNGEON_HRIDS.sinister]: 6,
+      [DUNGEON_HRIDS.constellation]: 9,
     };
     const entryCraftLevelByHrid = {
       [DUNGEON_HRIDS.chimerical]: 70,
       [DUNGEON_HRIDS.enchanted]: 85,
       [DUNGEON_HRIDS.pirate]: 90,
       [DUNGEON_HRIDS.sinister]: 80,
+      [DUNGEON_HRIDS.constellation]: 100,
     };
 
     for (const entry of catalog) {
@@ -976,11 +982,11 @@ describe('computeDailyProfit 日收益', () => {
 });
 
 describe('compareDungeons 批量对比', () => {
-  it('4 地牢 × T0/T1/T2 共 12 行，按 perRunProfit 降序且字段齐备', () => {
+  it('5 地牢 × T0/T1/T2 共 15 行，按 perRunProfit 降序且字段齐备', () => {
     const rows = compareDungeons({ priceTable: fixtureTable, buyMode: 'ask', sellMode: 'bid' }, 'perRunProfit');
 
-    expect(rows).toHaveLength(12);
-    expect(new Set(rows.map((row) => `${row.dungeonHrid}#${row.difficultyTier}`)).size).toBe(12);
+    expect(rows).toHaveLength(15);
+    expect(new Set(rows.map((row) => `${row.dungeonHrid}#${row.difficultyTier}`)).size).toBe(15);
     expect(isDescendingBy(rows, 'perRunProfit')).toBe(true);
     expect(rows[0].perRunProfit).toBeCloseTo(Math.max(...rows.map((row) => row.perRunProfit)), 6);
 
@@ -1085,8 +1091,8 @@ describe('compareDungeons 批量对比', () => {
       fallbackRows.find((row) => row.dungeonHrid === DUNGEON_HRIDS.chimerical && row.difficultyTier === 1).runMinutes,
     ).toBeCloseTo(12.5, 12);
 
-    // 排序不受时长覆盖影响：仍是 12 行、perRunProfit 降序。
-    expect(rows).toHaveLength(12);
+    // 排序不受时长覆盖影响：仍是 15 行、perRunProfit 降序。
+    expect(rows).toHaveLength(15);
     expect(isDescendingBy(rows, 'perRunProfit')).toBe(true);
   });
 
@@ -1135,7 +1141,7 @@ describe('compareDungeons 批量对比', () => {
       'perRunProfit',
     );
 
-    expect(rows).toHaveLength(12);
+    expect(rows).toHaveLength(15);
     for (const row of rows) {
       // 每日 11.52M ÷ 120 轮/天 = 96,000 每轮（统一 12 分钟覆盖下逐行相同）。
       expect(row.consumablesCostPerRun).toBeCloseTo(96000, 6);

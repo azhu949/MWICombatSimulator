@@ -1960,6 +1960,10 @@ function formatRestoreSourceLabel(source, resourceType) {
   if (source === 'ripple') {
     return getCombatStatName('ripple', 'Ripple');
   }
+  if (source === 'parry') {
+    // 格挡治疗（君王之剑）的来源键与格挡属性同名，按属性名本地化。
+    return getCombatStatName('parry', 'Parry');
+  }
   if (itemDetailMap?.[source]?.name) {
     return getItemName(source, itemDetailMap[source].name);
   }

@@ -17,6 +17,8 @@ const EQUIPMENT_STATE_KEYS = Object.freeze([
   'efficiency',
   'outputQuantity',
   'experience',
+  // 2026-12-24 更新：装备提供的技能专属经验加成改为独立乘区（Action Experience）。
+  'actionExperience',
   'essenceFind',
   'rareFind',
 ]);
@@ -86,6 +88,7 @@ function createBonusTotals() {
     outputQuantity: 0,
     processing: 0,
     experience: 0,
+    actionExperience: 0,
     essenceFind: 0,
     rareFind: 0,
     actionLevel: 0,
@@ -129,6 +132,7 @@ function addBuff(totals, buff, skillHrid, multiplier = 1) {
     totals.outputQuantity += value;
   else if (typeHrid === '/buff_types/processing' && GATHERING_SKILL_KEYS.has(skillKeyFromHrid(skillHrid)))
     totals.processing += value;
+  else if (typeHrid === '/buff_types/action_experience') totals.actionExperience += value;
   else if (typeHrid === '/buff_types/wisdom' || typeHrid === '/buff_types/skilling_experience')
     totals.experience += value;
   else if (typeHrid === '/buff_types/essence_find') totals.essenceFind += value;
@@ -253,10 +257,10 @@ function equipmentBonusesForSkill(stats, skillHrid) {
       finiteNumber(stats?.actionSpeed, 0),
     efficiency: finiteNumber(stats?.[`${key}Efficiency`], 0) + finiteNumber(stats?.skillingEfficiency, 0),
     outputQuantity: GATHERING_SKILL_KEYS.has(key) ? finiteNumber(stats?.gatheringQuantity, 0) : 0,
-    experience:
-      finiteNumber(stats?.[`${key}Experience`], 0) +
-      finiteNumber(stats?.skillingExperience, 0) +
-      finiteNumber(stats?.wisdom, 0),
+    // 2026-12-24 更新：装备的技能专属经验（如护符、披风、工具）改计入 Action Experience 独立乘区，
+    // 与 Wisdom（通用经验）相乘而非相加。
+    experience: finiteNumber(stats?.wisdom, 0),
+    actionExperience: finiteNumber(stats?.[`${key}Experience`], 0) + finiteNumber(stats?.skillingExperience, 0),
     essenceFind: finiteNumber(stats?.skillingEssenceFind, 0),
     rareFind: finiteNumber(stats?.[`${key}RareFind`], 0) + finiteNumber(stats?.skillingRareFind, 0),
     drinkConcentration: finiteNumber(stats?.drinkConcentration, 0),
@@ -304,8 +308,12 @@ function stateDominates(left, right, reservationSensitiveHrids, experienceDirect
   if (Math.abs(finiteNumber(left?.drinkConcentration, 0) - finiteNumber(right?.drinkConcentration, 0)) > EPSILON) {
     return false;
   }
-  const leftExperience = finiteNumber(left?.bonuses?.experience, 0);
-  const rightExperience = finiteNumber(right?.bonuses?.experience, 0);
+  const leftExperience =
+    Math.max(0, 1 + finiteNumber(left?.bonuses?.experience, 0)) *
+    Math.max(0, 1 + finiteNumber(left?.bonuses?.actionExperience, 0));
+  const rightExperience =
+    Math.max(0, 1 + finiteNumber(right?.bonuses?.experience, 0)) *
+    Math.max(0, 1 + finiteNumber(right?.bonuses?.actionExperience, 0));
   if (experienceDirection > 0 && leftExperience + EPSILON < rightExperience) {
     return false;
   }
@@ -417,7 +425,15 @@ export function buildSkillingEquipmentLoadouts(
   let states = [
     {
       items: [],
-      bonuses: { actionSpeed: 0, efficiency: 0, outputQuantity: 0, experience: 0, essenceFind: 0, rareFind: 0 },
+      bonuses: {
+        actionSpeed: 0,
+        efficiency: 0,
+        outputQuantity: 0,
+        experience: 0,
+        actionExperience: 0,
+        essenceFind: 0,
+        rareFind: 0,
+      },
       drinkSlots: 1,
       drinkConcentration: 0,
       equipmentChanges: 0,
@@ -439,6 +455,7 @@ export function buildSkillingEquipmentLoadouts(
             efficiency: state.bonuses.efficiency + finiteNumber(option?.bonuses?.efficiency, 0),
             outputQuantity: state.bonuses.outputQuantity + finiteNumber(option?.bonuses?.outputQuantity, 0),
             experience: state.bonuses.experience + finiteNumber(option?.bonuses?.experience, 0),
+            actionExperience: state.bonuses.actionExperience + finiteNumber(option?.bonuses?.actionExperience, 0),
             essenceFind: state.bonuses.essenceFind + finiteNumber(option?.bonuses?.essenceFind, 0),
             rareFind: state.bonuses.rareFind + finiteNumber(option?.bonuses?.rareFind, 0),
           },
@@ -1067,6 +1084,7 @@ export function calculateSkillingActionCandidate({
     efficiency: finiteNumber(equipmentLoadout?.bonuses?.efficiency, 0),
     outputQuantity: finiteNumber(equipmentLoadout?.bonuses?.outputQuantity, 0),
     experience: finiteNumber(equipmentLoadout?.bonuses?.experience, 0),
+    actionExperience: finiteNumber(equipmentLoadout?.bonuses?.actionExperience, 0),
     essenceFind: finiteNumber(equipmentLoadout?.bonuses?.essenceFind, 0),
     rareFind: finiteNumber(equipmentLoadout?.bonuses?.rareFind, 0),
   };
@@ -1081,7 +1099,8 @@ export function calculateSkillingActionCandidate({
   const efficiencyMultiplier = 1 + bonuses.efficiency + levelEfficiency;
   const actionsPerHour = efficiencyMultiplier > EPSILON ? (3600 / actionSeconds) * efficiencyMultiplier : 0;
   const experiencePerAction = roundExperience(
-    finiteNumber(action?.experienceGain?.value, 0) * Math.max(0, 1 + bonuses.experience),
+    finiteNumber(action?.experienceGain?.value, 0) *
+      Math.max(0, (1 + bonuses.experience) * (1 + bonuses.actionExperience)),
   );
   if (actionsPerHour <= 0 || experiencePerAction <= 0) {
     return null;

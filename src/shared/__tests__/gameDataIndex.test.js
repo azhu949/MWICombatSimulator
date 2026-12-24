@@ -238,7 +238,7 @@ describe('gameDataIndex', () => {
       '/skills/crafting',
       '/skills/tailoring',
     ]);
-    expect(skillingData.actions).toHaveLength(680);
+    expect(skillingData.actions).toHaveLength(716);
     expect(skillingData.actions.find((action) => action.hrid === '/actions/foraging/egg')).toMatchObject({
       baseTimeSeconds: 6,
       levelRequirement: { skillHrid: '/skills/foraging', level: 1 },

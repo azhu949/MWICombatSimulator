@@ -80,6 +80,12 @@ class CombatUtilities {
         sourceAutoAttackMaxDamage = source.combatDetails.magicMaxDamage;
         targetEvasionRating = target.combatDetails.magicEvasionRating;
         break;
+      case '/combat_styles/dragonbreath':
+        // 2026-12-24 更新：龙息命中与伤害取施法者攻击等级，闪避取目标防御等级。
+        sourceAccuracyRating = source.combatDetails.dragonbreathAccuracyRating;
+        sourceAutoAttackMaxDamage = source.combatDetails.dragonbreathMaxDamage;
+        targetEvasionRating = target.combatDetails.dragonbreathEvasionRating;
+        break;
       default:
         throw new Error('Unknown combat style: ' + combatStyle);
     }
@@ -129,6 +135,16 @@ class CombatUtilities {
         targetPenetration = target.combatDetails.combatStats.firePenetration;
         thornType = 'elementalThorns';
         break;
+      case '/damage_types/dragonbreath':
+        // 2026-12-24 更新：龙息伤害按综合抗性减免，另受龙息抗性减免；无增幅、无穿透、不触发反伤。
+        sourceDamageMultiplier = 1;
+        sourceResistance = source.combatDetails.totalOverallResistance;
+        sourcePenetration = 0;
+        targetResistance = target.combatDetails.totalOverallResistance + target.combatDetails.dragonbreathResistance;
+        targetThornPower = 0;
+        targetPenetration = 0;
+        thornType = 'elementalThorns';
+        break;
       default:
         throw new Error('Unknown damage type: ' + damageType);
     }
@@ -160,10 +176,19 @@ class CombatUtilities {
     let baseDamageRatio = abilityEffect ? abilityEffect.damageRatio : 1;
 
     let armorDamageRatioFlat = abilityEffect ? abilityEffect.armorDamageRatio * source.combatDetails.totalArmor : 0;
+    // 2026-12-24 更新：基于综合抗性的额外伤害（盾击），与 Rust 引擎口径一致。
+    let overallResistanceDamageRatioFlat = abilityEffect
+      ? (abilityEffect.overallResistanceDamageRatio ?? 0) * source.combatDetails.totalOverallResistance
+      : 0;
 
-    let sourceMinDamage = sourceDamageMultiplier * (1 + baseDamageFlat + armorDamageRatioFlat);
+    let sourceMinDamage =
+      sourceDamageMultiplier * (1 + baseDamageFlat + armorDamageRatioFlat + overallResistanceDamageRatioFlat);
     let sourceMaxDamage =
-      sourceDamageMultiplier * (baseDamageRatio * sourceAutoAttackMaxDamage + baseDamageFlat + armorDamageRatioFlat);
+      sourceDamageMultiplier *
+      (baseDamageRatio * sourceAutoAttackMaxDamage +
+        baseDamageFlat +
+        armorDamageRatioFlat +
+        overallResistanceDamageRatioFlat);
 
     if (Math.random() < critChance) {
       sourceMaxDamage = sourceMaxDamage * (1 + bonusCritDamage);
@@ -218,13 +243,36 @@ class CombatUtilities {
       let sourceDamageTakenMultiplier = 1.0 + source.combatDetails.combatStats.damageTaken;
       let targetDamageMultiplier = targetTaskDamageMultiplier * sourceDamageTakenMultiplier;
 
-      let thornsDamageRoll = CombatUtilities.randomInt(
-        1,
+      // 2026-12-24 更新：荆棘伤害受持有者对应伤害类型的增幅加成，且可以暴击。
+      let thornAmplify = 0;
+      switch (damageType) {
+        case '/damage_types/physical':
+          thornAmplify = target.combatDetails.combatStats.physicalAmplify;
+          break;
+        case '/damage_types/water':
+          thornAmplify = target.combatDetails.combatStats.waterAmplify;
+          break;
+        case '/damage_types/nature':
+          thornAmplify = target.combatDetails.combatStats.natureAmplify;
+          break;
+        case '/damage_types/fire':
+          thornAmplify = target.combatDetails.combatStats.fireAmplify;
+          break;
+        default:
+          thornAmplify = 0;
+          break;
+      }
+      let thornsMaxDamage =
         targetDamageMultiplier *
-          target.combatDetails.defensiveMaxDamage *
-          (1.0 + targetResistance / 100.0) *
-          targetThornPower,
-      );
+        target.combatDetails.defensiveMaxDamage *
+        (1.0 + targetResistance / 100.0) *
+        targetThornPower *
+        (1.0 + thornAmplify);
+      if (Math.random() < target.combatDetails.combatStats.criticalRate) {
+        thornsMaxDamage *= 1 + target.combatDetails.combatStats.criticalDamage;
+      }
+
+      let thornsDamageRoll = CombatUtilities.randomInt(1, thornsMaxDamage);
 
       let mitigatedThornsDamage = Math.ceil(sourceDamageTakenRatio * thornsDamageRoll);
 
@@ -252,7 +300,11 @@ class CombatUtilities {
 
         let targetTaskDamageMultiplier = 1.0 + target.combatDetails.combatStats.taskDamage;
         let sourceDamageTakenMultiplier = 1.0 + source.combatDetails.combatStats.damageTaken;
-        let retaliationDamageMultiplier = targetTaskDamageMultiplier * sourceDamageTakenMultiplier;
+        // 2026-12-24 更新：反伤（钝击 = 物理伤害）受持有者物理增幅加成，且可以暴击。
+        let retaliationDamageMultiplier =
+          targetTaskDamageMultiplier *
+          sourceDamageTakenMultiplier *
+          (1 + target.combatDetails.combatStats.physicalAmplify);
 
         let premitigatedDamage = damageRoll;
         premitigatedDamage = Math.min(premitigatedDamage, target.combatDetails.defensiveMaxDamage * 5);
@@ -265,6 +317,9 @@ class CombatUtilities {
           (target.combatDetails.defensiveMaxDamage + premitigatedDamage);
 
         let retaliationDamageRoll = CombatUtilities.randomInt(retaliationMinDamage, retaliationMaxDamage);
+        if (Math.random() < target.combatDetails.combatStats.criticalRate) {
+          retaliationDamageRoll *= 1 + target.combatDetails.combatStats.criticalDamage;
+        }
         let mitigatedRetaliationDamage = Math.ceil(sourceDamageTakenRatio * retaliationDamageRoll);
         retaliationDamageDone = Math.min(mitigatedRetaliationDamage, source.combatDetails.currentHitpoints);
         source.combatDetails.currentHitpoints -= retaliationDamageDone;

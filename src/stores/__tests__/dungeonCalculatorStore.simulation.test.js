@@ -14,7 +14,7 @@ const NANOSECONDS_PER_MINUTE = 60 * 1_000_000_000;
 const NANOSECONDS_PER_HOUR = 3_600 * 1_000_000_000;
 
 // 模拟目标数 = 4 地牢 × 3 档位；每目标轮数 = config.simulationRounds 默认 3。
-const EXPECTED_TARGETS = 12;
+const EXPECTED_TARGETS = 15;
 const ROUNDS = 3;
 
 // 批入口桩：保存 payload 与 handlers，由用例手动驱动逐轮结算

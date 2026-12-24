@@ -225,6 +225,31 @@ const BASE_CLIENT_DATA = {
       name: 'Test Skill',
     },
   },
+  // 2026-12-24 更新：符石（talisman）数据映射纳入跟踪清单。
+  talismanIconDetailMap: {
+    '/talisman_icons/test': {
+      hrid: '/talisman_icons/test',
+      name: 'Test Talisman Icon',
+    },
+  },
+  talismanModifierDetailMap: {
+    '/talisman_modifiers/test': {
+      hrid: '/talisman_modifiers/test',
+      name: 'Test Talisman Modifier',
+    },
+  },
+  talismanTypeDetailMap: {
+    '/talisman_types/test': {
+      hrid: '/talisman_types/test',
+      name: 'Test Talisman Type',
+    },
+  },
+  talismanInfo: {
+    '/items/test_talisman': {
+      typeHrid: '/talisman_types/test',
+      iconHrid: '/talisman_icons/test',
+    },
+  },
   versionTimestamp: 1234567890,
   extraDetailMap: {
     '/extra/test': {
@@ -264,6 +289,10 @@ const EXPECTED_OUTPUT_FILES = [
   'shopItemDetailMap.json',
   'skillDetailMap.json',
   'taskShopItemDetailMap.json',
+  'talismanIconDetailMap.json',
+  'talismanInfo.json',
+  'talismanModifierDetailMap.json',
+  'talismanTypeDetailMap.json',
 ].sort();
 
 const EXPECTED_OUTPUT_FILES_WITHOUT_LEVEL_EXPERIENCE_TABLE = EXPECTED_OUTPUT_FILES.filter(

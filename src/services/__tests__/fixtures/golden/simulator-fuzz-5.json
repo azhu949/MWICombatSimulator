@@ -1,6 +1,6 @@
 {
   "error": null,
-  "eventCount": 152,
+  "eventCount": 169,
   "eventTrace": [
     {
       "hrid": null,
@@ -419,6 +419,14 @@
       "value": null
     },
     {
+      "hrid": "/abilities/heal",
+      "source": "/parity/fuzz/enemy/0",
+      "target": null,
+      "time": 9913780293.270061,
+      "type": "abilityCastEndEvent",
+      "value": null
+    },
+    {
       "hrid": null,
       "source": null,
       "target": null,
@@ -444,14 +452,6 @@
     },
     {
       "hrid": null,
-      "source": "/parity/fuzz/enemy/0",
-      "target": null,
-      "time": 10289546972.58468,
-      "type": "autoAttack",
-      "value": null
-    },
-    {
-      "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
       "time": 10408225590.42126,
@@ -468,6 +468,14 @@
     },
     {
       "hrid": null,
+      "source": "/parity/fuzz/enemy/0",
+      "target": null,
+      "time": 10771242540.98545,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
       "time": 10808910086.462227,
@@ -479,14 +487,6 @@
       "source": "/parity/fuzz/player/0",
       "target": null,
       "time": 11009252334.48271,
-      "type": "autoAttack",
-      "value": null
-    },
-    {
-      "hrid": null,
-      "source": "/parity/fuzz/enemy/0",
-      "target": null,
-      "time": 11147009220.30007,
       "type": "autoAttack",
       "value": null
     },
@@ -516,17 +516,17 @@
     },
     {
       "hrid": null,
-      "source": "/parity/fuzz/player/0",
+      "source": "/parity/fuzz/enemy/0",
       "target": null,
-      "time": 11810621326.564642,
+      "time": 11628704788.70084,
       "type": "autoAttack",
       "value": null
     },
     {
       "hrid": null,
-      "source": "/parity/fuzz/enemy/0",
+      "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 12004471468.01546,
+      "time": 11810621326.564642,
       "type": "autoAttack",
       "value": null
     },
@@ -556,6 +556,14 @@
     },
     {
       "hrid": null,
+      "source": "/parity/fuzz/enemy/0",
+      "target": null,
+      "time": 12486167036.41623,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
       "time": 12611990318.646574,
@@ -567,14 +575,6 @@
       "source": "/parity/fuzz/player/0",
       "target": null,
       "time": 12812332566.667057,
-      "type": "autoAttack",
-      "value": null
-    },
-    {
-      "hrid": null,
-      "source": "/parity/fuzz/enemy/0",
-      "target": null,
-      "time": 12861933715.730848,
       "type": "autoAttack",
       "value": null
     },
@@ -596,6 +596,14 @@
     },
     {
       "hrid": null,
+      "source": "/parity/fuzz/enemy/0",
+      "target": null,
+      "time": 13343629284.131618,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
       "time": 13413359310.728506,
@@ -607,14 +615,6 @@
       "source": "/parity/fuzz/player/0",
       "target": null,
       "time": 13613701558.74899,
-      "type": "autoAttack",
-      "value": null
-    },
-    {
-      "hrid": null,
-      "source": "/parity/fuzz/enemy/0",
-      "target": null,
-      "time": 13719395963.446238,
       "type": "autoAttack",
       "value": null
     },
@@ -635,11 +635,11 @@
       "value": null
     },
     {
-      "hrid": "/abilities/heal",
+      "hrid": null,
       "source": "/parity/fuzz/enemy/0",
       "target": null,
       "time": 14201091531.847008,
-      "type": "abilityCastEndEvent",
+      "type": "autoAttack",
       "value": null
     },
     {
@@ -876,33 +876,65 @@
     },
     {
       "hrid": null,
-      "source": null,
+      "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 22931955884.364353,
-      "type": "enemyRespawn",
+      "time": 20132298132.384834,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/enemy/0",
+      "target": null,
+      "time": 20203327265.854733,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 20332640380.405315,
+      "type": "autoAttack",
       "value": null
     },
     {
       "hrid": "/abilities/stunning_blow",
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 23188513277.53599,
+      "time": 20589197773.576954,
       "type": "abilityCastEndEvent",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 20789540021.597435,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/enemy/0",
+      "target": null,
+      "time": 21060789513.57012,
+      "type": "autoAttack",
       "value": null
     },
     {
       "hrid": "/abilities/silencing_shot",
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 23616108932.822056,
+      "time": 21217135676.8835,
       "type": "abilityCastEndEvent",
       "value": null
     },
     {
       "hrid": null,
-      "source": "/parity/fuzz/enemy/0",
+      "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 23789418132.079742,
+      "time": 21417477924.90398,
       "type": "autoAttack",
       "value": null
     },
@@ -910,7 +942,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 23816451180.842537,
+      "time": 21617820172.92446,
       "type": "autoAttack",
       "value": null
     },
@@ -918,31 +950,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 24016793428.863018,
-      "type": "autoAttack",
-      "value": null
-    },
-    {
-      "hrid": null,
-      "source": "/parity/fuzz/player/0",
-      "target": null,
-      "time": 24217135676.8835,
-      "type": "autoAttack",
-      "value": null
-    },
-    {
-      "hrid": null,
-      "source": "/parity/fuzz/player/0",
-      "target": null,
-      "time": 24417477924.90398,
-      "type": "autoAttack",
-      "value": null
-    },
-    {
-      "hrid": null,
-      "source": "/parity/fuzz/player/0",
-      "target": null,
-      "time": 24617820172.92446,
+      "time": 21818162420.944942,
       "type": "autoAttack",
       "value": null
     },
@@ -950,7 +958,7 @@
       "hrid": null,
       "source": "/parity/fuzz/enemy/0",
       "target": null,
-      "time": 24646880379.79513,
+      "time": 21918251761.28551,
       "type": "autoAttack",
       "value": null
     },
@@ -958,7 +966,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 24818162420.944942,
+      "time": 22018504668.965424,
       "type": "autoAttack",
       "value": null
     },
@@ -966,7 +974,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 25018504668.965424,
+      "time": 22218846916.985905,
       "type": "autoAttack",
       "value": null
     },
@@ -974,7 +982,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 25218846916.985905,
+      "time": 22419189165.006386,
       "type": "autoAttack",
       "value": null
     },
@@ -982,7 +990,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 25419189165.006386,
+      "time": 22619531413.026867,
       "type": "autoAttack",
       "value": null
     },
@@ -990,7 +998,7 @@
       "hrid": null,
       "source": "/parity/fuzz/enemy/0",
       "target": null,
-      "time": 25504342627.51052,
+      "time": 22775714009.0009,
       "type": "autoAttack",
       "value": null
     },
@@ -998,7 +1006,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 25619531413.026867,
+      "time": 22819873661.047348,
       "type": "autoAttack",
       "value": null
     },
@@ -1006,7 +1014,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 25819873661.047348,
+      "time": 23020215909.06783,
       "type": "autoAttack",
       "value": null
     },
@@ -1014,7 +1022,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 26020215909.06783,
+      "time": 23220558157.08831,
       "type": "autoAttack",
       "value": null
     },
@@ -1022,7 +1030,15 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 26220558157.08831,
+      "time": 23420900405.10879,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 23621242653.129272,
       "type": "autoAttack",
       "value": null
     },
@@ -1030,7 +1046,7 @@
       "hrid": null,
       "source": "/parity/fuzz/enemy/0",
       "target": null,
-      "time": 26361804875.22591,
+      "time": 23633176256.71629,
       "type": "autoAttack",
       "value": null
     },
@@ -1038,7 +1054,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 26420900405.10879,
+      "time": 23821584901.149754,
       "type": "autoAttack",
       "value": null
     },
@@ -1046,7 +1062,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 26621242653.129272,
+      "time": 24021927149.170235,
       "type": "autoAttack",
       "value": null
     },
@@ -1054,7 +1070,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 26821584901.149754,
+      "time": 24222269397.190716,
       "type": "autoAttack",
       "value": null
     },
@@ -1062,7 +1078,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 27021927149.170235,
+      "time": 24422611645.211197,
       "type": "autoAttack",
       "value": null
     },
@@ -1070,7 +1086,7 @@
       "hrid": null,
       "source": "/parity/fuzz/enemy/0",
       "target": null,
-      "time": 27219267122.9413,
+      "time": 24490638504.43168,
       "type": "autoAttack",
       "value": null
     },
@@ -1078,7 +1094,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 27222269397.190716,
+      "time": 24622953893.231678,
       "type": "autoAttack",
       "value": null
     },
@@ -1086,7 +1102,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 27422611645.211197,
+      "time": 24823296141.25216,
       "type": "autoAttack",
       "value": null
     },
@@ -1094,7 +1110,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 27622953893.231678,
+      "time": 25023638389.27264,
       "type": "autoAttack",
       "value": null
     },
@@ -1102,15 +1118,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 27823296141.25216,
-      "type": "autoAttack",
-      "value": null
-    },
-    {
-      "hrid": null,
-      "source": "/parity/fuzz/player/0",
-      "target": null,
-      "time": 28023638389.27264,
+      "time": 25223980637.29312,
       "type": "autoAttack",
       "value": null
     },
@@ -1118,7 +1126,7 @@
       "hrid": null,
       "source": "/parity/fuzz/enemy/0",
       "target": null,
-      "time": 28076729370.65669,
+      "time": 25348100752.147068,
       "type": "autoAttack",
       "value": null
     },
@@ -1126,7 +1134,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 28223980637.29312,
+      "time": 25424322885.313602,
       "type": "autoAttack",
       "value": null
     },
@@ -1134,7 +1142,23 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 28424322885.313602,
+      "time": 25624665133.334084,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 25825007381.354565,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 26025349629.375046,
       "type": "autoAttack",
       "value": null
     },
@@ -1142,15 +1166,7 @@
       "hrid": null,
       "source": "/parity/fuzz/enemy/0",
       "target": null,
-      "time": 28616108932.822056,
-      "type": "silenceExpiration",
-      "value": null
-    },
-    {
-      "hrid": null,
-      "source": "/parity/fuzz/player/0",
-      "target": null,
-      "time": 28624665133.334084,
+      "time": 26205562999.862457,
       "type": "autoAttack",
       "value": null
     },
@@ -1158,7 +1174,39 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 28825007381.354565,
+      "time": 26225691877.395527,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 26426034125.416008,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 26626376373.43649,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 26826718621.45697,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 27027060869.47745,
       "type": "autoAttack",
       "value": null
     },
@@ -1166,7 +1214,7 @@
       "hrid": null,
       "source": "/parity/fuzz/enemy/0",
       "target": null,
-      "time": 28934191618.372078,
+      "time": 27063025247.577847,
       "type": "autoAttack",
       "value": null
     },
@@ -1174,7 +1222,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 29025349629.375046,
+      "time": 27227403117.497932,
       "type": "autoAttack",
       "value": null
     },
@@ -1182,7 +1230,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 29225691877.395527,
+      "time": 27427745365.518414,
       "type": "autoAttack",
       "value": null
     },
@@ -1190,7 +1238,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 29426034125.416008,
+      "time": 27628087613.538895,
       "type": "autoAttack",
       "value": null
     },
@@ -1198,7 +1246,7 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 29626376373.43649,
+      "time": 27828429861.559376,
       "type": "autoAttack",
       "value": null
     },
@@ -1206,7 +1254,7 @@
       "hrid": null,
       "source": "/parity/fuzz/enemy/0",
       "target": null,
-      "time": 29791653866.087467,
+      "time": 27920487495.293236,
       "type": "autoAttack",
       "value": null
     },
@@ -1214,12 +1262,100 @@
       "hrid": null,
       "source": "/parity/fuzz/player/0",
       "target": null,
-      "time": 29826718621.45697,
+      "time": 28028772109.579857,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 28229114357.600338,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 28429456605.62082,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 28629798853.6413,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/enemy/0",
+      "target": null,
+      "time": 28777949743.008625,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 28830141101.66178,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 29030483349.682262,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 29230825597.702744,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 29431167845.723225,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 29631510093.743706,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/enemy/0",
+      "target": null,
+      "time": 29635411990.724014,
+      "type": "autoAttack",
+      "value": null
+    },
+    {
+      "hrid": null,
+      "source": "/parity/fuzz/player/0",
+      "target": null,
+      "time": 29831852341.764187,
       "type": "autoAttack",
       "value": null
     }
   ],
-  "resultCallCount": 529,
+  "resultCallCount": 621,
   "resultCalls": [
     {
       "args": [
@@ -1303,7 +1439,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "retaliation",
-        "miss"
+        17
       ],
       "method": "addAttack"
     },
@@ -1380,7 +1516,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        13
+        6
       ],
       "method": "addAttack"
     },
@@ -1389,7 +1525,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "retaliation",
-        5
+        13
       ],
       "method": "addAttack"
     },
@@ -1407,7 +1543,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        8
+        1
       ],
       "method": "addAttack"
     },
@@ -1416,7 +1552,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "retaliation",
-        11
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -1442,16 +1578,24 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "retaliation",
-        "miss"
+        7
       ],
       "method": "addAttack"
     },
     {
       "args": [
         "/parity/fuzz/player/0",
+        "parry",
+        8
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        25
+        105
       ],
       "method": "addAttack"
     },
@@ -1459,7 +1603,7 @@
       "args": [
         "/parity/fuzz/player/0",
         "lifesteal",
-        2
+        1
       ],
       "method": "addHitpointsGained"
     },
@@ -1495,33 +1639,6 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        9
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
         1
       ],
       "method": "addAttack"
@@ -1540,389 +1657,36 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        33
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        3
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        9
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
         8
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        12
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
         2
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
-        "autoAttack",
-        105
+        "/parity/fuzz/player/0",
+        "retaliation",
+        3
       ],
       "method": "addAttack"
     },
     {
       "args": [
         "/parity/fuzz/player/0",
-        "lifesteal",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
         9
       ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        3
-      ],
       "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        60
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        3
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        34
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        1
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        105
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        2
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        39
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        2
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        57
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        3
-      ],
-      "method": "addHitpointsGained"
     },
     {
       "args": [
@@ -1945,6 +1709,14 @@
     {
       "args": [
         "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "autoAttack",
         "miss"
@@ -1956,7 +1728,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        4
+        2
       ],
       "method": "addAttack"
     },
@@ -1974,7 +1746,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        50
+        58
       ],
       "method": "addAttack"
     },
@@ -1982,239 +1754,7 @@
       "args": [
         "/parity/fuzz/player/0",
         "lifesteal",
-        2
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        12
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        8
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        8
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        10
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        9
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        19
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        1
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        35
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        3
+        5
       ],
       "method": "addHitpointsGained"
     },
@@ -2250,7 +1790,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        12
+        1
       ],
       "method": "addAttack"
     },
@@ -2265,9 +1805,35 @@
     },
     {
       "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        76
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        6
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
-        "autoAttack",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
         "miss"
       ],
       "method": "addAttack"
@@ -2276,26 +1842,8 @@
       "args": [
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        8
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
         "autoAttack",
-        6
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -2319,18 +1867,9 @@
     },
     {
       "args": [
-        "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
-        "autoAttack",
-        13
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        1
+        "parry",
+        100
       ],
       "method": "addHitpointsGained"
     },
@@ -2338,59 +1877,6 @@
       "args": [
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        22
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        2
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
         "autoAttack",
         "miss"
       ],
@@ -2401,34 +1887,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        1
+        6
       ],
       "method": "addAttack"
     },
@@ -2446,163 +1905,12 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        14
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        1
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        33
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        3
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
         6
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        14
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "physicalThorns",
@@ -2622,78 +1930,42 @@
     {
       "args": [
         "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        64
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        5
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        75
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        6
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
+        "parry",
         4
       ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        31
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        2
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
       "method": "addAttack"
     },
     {
       "args": [
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
-        "autoAttack",
+        "retaliation",
         "miss"
       ],
       "method": "addAttack"
@@ -2702,17 +1974,26 @@
       "args": [
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        2
+        "autoAttack",
+        9
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
         "retaliation",
-        12
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -2721,7 +2002,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        57
+        62
       ],
       "method": "addAttack"
     },
@@ -2730,224 +2011,6 @@
         "/parity/fuzz/player/0",
         "lifesteal",
         5
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        34
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        3
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        41
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        3
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "regen",
-        10
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "regen",
-        45
-      ],
-      "method": "addManapointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        36
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        3
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        21
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        1
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        30
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        2
       ],
       "method": "addHitpointsGained"
     },
@@ -3000,165 +2063,6 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        71
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        6
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        105
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        2
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        16
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        50
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        4
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
         3
       ],
       "method": "addAttack"
@@ -3168,7 +2072,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        57
+        104
       ],
       "method": "addAttack"
     },
@@ -3200,6 +2104,68 @@
     },
     {
       "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "autoAttack",
@@ -3212,7 +2178,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        13
+        6
       ],
       "method": "addAttack"
     },
@@ -3221,7 +2187,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "retaliation",
-        7
+        6
       ],
       "method": "addAttack"
     },
@@ -3230,7 +2196,61 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        15
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        43
       ],
       "method": "addAttack"
     },
@@ -3238,7 +2258,7 @@
       "args": [
         "/parity/fuzz/player/0",
         "lifesteal",
-        1
+        3
       ],
       "method": "addHitpointsGained"
     },
@@ -3247,7 +2267,7 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "physicalThorns",
-        1
+        3
       ],
       "method": "addAttack"
     },
@@ -3274,7 +2294,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        9
+        4
       ],
       "method": "addAttack"
     },
@@ -3283,7 +2303,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "retaliation",
-        13
+        1
       ],
       "method": "addAttack"
     },
@@ -3295,6 +2315,173 @@
         "miss"
       ],
       "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        16
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        22
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        33
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        3
+      ],
+      "method": "addHitpointsGained"
     },
     {
       "args": [
@@ -3363,33 +2550,6 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
         3
       ],
       "method": "addAttack"
@@ -3408,7 +2568,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        65
+        57
       ],
       "method": "addAttack"
     },
@@ -3416,7 +2576,7 @@
       "args": [
         "/parity/fuzz/player/0",
         "lifesteal",
-        6
+        5
       ],
       "method": "addHitpointsGained"
     },
@@ -3425,7 +2585,7 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "physicalThorns",
-        2
+        3
       ],
       "method": "addAttack"
     },
@@ -3434,42 +2594,34 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "retaliation",
-        "miss"
+        3
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
         "autoAttack",
-        49
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        4
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
         "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        9
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        8
       ],
       "method": "addAttack"
     },
@@ -3495,7 +2647,7 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "physicalThorns",
-        1
+        3
       ],
       "method": "addAttack"
     },
@@ -3504,7 +2656,7 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "retaliation",
-        5
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -3513,7 +2665,104 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        43
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        13
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "parry",
+        18
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        37
       ],
       "method": "addAttack"
     },
@@ -3545,10 +2794,80 @@
     },
     {
       "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        10
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        12
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        58
+        36
       ],
       "method": "addAttack"
     },
@@ -3556,7 +2875,7 @@
       "args": [
         "/parity/fuzz/player/0",
         "lifesteal",
-        3
+        2
       ],
       "method": "addHitpointsGained"
     },
@@ -3581,29 +2900,10 @@
     {
       "args": [
         "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
+        "parry",
+        100
       ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        6
-      ],
-      "method": "addAttack"
+      "method": "addHitpointsGained"
     },
     {
       "args": [
@@ -3628,7 +2928,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "retaliation",
-        7
+        1
       ],
       "method": "addAttack"
     },
@@ -3637,9 +2937,79 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
+        60
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        3
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
         8
       ],
       "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        11
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        1
+      ],
+      "method": "addHitpointsGained"
     },
     {
       "args": [
@@ -3664,7 +3034,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        21
+        13
       ],
       "method": "addAttack"
     },
@@ -3698,9 +3068,297 @@
       "args": [
         "/parity/fuzz/enemy/0",
         "/abilities/heal",
-        35
+        38
       ],
       "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "regen",
+        3
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "regen",
+        45
+      ],
+      "method": "addManapointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        28
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        2
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        10
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        17
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        40
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        3
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        18
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        13
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        15
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        51
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        4
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        16
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        12
+      ],
+      "method": "addAttack"
     },
     {
       "args": [
@@ -3734,7 +3392,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        "miss"
+        1
       ],
       "method": "addAttack"
     },
@@ -3752,6 +3410,138 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        32
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        15
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        58
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        5
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        74
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        13
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
         "miss"
       ],
       "method": "addAttack"
@@ -3761,7 +3551,50 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        15
+        21
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        1
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "parry",
+        16
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        105
       ],
       "method": "addAttack"
     },
@@ -3790,6 +3623,111 @@
         "miss"
       ],
       "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        35
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        3
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        84
+      ],
+      "method": "addHitpointsGained"
     },
     {
       "args": [
@@ -3820,41 +3758,6 @@
     },
     {
       "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        78
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        7
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "autoAttack",
@@ -3867,104 +3770,6 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        9
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        22
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        2
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        13
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
         4
       ],
       "method": "addAttack"
@@ -3973,7 +3778,7 @@
       "args": [
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
-        "autoAttack",
+        "retaliation",
         15
       ],
       "method": "addAttack"
@@ -3981,8 +3786,79 @@
     {
       "args": [
         "/parity/fuzz/player/0",
-        "lifesteal",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
         1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        44
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        50
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        4
       ],
       "method": "addHitpointsGained"
     },
@@ -3991,7 +3867,42 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "physicalThorns",
-        2
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        48
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        4
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
       ],
       "method": "addAttack"
     },
@@ -4018,7 +3929,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        9
+        2
       ],
       "method": "addAttack"
     },
@@ -4027,7 +3938,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "retaliation",
-        16
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -4036,7 +3947,236 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        60
+        13
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        1
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        69
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        6
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        50
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        4
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        9
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        52
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        4
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        62
       ],
       "method": "addAttack"
     },
@@ -4071,7 +4211,104 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        70
+        36
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        3
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        74
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        6
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        10
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        66
       ],
       "method": "addAttack"
     },
@@ -4103,28 +4340,28 @@
     },
     {
       "args": [
-        "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
         "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
         8
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
         "retaliation",
-        7
+        2
       ],
       "method": "addAttack"
     },
@@ -4133,7 +4370,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        104
+        61
       ],
       "method": "addAttack"
     },
@@ -4168,9 +4405,114 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
+        19
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        1
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
         "miss"
       ],
       "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        36
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        3
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        31
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        2
+      ],
+      "method": "addHitpointsGained"
     },
     {
       "args": [
@@ -4193,6 +4535,14 @@
     {
       "args": [
         "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "autoAttack",
         "miss"
@@ -4204,68 +4554,14 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
         7
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        15
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
         "retaliation",
         "miss"
       ],
@@ -4320,7 +4616,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        9
+        13
       ],
       "method": "addAttack"
     },
@@ -4329,7 +4625,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "retaliation",
-        "miss"
+        4
       ],
       "method": "addAttack"
     },
@@ -4347,7 +4643,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        9
+        10
       ],
       "method": "addAttack"
     },
@@ -4356,7 +4652,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "retaliation",
-        7
+        12
       ],
       "method": "addAttack"
     },
@@ -4370,26 +4666,17 @@
     },
     {
       "args": [
-        "/parity/fuzz/player/0",
-        "/abilities/life_drain",
-        5
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
       ],
       "method": "addHitpointsGained"
     },
     {
       "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "/abilities/life_drain",
-        212
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
-        "retaliation",
+        "parry",
         "miss"
       ],
       "method": "addAttack"
@@ -4398,36 +4685,27 @@
       "args": [
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
-        "autoAttack",
-        70
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        3
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
         "physicalThorns",
-        3
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        16
       ],
       "method": "addAttack"
     },
     {
       "args": [
         "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
+        "parry",
+        100
       ],
-      "method": "addAttack"
+      "method": "addHitpointsGained"
     },
     {
       "args": [
@@ -4443,15 +4721,6 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
         10
       ],
       "method": "addAttack"
@@ -4460,24 +4729,6 @@
       "args": [
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
-        "autoAttack",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
         "retaliation",
         "miss"
       ],
@@ -4497,7 +4748,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
-        2
+        8
       ],
       "method": "addAttack"
     },
@@ -4506,197 +4757,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0"
-      ],
-      "method": "addDeath"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        false,
-        19931955884.364353
-      ],
-      "method": "updateTimeSpentAlive"
-    },
-    {
-      "args": [],
-      "method": "addEncounterEnd"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "regen",
-        3
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "regen",
-        45
-      ],
-      "method": "addManapointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        true,
-        22931955884.364353
-      ],
-      "method": "updateTimeSpentAlive"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        false,
-        22931955884.364353
-      ],
-      "method": "addRanOutOfManaCount"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        false,
-        23188513277.53599
-      ],
-      "method": "addRanOutOfManaCount"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "/abilities/stunning_blow",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        false,
-        23188513277.53599
-      ],
-      "method": "addRanOutOfManaCount"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        false,
-        23616108932.822056
-      ],
-      "method": "addRanOutOfManaCount"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "/abilities/silencing_shot",
-        50
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        76
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        4
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
+        8
       ],
       "method": "addAttack"
     },
@@ -4722,7 +4783,42 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
         3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        78
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        7
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
       ],
       "method": "addAttack"
     },
@@ -4740,16 +4836,24 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        1
+        56
       ],
       "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        5
+      ],
+      "method": "addHitpointsGained"
     },
     {
       "args": [
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "physicalThorns",
-        1
+        2
       ],
       "method": "addAttack"
     },
@@ -4761,6 +4865,22 @@
         "miss"
       ],
       "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "regen",
+        2
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "regen",
+        45
+      ],
+      "method": "addManapointsGained"
     },
     {
       "args": [
@@ -4791,6 +4911,1232 @@
     },
     {
       "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        10
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        10
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        false,
+        20332640380.405315
+      ],
+      "method": "addRanOutOfManaCount"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        false,
+        20589197773.576954
+      ],
+      "method": "addRanOutOfManaCount"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "/abilities/stunning_blow",
+        61
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "bloom",
+        10
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        false,
+        20789540021.597435
+      ],
+      "method": "addRanOutOfManaCount"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        16
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        false,
+        21217135676.8835
+      ],
+      "method": "addRanOutOfManaCount"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "/abilities/silencing_shot",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "bloom",
+        2
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        10
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        16
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        1
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        9
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        20
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        1
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        105
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        9
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        75
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        5
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        22
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        9
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        15
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        1
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        10
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        105
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        9
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        10
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        105
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        8
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        58
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        1
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        55
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        4
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        50
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        4
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        9
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        14
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        105
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        7
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        47
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        4
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        24
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        2
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        10
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        42
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        3
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        9
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        16
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
+        15
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        35
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        3
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
@@ -4802,9 +6148,36 @@
       "args": [
         "/parity/fuzz/player/0",
         "lifesteal",
-        4
+        5
       ],
       "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
     },
     {
       "args": [
@@ -4837,69 +6210,7 @@
       "args": [
         "/parity/fuzz/player/0",
         "lifesteal",
-        3
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        34
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        1
+        2
       ],
       "method": "addHitpointsGained"
     },
@@ -4953,279 +6264,12 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        45
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        4
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        8
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        8
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
         5
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        70
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        6
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        12
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        52
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        4
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "physicalThorns",
@@ -5247,17 +6291,36 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        70
+        10
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        2
       ],
       "method": "addAttack"
     },
     {
       "args": [
         "/parity/fuzz/player/0",
-        "lifesteal",
-        5
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        1
       ],
-      "method": "addHitpointsGained"
+      "method": "addAttack"
     },
     {
       "args": [
@@ -5282,7 +6345,7 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "autoAttack",
-        32
+        41
       ],
       "method": "addAttack"
     },
@@ -5290,140 +6353,59 @@
       "args": [
         "/parity/fuzz/player/0",
         "lifesteal",
-        1
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        11
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        9
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        21
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        1
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        29
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        2
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
         3
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "parry",
+        8
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        105
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        1
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        1
       ],
       "method": "addAttack"
     },
@@ -5449,36 +6431,9 @@
       "args": [
         "/parity/fuzz/player/0",
         "lifesteal",
-        5
+        4
       ],
       "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        8
-      ],
-      "method": "addAttack"
     },
     {
       "args": [
@@ -5494,9 +6449,17 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "retaliation",
-        "miss"
+        2
       ],
       "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
     },
     {
       "args": [
@@ -5512,6 +6475,15 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "physicalThorns",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "retaliation",
         8
       ],
       "method": "addAttack"
@@ -5520,27 +6492,10 @@
       "args": [
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
-        "retaliation",
+        "autoAttack",
         "miss"
       ],
       "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        49
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        4
-      ],
-      "method": "addHitpointsGained"
     },
     {
       "args": [
@@ -5557,68 +6512,6 @@
         "/parity/fuzz/player/0",
         "retaliation",
         "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        53
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        4
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        13
       ],
       "method": "addAttack"
     },
@@ -5651,179 +6544,98 @@
     },
     {
       "args": [
-        "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        11
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        15
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        58
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        5
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
-        13
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        55
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        5
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "autoAttack",
-        15
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "lifesteal",
-        1
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/enemy/0",
-        "/parity/fuzz/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/fuzz/player/0",
-        "/parity/fuzz/enemy/0",
-        "physicalThorns",
+        "parry",
         6
       ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        18
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        1
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "physicalThorns",
+        1
+      ],
       "method": "addAttack"
     },
     {
@@ -5831,7 +6643,69 @@
         "/parity/fuzz/player/0",
         "/parity/fuzz/enemy/0",
         "retaliation",
-        10
+        9
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        48
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "lifesteal",
+        4
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -5849,7 +6723,69 @@
         "/parity/fuzz/enemy/0",
         "/parity/fuzz/player/0",
         "physicalThorns",
-        1
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "parry",
+        9
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/player/0",
+        "/parity/fuzz/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/fuzz/enemy/0",
+        "/parity/fuzz/player/0",
+        "physicalThorns",
+        2
       ],
       "method": "addAttack"
     },
@@ -5882,11 +6818,11 @@
       "abilities": [
         {
           "hrid": "/abilities/stunning_blow",
-          "lastUsed": 23188513277.53599
+          "lastUsed": 20589197773.576954
         },
         {
           "hrid": "/abilities/silencing_shot",
-          "lastUsed": 23616108932.822056
+          "lastUsed": 21217135676.8835
         },
         {
           "hrid": "/abilities/quick_aid",
@@ -5952,6 +6888,7 @@
           "damageType": "/damage_types/physical",
           "defenseExperience": 0,
           "defensiveDamage": 0,
+          "dragonbreathResistance": 0,
           "drinkConcentration": 0.05,
           "drinkSlots": 1,
           "elementalThorns": 0.0475,
@@ -6003,6 +6940,8 @@
           "stabDamage": 0.35,
           "stabEvasion": 0,
           "staminaExperience": 0,
+          "talismanPower": 0,
+          "talismanSlots": 0,
           "taskDamage": 0,
           "tenacity": null,
           "threat": 300,
@@ -6011,10 +6950,14 @@
           "waterResistance": 0.0575,
           "weaken": 0
         },
-        "currentHitpoints": 1852,
+        "currentHitpoints": 1855,
         "currentManapoints": 1260,
         "defenseLevel": 206,
         "defensiveMaxDamage": 216,
+        "dragonbreathAccuracyRating": 186.65800000000002,
+        "dragonbreathEvasionRating": 216,
+        "dragonbreathMaxDamage": 186.65800000000002,
+        "dragonbreathResistance": 0,
         "intelligenceLevel": 142,
         "magicAccuracyRating": 186.65800000000002,
         "magicEvasionRating": 216,
@@ -6041,10 +6984,11 @@
         "totalArmor": 41.2875,
         "totalFireResistance": 41.2725,
         "totalNatureResistance": 41.282500000000006,
+        "totalOverallResistance": 41.27916666666667,
         "totalThreat": 300,
         "totalWaterResistance": 41.2575
       },
-      "currentHitpoints": 1852,
+      "currentHitpoints": 1855,
       "currentManapoints": 1260,
       "drinks": [
         {
@@ -6080,11 +7024,11 @@
       "abilities": [
         {
           "hrid": "/abilities/berserk",
-          "lastUsed": -4653376337
+          "lastUsed": -12722701069
         },
         {
           "hrid": "/abilities/heal",
-          "lastUsed": 14201091531.847008
+          "lastUsed": 9913780293.270061
         },
         null,
         null
@@ -6120,6 +7064,7 @@
           "damageType": "/damage_types/physical",
           "defenseExperience": 0,
           "defensiveDamage": 0,
+          "dragonbreathResistance": 0,
           "drinkConcentration": 0,
           "drinkSlots": 1,
           "elementalThorns": 0,
@@ -6171,6 +7116,8 @@
           "stabDamage": 0.28,
           "stabEvasion": 0,
           "staminaExperience": 0,
+          "talismanPower": 0,
+          "talismanSlots": 0,
           "taskDamage": 0,
           "tenacity": 25,
           "threat": 300,
@@ -6179,10 +7126,14 @@
           "waterResistance": 0,
           "weaken": 0
         },
-        "currentHitpoints": 0,
+        "currentHitpoints": 1176,
         "currentManapoints": 50,
         "defenseLevel": 71,
         "defensiveMaxDamage": 81,
+        "dragonbreathAccuracyRating": 48,
+        "dragonbreathEvasionRating": 81,
+        "dragonbreathMaxDamage": 48,
+        "dragonbreathResistance": 0,
         "intelligenceLevel": 1,
         "magicAccuracyRating": 48,
         "magicEvasionRating": 81,
@@ -6209,10 +7160,11 @@
         "totalArmor": 14.2825,
         "totalFireResistance": 14.200000000000001,
         "totalNatureResistance": 14.200000000000001,
+        "totalOverallResistance": 14.24125,
         "totalThreat": 300,
         "totalWaterResistance": 14.200000000000001
       },
-      "currentHitpoints": 0,
+      "currentHitpoints": 1176,
       "currentManapoints": 50,
       "drinks": [
         null,
@@ -6235,168 +7187,6 @@
       "maxHitpoints": 2810,
       "maxManapoints": 110,
       "silenceExpireTime": null,
-      "stunExpireTime": null,
-      "weakenExpireTime": null
-    },
-    {
-      "abilities": [
-        {
-          "hrid": "/abilities/berserk",
-          "lastUsed": 21818999708.364353
-        },
-        {
-          "hrid": "/abilities/heal",
-          "lastUsed": 22606457900.364353
-        },
-        null,
-        null
-      ],
-      "abilityManaCosts": [],
-      "blindExpireTime": null,
-      "combatBuffKeys": [],
-      "combatBuffs": {},
-      "combatDetails": {
-        "abilityHaste": 0,
-        "attackLevel": 38,
-        "combatStats": {
-          "abilityDamage": 0,
-          "armor": 0.0825,
-          "armorDamageRatio": 0,
-          "armorPenetration": 0,
-          "attackExperience": 0,
-          "attackInterval": 857462247.7153901,
-          "attackSpeed": 0,
-          "autoAttackDamage": 0,
-          "blaze": 0,
-          "bloom": 0,
-          "castSpeed": 0.038,
-          "combatDropQuantity": 0,
-          "combatDropRate": 0,
-          "combatExperience": 0,
-          "combatRareFind": 0,
-          "combatStyleHrid": "/combat_styles/smash",
-          "criticalDamage": 0,
-          "criticalRate": 0,
-          "curse": 0,
-          "damageTaken": 0,
-          "damageType": "/damage_types/physical",
-          "defenseExperience": 0,
-          "defensiveDamage": 0,
-          "drinkConcentration": 0,
-          "drinkSlots": 1,
-          "elementalThorns": 0,
-          "fireAmplify": 0,
-          "firePenetration": 0,
-          "fireResistance": 0,
-          "focusTraining": "",
-          "foodHaste": 0,
-          "foodSlots": 1,
-          "fury": 0,
-          "healingAmplify": 0,
-          "hpDrainRatio": 0,
-          "hpRegenPer10": 0,
-          "intelligenceExperience": 0,
-          "lifeSteal": 0,
-          "magicAccuracy": 0,
-          "magicDamage": 0.19,
-          "magicEvasion": 0,
-          "magicExperience": 0,
-          "manaLeech": 0,
-          "maxHitpoints": 0,
-          "maxHitpointsRatio": 0,
-          "maxManapoints": 0,
-          "maxManapointsRatio": 0,
-          "mayhem": 0,
-          "meleeExperience": 0,
-          "mpRegenPer10": 0,
-          "natureAmplify": 0,
-          "naturePenetration": 0,
-          "natureResistance": 0,
-          "parry": 0.22,
-          "physicalAmplify": 0,
-          "physicalThorns": 0.035,
-          "pierce": 0,
-          "primaryTraining": "",
-          "rangedAccuracy": 0,
-          "rangedDamage": 0,
-          "rangedEvasion": 0,
-          "rangedExperience": 0,
-          "retaliation": 0.04,
-          "ripple": 0,
-          "slashAccuracy": 0,
-          "slashDamage": 0,
-          "slashEvasion": 0,
-          "smashAccuracy": 0,
-          "smashDamage": 0,
-          "smashEvasion": 0,
-          "stabAccuracy": 0,
-          "stabDamage": 0.28,
-          "stabEvasion": 0,
-          "staminaExperience": 0,
-          "taskDamage": 0,
-          "tenacity": 25,
-          "threat": 300,
-          "waterAmplify": 0,
-          "waterPenetration": 0,
-          "waterResistance": 0,
-          "weaken": 0
-        },
-        "currentHitpoints": 1689,
-        "currentManapoints": 110,
-        "defenseLevel": 71,
-        "defensiveMaxDamage": 81,
-        "intelligenceLevel": 1,
-        "magicAccuracyRating": 48,
-        "magicEvasionRating": 81,
-        "magicLevel": 70,
-        "magicMaxDamage": 95.19999999999999,
-        "maxHitpoints": 2810,
-        "maxManapoints": 110,
-        "meleeLevel": 1,
-        "rangedAccuracyRating": 48,
-        "rangedEvasionRating": 81,
-        "rangedLevel": 1,
-        "rangedMaxDamage": 11,
-        "slashAccuracyRating": 48,
-        "slashEvasionRating": 81,
-        "slashMaxDamage": 11,
-        "smashAccuracyRating": 48,
-        "smashEvasionRating": 81,
-        "smashMaxDamage": 11,
-        "stabAccuracyRating": 48,
-        "stabEvasionRating": 81,
-        "stabMaxDamage": 14.08,
-        "staminaLevel": 271,
-        "tenacity": 0,
-        "totalArmor": 14.2825,
-        "totalFireResistance": 14.200000000000001,
-        "totalNatureResistance": 14.200000000000001,
-        "totalThreat": 300,
-        "totalWaterResistance": 14.200000000000001
-      },
-      "currentHitpoints": 1689,
-      "currentManapoints": 110,
-      "drinks": [
-        null,
-        null,
-        null
-      ],
-      "enrageTime": 27741037840,
-      "experience": 0,
-      "food": [
-        null,
-        null,
-        null
-      ],
-      "hrid": "/parity/fuzz/enemy/0",
-      "isBlinded": false,
-      "isOutOfMana": false,
-      "isPlayer": false,
-      "isSilenced": false,
-      "isStunned": false,
-      "maxHitpoints": 2810,
-      "maxManapoints": 110,
-      "silenceExpireTime": 28616108932.822056,
       "stunExpireTime": null,
       "weakenExpireTime": null
     }

@@ -41,6 +41,11 @@ const DEFAULT_TRACKED_GAME_DATA_FILES = Object.freeze([
   'openableLootDropMap.json',
   'personalBuffTypeDetailMap.json',
   'skillDetailMap.json',
+  // 2026-12-24 更新：符石（talisman）数据映射。
+  'talismanIconDetailMap.json',
+  'talismanModifierDetailMap.json',
+  'talismanTypeDetailMap.json',
+  'talismanInfo.json',
 ]);
 
 const OPTIONAL_TRACKED_GAME_DATA_FALLBACKS = Object.freeze({

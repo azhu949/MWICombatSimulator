@@ -15,13 +15,24 @@ const COFFEE_CRATE = '/items/basic_coffee_crate';
 // 无关（若修复被回退，先行测试造成的 JSON 污染不会让后续断言自洽通过）。
 const pristineCrateEntry = structuredClone(labyrinthCrateDetailMap[COFFEE_CRATE]);
 
-// 普通区域路径：部分战斗区域自带永久 zone buff（当前为经验区域的 wisdom 0.2），
-// worker.js / foodOptimizerSimulation.js 把 zone.buffs（模块级 actionDetailMap JSON，
-// Zone 构造不拷贝）按引用赋给玩家。同样在模块加载期取未污染快照。
-const zoneActionWithBuffs = Object.values(actionDetailMap).find(
-  (action) => action && typeof action === 'object' && Array.isArray(action.buffs) && action.buffs.length > 0,
-);
-const pristineZoneBuffs = zoneActionWithBuffs ? structuredClone(zoneActionWithBuffs.buffs) : null;
+// 普通区域路径：worker.js / foodOptimizerSimulation.js 把 zone.buffs（模块级 actionDetailMap JSON，
+// Zone 构造不拷贝）按引用赋给玩家。2026-12-24 更新后游戏移除了区域/地牢的常驻 buff
+//（原 4 个地牢的 wisdom 0.2），测试改用合成的区域 buff 对象（结构与旧 actionDetailMap.buffs 一致）。
+const zoneActionWithBuffs = {
+  buffs: [
+    {
+      uniqueHrid: '/buff_uniques/experience_action_buff',
+      typeHrid: WISDOM,
+      ratioBoost: 0,
+      ratioBoostLevelBonus: 0,
+      flatBoost: 0.2,
+      flatBoostLevelBonus: 0,
+      startTime: '0001-01-01T00:00:00Z',
+      duration: 0,
+    },
+  ],
+};
+const pristineZoneBuffs = structuredClone(zoneActionWithBuffs.buffs);
 
 function buildPlayer(id) {
   const config = { ...createEmptyPlayerConfig(id), selected: true };

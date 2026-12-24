@@ -165,7 +165,17 @@ const WELL_KNOWN: &[&str] = &[
     "/buff_uniques/critical_aura_damage",           // 121
     "/buff_uniques/mystic_aura_water_amplify",      // 122
     "/buff_uniques/mystic_aura_nature_amplify",     // 123
-    "/buff_uniques/mystic_aura_fire_amplify",       // 124
+    "/buff_uniques/mystic_aura_fire_amplify",      // 124
+    // 125-133：2026-12-24 大型更新（符石 / 巨龙星球 / 星座神殿）
+    "/combat_styles/dragonbreath",                    // 125
+    "/damage_types/dragonbreath",                     // 126
+    "/buff_types/dragonbreath_resistance",            // 127
+    "/buff_types/expose",                             // 128
+    "/combat_trigger_conditions/charging_status",     // 129
+    "/combat_trigger_conditions/boss_status",         // 130
+    "/combat_trigger_conditions/dragon_scale_coffee", // 131
+    "/abilities/dragonbreath",                        // 132
+    "/abilities/meteor_shower",                       // 133
 ];
 
 impl Hrid {
@@ -413,6 +423,26 @@ impl Hrid {
     /// `/buff_uniques/mystic_aura_fire_amplify`。
     pub const BUFF_UNIQUE_MYSTIC_AURA_FIRE_AMPLIFY: Hrid = Hrid(124);
 
+    // —— 2026-12-24 大型更新新增常量 ——
+    /// `/combat_styles/dragonbreath`。
+    pub const COMBAT_STYLE_DRAGONBREATH: Hrid = Hrid(125);
+    /// `/damage_types/dragonbreath`。
+    pub const DAMAGE_TYPE_DRAGONBREATH: Hrid = Hrid(126);
+    /// `/buff_types/dragonbreath_resistance`。
+    pub const BUFF_TYPE_DRAGONBREATH_RESISTANCE: Hrid = Hrid(127);
+    /// `/buff_types/expose`。
+    pub const BUFF_TYPE_EXPOSE: Hrid = Hrid(128);
+    /// `/combat_trigger_conditions/charging_status`。
+    pub const TRIGGER_COND_CHARGING_STATUS: Hrid = Hrid(129);
+    /// `/combat_trigger_conditions/boss_status`。
+    pub const TRIGGER_COND_BOSS_STATUS: Hrid = Hrid(130);
+    /// `/combat_trigger_conditions/dragon_scale_coffee`。
+    pub const TRIGGER_COND_DRAGON_SCALE_COFFEE: Hrid = Hrid(131);
+    /// `/abilities/dragonbreath`。
+    pub const ABILITY_DRAGONBREATH: Hrid = Hrid(132);
+    /// `/abilities/meteor_shower`。
+    pub const ABILITY_METEOR_SHOWER: Hrid = Hrid(133);
+
     /// 供 `Default` 使用（默认 = 空字符串）。
     pub fn empty() -> Hrid {
         Hrid::EMPTY
@@ -650,8 +680,8 @@ mod tests {
             assert_eq!(&hrid_to_string(*hrid), expected, "增益类型常量错位");
             assert_eq!(intern_hrid(expected), *hrid);
         }
-        // 常量区总长度（0..=124，共 125 项：63 基础 + 19 事件 + 18 触发器 + 6 负状态 + 19 队伍光环）。
-        assert_eq!(WELL_KNOWN.len(), 125);
+        // 常量区总长度（0..=133，共 134 项：63 基础 + 19 事件 + 18 触发器 + 6 负状态 + 19 队伍光环 + 9 2026-12-24 更新）。
+        assert_eq!(WELL_KNOWN.len(), 134);
     }
 
     #[test]

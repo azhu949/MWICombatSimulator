@@ -449,12 +449,13 @@ export function resolveEnhancementBonuses(rawConfig, enhancementData = {}) {
   const communityWisdom = resolveBuffValue(communityExperienceBuff, config.communityExperienceLevel, 'flat');
   const noviceBuff = config.noviceAchievement ? findAchievementBuff(enhancementData, 'novice', 'wisdom') : null;
   const achievementWisdom = resolveBuffValue(noviceBuff, 1, 'flat');
-  const equipmentWisdom =
-    toFiniteNumber(equipmentStats.enhancingExperience, 0) +
-    toFiniteNumber(equipmentStats.skillingExperience, 0) +
-    toFiniteNumber(equipmentStats.wisdom, 0);
+  // 2026-12-24 更新：装备的技能专属经验加成改计入 Action Experience 独立乘区，与 Wisdom 相乘。
+  const equipmentActionExperience =
+    toFiniteNumber(equipmentStats.enhancingExperience, 0) + toFiniteNumber(equipmentStats.skillingExperience, 0);
+  const equipmentWisdom = toFiniteNumber(equipmentStats.wisdom, 0);
   const houseWisdom = resolveHouseWisdom(config, enhancementData);
   const wisdom = wisdomTea + communityWisdom + achievementWisdom + equipmentWisdom + houseWisdom;
+  const actionExperience = equipmentActionExperience;
 
   const blessedDrink = findByHrid(drinks, '/items/blessed_tea');
   const blessedChance = config.blessedEnabled
@@ -490,8 +491,11 @@ export function resolveEnhancementBonuses(rawConfig, enhancementData = {}) {
     actionSeconds: config.actionBaseSeconds / Math.max(EPSILON, 1 + actionSpeed),
     wisdom,
     wisdomMultiplier: Math.max(0, 1 + wisdom),
+    actionExperience,
+    actionExperienceMultiplier: Math.max(0, 1 + actionExperience),
     wisdomComponents: {
       equipment: equipmentWisdom,
+      actionExperience: equipmentActionExperience,
       tea: wisdomTea,
       house: houseWisdom,
       community: communityWisdom,
@@ -538,21 +542,21 @@ export function buildEnhancementTransitionModel(rawConfig, enhancementData = {})
         probability: blessedProbability,
         toLevel: Math.min(config.targetLevel, currentLevel + 2),
         usesProtection: false,
-        experience: baseExperience * bonuses.wisdomMultiplier,
+        experience: baseExperience * bonuses.wisdomMultiplier * bonuses.actionExperienceMultiplier,
       },
       {
         type: 'success',
         probability: regularSuccessProbability,
         toLevel: Math.min(config.targetLevel, currentLevel + 1),
         usesProtection: false,
-        experience: baseExperience * bonuses.wisdomMultiplier,
+        experience: baseExperience * bonuses.wisdomMultiplier * bonuses.actionExperienceMultiplier,
       },
       {
         type: 'failure',
         probability: failProbability,
         toLevel: failureLevel,
         usesProtection: config.protectAt != null && currentLevel >= config.protectAt,
-        experience: baseExperience * 0.1 * bonuses.wisdomMultiplier,
+        experience: baseExperience * 0.1 * bonuses.wisdomMultiplier * bonuses.actionExperienceMultiplier,
       },
     ];
 

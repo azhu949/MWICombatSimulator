@@ -162,6 +162,12 @@ pub struct CombatStats {
     pub ranged_experience: f64,
     pub magic_experience: f64,
     pub retaliation: f64,
+    /// 2026-12-24 更新：龙息抗性（龙鳞咖啡等增益汇总写入）。
+    pub dragonbreath_resistance: f64,
+    /// 2026-12-24 更新：符石槽位数量（腰带装备提供）。
+    pub talisman_slots: f64,
+    /// 2026-12-24 更新：符石威力（腰带装备提供）。
+    pub talisman_power: f64,
     /// 忠实复刻 JS 怪癖：`combatStats` 初始对象**没有** tenacity 键（面板有），
     /// 结算 `undefined + x` 得 NaN；数据驱动的怪物可能带上数值。
     /// `None` = JS 的 undefined（序列化为缺失键），`Some(NaN)` = 结算后的 NaN（序列化为 null）。
@@ -256,6 +262,9 @@ impl Default for CombatStats {
             ranged_experience: 0.0,
             magic_experience: 0.0,
             retaliation: 0.0,
+            dragonbreath_resistance: 0.0,
+            talisman_slots: 0.0,
+            talisman_power: 0.0,
             tenacity: None,
             ability_haste: None,
             max_hitpoints_ratio: 0.0,
@@ -362,6 +371,9 @@ combat_stats_numeric_fields! {
     ranged_experience => "rangedExperience",
     magic_experience => "magicExperience",
     retaliation => "retaliation",
+    dragonbreath_resistance => "dragonbreathResistance",
+    talisman_slots => "talismanSlots",
+    talisman_power => "talismanPower",
     max_hitpoints_ratio => "maxHitpointsRatio",
     max_manapoints_ratio => "maxManapointsRatio",
 }
@@ -425,11 +437,20 @@ pub struct CombatDetails {
     pub smash_evasion_rating: f64,
     pub ranged_evasion_rating: f64,
     pub magic_evasion_rating: f64,
+    /// 2026-12-24 更新：龙息评级。命中与伤害取施法者攻击等级（无专属装备属性项），
+    /// 闪避取目标防御等级；三者同样叠加通用命中 / 伤害 / 闪避增益。
+    pub dragonbreath_accuracy_rating: f64,
+    pub dragonbreath_max_damage: f64,
+    pub dragonbreath_evasion_rating: f64,
     pub defensive_max_damage: f64,
     pub total_armor: f64,
     pub total_water_resistance: f64,
     pub total_nature_resistance: f64,
     pub total_fire_resistance: f64,
+    /// 2026-12-24 更新：综合抗性 = 护甲与平均元素抗性的平均值。
+    pub total_overall_resistance: f64,
+    /// 2026-12-24 更新：龙息抗性（减免龙息伤害）。
+    pub dragonbreath_resistance: f64,
     pub ability_haste: f64,
     pub tenacity: f64,
     pub total_threat: f64,
@@ -465,11 +486,16 @@ impl Default for CombatDetails {
             smash_evasion_rating: 11.0,
             ranged_evasion_rating: 11.0,
             magic_evasion_rating: 11.0,
+            dragonbreath_accuracy_rating: 11.0,
+            dragonbreath_max_damage: 11.0,
+            dragonbreath_evasion_rating: 11.0,
             defensive_max_damage: 0.0,
             total_armor: 0.2,
             total_water_resistance: 0.4,
             total_nature_resistance: 0.4,
             total_fire_resistance: 0.4,
+            total_overall_resistance: 0.4,
+            dragonbreath_resistance: 0.0,
             ability_haste: 0.0,
             tenacity: 0.0,
             total_threat: 100.0,
@@ -549,6 +575,8 @@ pub struct SettlementBoosts {
     pub threat: BuffBoost,
     pub retaliation: BuffBoost,
     pub tenacity: BuffBoost,
+    pub dragonbreath_resistance: BuffBoost,
+    pub expose: BuffBoost,
 }
 
 /// `type_hrid` → 槽位的可变引用分派目标。
@@ -635,6 +663,8 @@ impl SettlementBoosts {
         self.threat = BuffBoost::ZERO;
         self.retaliation = BuffBoost::ZERO;
         self.tenacity = BuffBoost::ZERO;
+        self.dragonbreath_resistance = BuffBoost::ZERO;
+        self.expose = BuffBoost::ZERO;
     }
 
     /// 结算体消费的 40 个 `type_hrid` → 槽位；其余类型返回 `None`（跳过）。
@@ -682,6 +712,8 @@ impl SettlementBoosts {
             Hrid::BUFF_TYPE_THREAT => Slot::Sum(&mut self.threat),
             Hrid::BUFF_TYPE_RETALIATION => Slot::Sum(&mut self.retaliation),
             Hrid::BUFF_TYPE_TENACITY => Slot::Sum(&mut self.tenacity),
+            Hrid::BUFF_TYPE_DRAGONBREATH_RESISTANCE => Slot::Sum(&mut self.dragonbreath_resistance),
+            Hrid::BUFF_TYPE_EXPOSE => Slot::Sum(&mut self.expose),
             _ => return None,
         })
     }
@@ -727,6 +759,10 @@ pub struct RawBuffInput {
     pub multiplier_for_skill_hrid: Option<Hrid>,
     #[serde(default)]
     pub multiplier_per_skill_level: Option<f64>,
+    #[serde(default)]
+    pub ratio_boost_cap: Option<f64>,
+    #[serde(default)]
+    pub is_per_damage_dealt: bool,
 }
 
 /// 玩家配置的战斗卷轴行（JS `normalizeCombatScrolls` 后的 `{ itemHrid: { quantity } }`
@@ -760,6 +796,10 @@ pub struct CombatUnit {
     pub is_silenced: bool,
     pub silence_expire_time: Option<f64>,
     pub is_out_of_mana: bool,
+    /// 2026-12-24 更新：是否正在蓄力（isCharged 技能从排程到结算期间）。
+    pub is_charging: bool,
+    /// 2026-12-24 更新：是否为 Boss（boss_status 触发条件）。
+    pub is_boss: bool,
     pub stamina_level: f64,
     pub intelligence_level: f64,
     pub attack_level: f64,
@@ -837,6 +877,8 @@ impl Default for CombatUnit {
             is_silenced: false,
             silence_expire_time: None,
             is_out_of_mana: false,
+            is_charging: false,
+            is_boss: false,
             stamina_level: 1.0,
             intelligence_level: 1.0,
             attack_level: 1.0,
@@ -967,6 +1009,8 @@ fn raw_buff_from_input(input: &RawBuffInput, start_time: Option<f64>) -> Buff {
         start_time,
         multiplier_for_skill_hrid: input.multiplier_for_skill_hrid.unwrap_or(Hrid::EMPTY),
         multiplier_per_skill_level: input.multiplier_per_skill_level.unwrap_or(0.0),
+        ratio_boost_cap: input.ratio_boost_cap,
+        is_per_damage_dealt: input.is_per_damage_dealt,
     }
 }
 
@@ -1015,6 +1059,8 @@ impl CombatUnit {
         self.is_silenced = false;
         self.silence_expire_time = None;
         self.is_out_of_mana = false;
+        self.is_charging = false;
+        self.is_boss = false;
         self.stamina_level = 1.0;
         self.intelligence_level = 1.0;
         self.attack_level = 1.0;
@@ -1243,6 +1289,21 @@ impl CombatUnit {
             cd.magic_evasion_rating += base_magic_evasion * boost.ratio_boost;
         }
 
+        // 2026-12-24 更新：龙息命中与伤害取施法者攻击等级（无专属装备属性项），
+        // 闪避取目标防御等级；与其它风格一样叠加通用命中 / 伤害 / 闪避增益。
+        cd.dragonbreath_accuracy_rating = (10.0 + cd.attack_level)
+            * (1.0 + accuracy_ratio_boost)
+            * (1.0 + accuracy_ratio_boost_from_fury);
+        cd.dragonbreath_max_damage = (10.0 + cd.attack_level)
+            * (1.0 + damage_ratio_boost)
+            * (1.0 + damage_ratio_boost_from_fury);
+        let base_dragonbreath_evasion = 10.0 + cd.defense_level;
+        cd.dragonbreath_evasion_rating = base_dragonbreath_evasion;
+        for boost in evasion_boosts {
+            cd.dragonbreath_evasion_rating += boost.flat_boost;
+            cd.dragonbreath_evasion_rating += base_dragonbreath_evasion * boost.ratio_boost;
+        }
+
         cd.combat_stats.physical_amplify += boosts.physical_amplify.flat_boost;
         cd.combat_stats.water_amplify += boosts.water_amplify.flat_boost;
         cd.combat_stats.nature_amplify += boosts.nature_amplify.flat_boost;
@@ -1284,6 +1345,16 @@ impl CombatUnit {
             cd.total_fire_resistance += boost.flat_boost;
             cd.total_fire_resistance += base_fire_resistance * boost.ratio_boost;
         }
+
+        // 2026-12-24 更新：综合抗性 = 护甲与平均元素抗性的平均值。
+        cd.total_overall_resistance = (cd.total_armor
+            + (cd.total_water_resistance + cd.total_nature_resistance + cd.total_fire_resistance) / 3.0)
+            / 2.0;
+        // 龙息抗性：基础值（装备）+ 增益（龙鳞咖啡等）。
+        let base_dragonbreath_resistance = cd.combat_stats.dragonbreath_resistance;
+        cd.dragonbreath_resistance = base_dragonbreath_resistance
+            + boosts.dragonbreath_resistance.flat_boost
+            + base_dragonbreath_resistance * boosts.dragonbreath_resistance.ratio_boost;
 
         let hp_regen_boosts = boosts.hp_regen;
         cd.combat_stats.hp_regen_per10 += cd.combat_stats.hp_regen_per10 * hp_regen_boosts.ratio_boost;
@@ -1368,6 +1439,8 @@ impl CombatUnit {
             start_time: Some(current_time),
             multiplier_for_skill_hrid: input.multiplier_for_skill_hrid.unwrap_or(Hrid::EMPTY),
             multiplier_per_skill_level: input.multiplier_per_skill_level.unwrap_or(0.0),
+            ratio_boost_cap: input.ratio_boost_cap,
+            is_per_damage_dealt: input.is_per_damage_dealt,
         };
         let source_key = source_hrid.unwrap_or(Hrid::DEFAULT);
         let expires_at = current_time + duration;
@@ -1399,6 +1472,60 @@ impl CombatUnit {
 
         self.reconcile_buff_source_live(unique_hrid, normalized_policy, true, Some(source_key))?;
         Ok(())
+    }
+
+    /// 就地刷新 DEFAULT 源条目的生命周期：当该 unique 的活动源就是 DEFAULT、源条目未到期，
+    /// 且 typeHrid / ratioBoost / flatBoost / duration 与期望值逐位相等时，只把
+    /// `expires_at` 与两处 `start_time` 推到当前时间（与"同值重新 add_buff"的可观察结果一致），
+    /// 省掉 `add_buff` 的校验、克隆与源表重写。返回 false 表示条件不满足，调用方须走 `add_buff`。
+    ///
+    /// 2026-12-24 更新：供挑衅 expose 减益在攻击方每次受击刷新 6 秒时使用；
+    /// 源表只有 DEFAULT 一个键，选源结果不受未自增的 `sequence` 影响。
+    pub fn refresh_default_buff_source_in_place(
+        &mut self,
+        unique_hrid: Hrid,
+        expected_type_hrid: Hrid,
+        expected_ratio_boost: f64,
+        expected_flat_boost: f64,
+        duration: f64,
+        current_time: f64,
+    ) -> bool {
+        let source_key = Hrid::DEFAULT;
+        let active_is_default = self
+            .active_buff_source_keys
+            .get(&unique_hrid)
+            .is_some_and(|active| *active == source_key);
+        if !active_is_default || !self.combat_buffs.contains_key(&unique_hrid) {
+            return false;
+        }
+        let unchanged = match self
+            .buff_sources
+            .get(&unique_hrid)
+            .and_then(|sources| sources.get(&source_key))
+        {
+            Some(entry)
+                if entry.expires_at > current_time
+                    && entry.buff.duration == Some(duration)
+                    && entry.buff.type_hrid == expected_type_hrid
+                    && entry.buff.ratio_boost == expected_ratio_boost
+                    && entry.buff.flat_boost == expected_flat_boost =>
+            {
+                true
+            }
+            _ => false,
+        };
+        if !unchanged {
+            return false;
+        }
+        let sources = self.buff_sources.get_mut(&unique_hrid).expect("checked above");
+        let entry = sources.get_mut(&source_key).expect("checked above");
+        entry.expires_at = current_time + duration;
+        entry.buff.start_time = Some(current_time);
+        self.combat_buffs
+            .get_mut(&unique_hrid)
+            .expect("checked above")
+            .start_time = Some(current_time);
+        true
     }
 
     /// 等价 JS `reconcileBuffSource(uniqueHrid, sources, { updateDetails, preferredSourceKey })`。
@@ -1978,6 +2105,8 @@ mod tests {
                 start_time: Some(50.0),
                 multiplier_for_skill_hrid: Hrid::EMPTY,
                 multiplier_per_skill_level: 0.0,
+                ratio_boost_cap: None,
+                is_per_damage_dealt: false,
             },
         );
         assert!(!unit.remove_expired_buffs(149.0, false).expect("scans"));

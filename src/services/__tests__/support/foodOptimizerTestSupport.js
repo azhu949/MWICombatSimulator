@@ -41,11 +41,12 @@ export function createFoodOptimizerFixture({
   staminaLevel = 100,
   zoneHrid = '/actions/combat/fly',
   equippedHpThreshold,
+  level = 30,
 } = {}) {
   const configs = Array.from({ length: party ? 2 : 1 }, (_, index) => {
     const player = createEmptyPlayerConfig(index + 1);
     player.selected = true;
-    for (const key of Object.keys(player.levels)) player.levels[key] = 30;
+    for (const key of Object.keys(player.levels)) player.levels[key] = level;
     if (player.id === activePlayerId && !noManaUse)
       player.abilities[0] = { abilityHrid: '/abilities/fireball', level: 1 };
     return player;

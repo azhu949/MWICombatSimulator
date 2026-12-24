@@ -4,35 +4,35 @@
     "origin": "https://www.milkywayidle.com",
     "manifest": {
       "path": "/asset-manifest.json",
-      "sha256": "153246cde7d583dafe03eb7594ad998a9a6a275bfe7dafd18a5ea8361b12fe71"
+      "sha256": "8757b4995afaa0ee39bf4158a21b296b3737be0a066483406f5b9566d23e85ff"
     },
     "home": {
       "path": "/",
-      "sha256": "5fc65918b770d9209f0e1b6d65e64cbe1b85fdc2bb8ba711c39aeed24b752a87"
+      "sha256": "f6d6038172f8d32b2ac15b8f9f17b3e316966e9bdae71f9d2d0684ccb2b012a2"
     },
     "assets": {
       "main": {
-        "path": "/static/js/main.bdda2571.chunk.js",
-        "sha256": "004a0f82241542b41e1833010794daf55ab58a7d9fd3d082e5317fc44c152893"
+        "path": "/static/js/main.b45419e4.chunk.js",
+        "sha256": "08c16a8a97c31dfecd9ddcb51ef907b1683570e72a1dc6b3561485c92b65e8e1"
       },
       "zh": {
-        "path": "/static/js/10.f7181992.chunk.js",
-        "moduleId": 504,
+        "path": "/static/js/10.b39414a8.chunk.js",
+        "moduleId": 514,
         "chunkId": 10,
-        "sha256": "db529e82ca0ff9426f0c0e29fd72cb6dd5ffaceee9707cc0069fe700b85cf7f9"
+        "sha256": "47c1def75153aa80997c9d2079eb9cb4bf7dabc2dc491b084385c7e73209312c"
       }
     }
   },
   "resources": {
     "en": {
       "file": "locales/en/translation.official.generated.json",
-      "sha256": "c8ce59e745f5fc6ba816f450c028bde3fc97725f23447193f1c00b053b6fd93b",
-      "topLevelKeyCount": 147
+      "sha256": "712c345ee245f87d6c89b679b4dc37f3d8b24b6848e18650081167ca5cacbb8b",
+      "topLevelKeyCount": 153
     },
     "zh": {
       "file": "locales/zh/translation.official.generated.json",
-      "sha256": "ae3529d6e6d3909928166274eeda2b729f6c5a270067df6dacad8773b2cfe16d",
-      "topLevelKeyCount": 147
+      "sha256": "37a93cfe0ca9f35f561b3c58aa4fab3eeddf6efc30abb84c60be7a968fcc0a06",
+      "topLevelKeyCount": 153
     }
   }
 }

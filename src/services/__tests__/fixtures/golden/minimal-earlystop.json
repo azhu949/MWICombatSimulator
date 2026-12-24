@@ -3,18 +3,18 @@
   "consumablesUsed": {
     "player1": {
       "/items/channeling_coffee": 7,
-      "/items/dragon_fruit_yogurt": 26,
-      "/items/marsberry_cake": 3,
-      "/items/star_fruit_gummy": 27,
+      "/items/dragon_fruit_yogurt": 29,
+      "/items/marsberry_cake": 8,
+      "/items/star_fruit_gummy": 29,
       "/items/super_magic_coffee": 7,
       "/items/wisdom_coffee": 7
     }
   },
   "deaths": {
-    "/monsters/centaur_archer": 74,
-    "/monsters/jungle_sprite": 84,
+    "/monsters/centaur_archer": 73,
+    "/monsters/jungle_sprite": 73,
     "/monsters/luna_empress": 11,
-    "/monsters/myconid": 69,
+    "/monsters/myconid": 80,
     "/monsters/treant": 80
   },
   "difficultyTier": 1,
@@ -23,7 +23,7 @@
   "isDungeon": false,
   "isLabyrinth": false,
   "lastDungeonFinishTime": 0,
-  "lastEncounterFinishTime": 1623096867930.0823,
+  "lastEncounterFinishTime": 1728210624125.0752,
   "maxEnrageStack": 0,
   "maxWaveReached": 0,
   "minDungenonTime": 0,
@@ -48,7 +48,7 @@
     "disabled": true,
     "ignoredReason": ""
   },
-  "simulatedTime": 1623096867930.0823,
+  "simulatedTime": 1728210624125.0752,
   "stoppedEarly": true,
   "timeSpentAlive": [],
   "zoneName": "/actions/combat/jungle_planet"

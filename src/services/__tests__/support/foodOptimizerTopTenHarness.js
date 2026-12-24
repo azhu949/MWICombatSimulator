@@ -135,6 +135,9 @@ export const topTenScenarios = [
     target: 'dungeon',
     foodSlots: 2,
     equipped: 'active',
+    // 2026-12-24 版本怪物耐力每难度档 +50% 后，30 级角色在地牢几乎秒死，
+    // 带食物与空方案死亡数不再可区分；改用 100 级角色保持本场景的死亡预算语义。
+    level: 100,
   },
   {
     name: 'HP pressure without mana-consuming abilities',

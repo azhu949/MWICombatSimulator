@@ -4,8 +4,10 @@
 // 此前 `new CombatSimulator(...)` 只为借它的单步动作方法（tryUseAbility /
 // tryUseConsumable / processAbilityBuffEffect / canUseAbility / checkTriggersForUnit …），
 // 从不调用 simulate()。JS 模拟执行层删除（combatSimulator.js / events/ / simResult）
-// 之前，先把动作语义收拢到 CombatActionsCore（与真实引擎共享同一份实现），
-// 本类只补齐基类构造契约所需的「轻量容器」：
+// 之前，先把动作语义收拢到 CombatActionsCore。
+// 注意：真实引擎是 Rust（engine/src/），它由已删除的 JS 引擎移植而来，与本层不共享
+// 代码，本层也不是 Rust 引擎的逐位参照；仅 Rust 实现的战斗逻辑清单见
+// combatActions.js 头部注释。本类只补齐基类构造契约所需的「轻量容器」：
 // - 数组版事件队列：只支持 addEvent / clear / getMatching / clearMatching /
 //   clearEventsForUnit / clearEventsOfType / containsEventOfTypesAndSource /
 //   containsEventOfTypeAndHrid——预览从不排序/弹出事件，只在用完冷却/过期事件

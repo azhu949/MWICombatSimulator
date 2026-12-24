@@ -185,6 +185,13 @@ class CombatUnit {
   blindExpireTime = null;
   isSilenced = false;
   silenceExpireTime = null;
+  // 2026-12-24 更新：蓄力状态（龙息 / 流星雨）与 Boss 标记。
+  // isBoss 由 monster.js 构造时按数据写入；isCharging 在 JS B 层只由 clearCCs 重置，
+  // 没有任何置真方（蓄力技能的置位与眩晕 / 沉默打断只在 Rust 引擎
+  // engine/src/simulator.rs 中实现），因此 trigger.js 的 charging_status 在 JS B 层
+  // 求值恒为 false，差异清单见 combatActions.js 头部注释。
+  isCharging = false;
+  isBoss = false;
 
   isOutOfMana = false;
 
@@ -239,11 +246,18 @@ class CombatUnit {
     smashEvasionRating: 11,
     rangedEvasionRating: 11,
     magicEvasionRating: 11,
+    // 2026-12-24 更新：龙息评级（命中与伤害取攻击等级、闪避取防御等级）。
+    dragonbreathAccuracyRating: 11,
+    dragonbreathMaxDamage: 11,
+    dragonbreathEvasionRating: 11,
     defensiveMaxDamage: 0,
     totalArmor: 0.2,
     totalWaterResistance: 0.4,
     totalNatureResistance: 0.4,
     totalFireResistance: 0.4,
+    // 2026-12-24 更新：综合抗性 / 龙息抗性。
+    totalOverallResistance: 0.4,
+    dragonbreathResistance: 0,
     abilityHaste: 0,
     tenacity: 0,
     totalThreat: 100,
@@ -326,6 +340,10 @@ class CombatUnit {
       rangedExperience: 0,
       magicExperience: 0,
       retaliation: 0,
+      // 2026-12-24 更新：龙息抗性 / 符石槽位 / 符石威力（腰带装备提供）。
+      dragonbreathResistance: 0,
+      talismanSlots: 0,
+      talismanPower: 0,
       maxHitpointsRatio: 0,
       maxManapointsRatio: 0,
     },
@@ -517,6 +535,19 @@ class CombatUnit {
       this.combatDetails.magicEvasionRating += baseMagicEvasion * boost.ratioBoost;
     }
 
+    // 2026-12-24 更新：龙息命中与伤害取施法者攻击等级（无专属装备属性项），
+    // 闪避取目标防御等级；与其它风格一样叠加通用命中 / 伤害 / 闪避增益。
+    this.combatDetails.dragonbreathAccuracyRating =
+      (10 + this.combatDetails.attackLevel) * (1 + accuracyRatioBoost) * (1 + accuracyRatioBoostFromFury);
+    this.combatDetails.dragonbreathMaxDamage =
+      (10 + this.combatDetails.attackLevel) * (1 + damageRatioBoost) * (1 + damageRatioBoostFromFury);
+    let baseDragonbreathEvasion = 10 + this.combatDetails.defenseLevel;
+    this.combatDetails.dragonbreathEvasionRating = baseDragonbreathEvasion;
+    for (const boost of evasionBoosts) {
+      this.combatDetails.dragonbreathEvasionRating += boost.flatBoost;
+      this.combatDetails.dragonbreathEvasionRating += baseDragonbreathEvasion * boost.ratioBoost;
+    }
+
     this.combatDetails.combatStats.physicalAmplify += this.getBuffBoost('/buff_types/physical_amplify').flatBoost;
     this.combatDetails.combatStats.waterAmplify += this.getBuffBoost('/buff_types/water_amplify').flatBoost;
     this.combatDetails.combatStats.natureAmplify += this.getBuffBoost('/buff_types/nature_amplify').flatBoost;
@@ -564,6 +595,22 @@ class CombatUnit {
       this.combatDetails.totalFireResistance += boost.flatBoost;
       this.combatDetails.totalFireResistance += baseFireResistance * boost.ratioBoost;
     }
+
+    // 2026-12-24 更新：综合抗性 = 护甲与平均元素抗性的平均值。
+    this.combatDetails.totalOverallResistance =
+      (this.combatDetails.totalArmor +
+        (this.combatDetails.totalWaterResistance +
+          this.combatDetails.totalNatureResistance +
+          this.combatDetails.totalFireResistance) /
+          3) /
+      2;
+    // 龙息抗性：基础值（装备）+ 增益（龙鳞咖啡等）。
+    let baseDragonbreathResistance = this.combatDetails.combatStats.dragonbreathResistance ?? 0;
+    let dragonbreathResistanceBoosts = this.getBuffBoost('/buff_types/dragonbreath_resistance');
+    this.combatDetails.dragonbreathResistance =
+      baseDragonbreathResistance +
+      dragonbreathResistanceBoosts.flatBoost +
+      baseDragonbreathResistance * dragonbreathResistanceBoosts.ratioBoost;
 
     let hpRegenBoosts = this.getBuffBoost('/buff_types/hp_regen');
     this.combatDetails.combatStats.hpRegenPer10 +=
@@ -961,6 +1008,7 @@ class CombatUnit {
     this.silenceExpireTime = null;
     this.isBlinded = false;
     this.blindExpireTime = null;
+    this.isCharging = false;
     this.combatDetails.combatStats.damageTaken = 0;
     this.refreshBaseCombatStats();
   }
@@ -1023,8 +1071,17 @@ class CombatUnit {
           if (haste > 0) {
             cooldownDuration = (cooldownDuration * 100) / (100 + haste);
           }
+          // 2026-12-24 更新：首次施放时机为冷却的 30%~70%，光环等特殊技能为 10%~40%
+          // （旧行为为 50%~100%）。首次可施放时刻 = 当前时间 + 冷却 × initialRatio + 随机 × 冷却 × randomSpan
+          // （可施放判定为 lastUsed + cooldownDuration <= currentTime），因此 lastUsed 先回退整整一个冷却，再加回下界与随机偏移。
+          const isSpecialAbility = ability.isSpecialAbility === true;
+          const initialRatio = isSpecialAbility ? 0.1 : 0.3;
+          const randomSpan = isSpecialAbility ? 0.3 : 0.4;
           ability.lastUsed =
-            currentTime - Math.floor(cooldownDuration * 0.5) + Math.floor(Math.random() * cooldownDuration * 0.5);
+            currentTime -
+            cooldownDuration +
+            Math.floor(cooldownDuration * initialRatio) +
+            Math.floor(Math.random() * cooldownDuration * randomSpan);
         }
       });
   }

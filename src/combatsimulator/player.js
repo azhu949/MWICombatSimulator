@@ -78,6 +78,9 @@ const EQUIPMENT_COMBAT_STATS = [
   'rangedExperience',
   'magicExperience',
   'retaliation',
+  'dragonbreathResistance',
+  'talismanSlots',
+  'talismanPower',
 ];
 
 const equipmentStatsCaches = new WeakMap();
@@ -132,6 +135,9 @@ class Player extends CombatUnit {
     '/equipment_types/off_hand': null,
     '/equipment_types/pouch': null,
     '/equipment_types/back': null,
+    '/equipment_types/charm': null,
+    // 2026-12-24 更新：腰带槽位。
+    '/equipment_types/belt': null,
   };
 
   // 定时个人战斗增益的持久化配置。战斗引擎拥有

@@ -155,8 +155,18 @@ impl CombatUnit {
                 if haste.is_some_and(|value| value > 0.0) {
                     cooldown_duration = (cooldown_duration * 100.0) / (100.0 + haste.unwrap_or(0.0));
                 }
-                ability.last_used = current_time - (cooldown_duration * 0.5).floor()
-                    + (rng.next_f64() * cooldown_duration * 0.5).floor();
+                // 2026-12-24 更新：首次施放时机为冷却的 30%~70%，光环等特殊技能为 10%~40%
+                // （旧行为为 50%~100%）。首次可施放时刻 = 当前时间 + 冷却 × initial_ratio
+                // + 随机 × 冷却 × random_span（可施放判定为 last_used + cooldown <= now），
+                // 因此 lastUsed 先回退整整一个冷却，再加回下界与随机偏移。
+                let (initial_ratio, random_span) = if ability.is_special_ability {
+                    (0.1, 0.3)
+                } else {
+                    (0.3, 0.4)
+                };
+                ability.last_used = current_time - cooldown_duration
+                    + (cooldown_duration * initial_ratio).floor()
+                    + (rng.next_f64() * cooldown_duration * random_span).floor();
             }
         }
     }

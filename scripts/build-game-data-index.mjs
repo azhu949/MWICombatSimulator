@@ -23,6 +23,8 @@ const EQUIPMENT_SLOT_KEYS = [
   'ring',
   'back',
   'charm',
+  // 2026-12-24 更新：腰带槽位（提供符石槽位与符石威力）。
+  'belt',
 ];
 const ABILITY_BOOK_CATEGORY_HRID = '/item_categories/ability_book';
 const COMBAT_SCROLL_CATEGORY_HRID = '/item_categories/scroll';

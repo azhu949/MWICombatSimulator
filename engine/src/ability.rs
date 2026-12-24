@@ -31,6 +31,9 @@ pub struct AbilityEffect {
     pub damage_ratio: f64,
     pub bonus_accuracy_ratio: f64,
     pub armor_damage_ratio: f64,
+    /// 2026-12-24 更新：基于综合抗性的额外伤害系数（盾击）。
+    #[serde(default)]
+    pub overall_resistance_damage_ratio: f64,
     #[serde(default)]
     pub damage_over_time_ratio: Option<f64>,
     #[serde(default)]
@@ -80,6 +83,7 @@ impl AbilityEffect {
             damage_ratio,
             bonus_accuracy_ratio,
             armor_damage_ratio,
+            overall_resistance_damage_ratio,
             damage_over_time_ratio,
             damage_over_time_duration,
             hp_drain_ratio,
@@ -101,6 +105,7 @@ impl AbilityEffect {
         self.damage_ratio = *damage_ratio;
         self.bonus_accuracy_ratio = *bonus_accuracy_ratio;
         self.armor_damage_ratio = *armor_damage_ratio;
+        self.overall_resistance_damage_ratio = *overall_resistance_damage_ratio;
         self.damage_over_time_ratio = *damage_over_time_ratio;
         self.damage_over_time_duration = *damage_over_time_duration;
         self.hp_drain_ratio = *hp_drain_ratio;
@@ -128,6 +133,9 @@ pub struct Ability {
     pub cast_duration: f64,
     #[serde(default)]
     pub is_special_ability: bool,
+    /// 2026-12-24 更新：蓄力技能（龙息 / 流星雨），眩晕或沉默可打断蓄力。
+    #[serde(default)]
+    pub is_charged: bool,
     #[serde(default)]
     pub ability_effects: Vec<AbilityEffect>,
     #[serde(default)]
@@ -204,6 +212,7 @@ impl Ability {
             cooldown_duration,
             cast_duration,
             is_special_ability,
+            is_charged,
             ability_effects,
             triggers,
             last_used,
@@ -214,6 +223,7 @@ impl Ability {
         self.cooldown_duration = *cooldown_duration;
         self.cast_duration = *cast_duration;
         self.is_special_ability = *is_special_ability;
+        self.is_charged = *is_charged;
         self.last_used = *last_used;
         if self.ability_effects.len() == ability_effects.len() {
             for (destination, source_effect) in self.ability_effects.iter_mut().zip(ability_effects.iter()) {

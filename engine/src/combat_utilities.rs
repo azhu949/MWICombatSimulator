@@ -16,6 +16,9 @@
 //! - 暴击判定恒消费一次抽样，且命中判定发生在伤害掷骰**之后**：未命中的攻击同样掷伤害；
 //! - 反伤只要 `targetThornPower > 0 && targetResistance > -99` 就判定（与是否命中无关），
 //!   报复只要 `retaliation > 0` 就先消费一次命中判定，命中后再掷报复伤害；
+//! - 2026-12-24 更新：荆棘 / 报复伤害可以暴击（取持有者暴击率 / 暴击伤害）并受持有者
+//!   增幅加成（荆棘按来袭伤害类型取对应增幅，报复为钝击取物理增幅）；两者都在伤害
+//!   掷骰之外各多消费一次暴击判定抽样；
 //! - `isWeakened` / `weakenPercentage` 在 JS 中从未被赋值（恒 undefined ⇒ 恒假），
 //!   命中惩罚分支保留形状，生产路径不触发；
 //! - `processHeal` / `processRevive` 的非魔法风格报错复用同一句文案
@@ -87,7 +90,28 @@ pub fn random_int(min: f64, max: f64, rng: &mut Mulberry32) -> f64 {
     }
 }
 
-/// 等价 JS `CombatUtilities.processAttack(source, target, abilityEffect = null)`。
+/// 2026-12-24 更新：自动攻击对**最后一个敌人**时的武器独有属性修正（单敌也生效）。
+///
+/// 两个修正都只在该次自动攻击指向最后一个存活敌人时由调用方装配：
+/// - 暴乱（混沌连枷）：伤害 +5%（`damage_multiplier = 1.05`）；
+/// - 穿透（裂空之弩）：额外获得 10% 护甲穿透（仅物理伤害类型生效）。
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct AttackModifiers {
+    pub damage_multiplier: f64,
+    pub bonus_armor_penetration: f64,
+}
+
+impl AttackModifiers {
+    /// 无修正（技能伤害 / 非最后目标的自动攻击）。
+    pub const NONE: AttackModifiers = AttackModifiers { damage_multiplier: 1.0, bonus_armor_penetration: 0.0 };
+
+    /// 暴乱：对最后一个敌人的自动攻击伤害 +5%。
+    pub const MAYHEM_LAST_TARGET_DAMAGE: f64 = 1.05;
+    /// 穿透：对最后一个敌人的自动攻击获得 10% 护甲穿透。
+    pub const PIERCE_LAST_TARGET_ARMOR_PENETRATION: f64 = 0.1;
+}
+
+/// 等价 JS `CombatUtilities.processAttack(source, target, abilityEffect = null)`（无额外修正）。
 ///
 /// JS 对未知战斗风格 / 伤害类型抛 `new Error(...)`；Rust 侧没有 Result 返回通道，
 /// 因此以 `panic_any(UnitError::error(...))` 抛出同类别、同消息的结构化错误
@@ -96,6 +120,18 @@ pub fn process_attack(
     source: &mut CombatUnit,
     target: &mut CombatUnit,
     ability_effect: Option<&AbilityEffect>,
+    rng: &mut Mulberry32,
+) -> AttackResult {
+    process_attack_with_modifiers(source, target, ability_effect, AttackModifiers::NONE, rng)
+}
+
+/// `process_attack` 的主体：额外接收 2026-12-24 更新引入的自动攻击修正
+///（`AttackModifiers`），其余逻辑与 JS 逐行一致。
+pub fn process_attack_with_modifiers(
+    source: &mut CombatUnit,
+    target: &mut CombatUnit,
+    ability_effect: Option<&AbilityEffect>,
+    modifiers: AttackModifiers,
     rng: &mut Mulberry32,
 ) -> AttackResult {
     let _prof = crate::prof::start("attack.process");
@@ -141,6 +177,12 @@ pub fn process_attack(
             source_accuracy_rating = source.combat_details.magic_accuracy_rating;
             source_auto_attack_max_damage = source.combat_details.magic_max_damage;
             target_evasion_rating = target.combat_details.magic_evasion_rating;
+        }
+        Hrid::COMBAT_STYLE_DRAGONBREATH => {
+            // 2026-12-24 更新：龙息命中与伤害取施法者攻击等级，闪避取目标防御等级（见 update_combat_details）。
+            source_accuracy_rating = source.combat_details.dragonbreath_accuracy_rating;
+            source_auto_attack_max_damage = source.combat_details.dragonbreath_max_damage;
+            target_evasion_rating = target.combat_details.dragonbreath_evasion_rating;
         }
         // 未知战斗风格（含技能效果缺字段 ⇒ undefined）：与 JS 一致地抛 Error 并带上原始值消息。
         other => std::panic::panic_any(UnitError::error(format!("Unknown combat style: {other}"))),
@@ -193,8 +235,27 @@ pub fn process_attack(
             target_penetration = target.combat_details.combat_stats.fire_penetration;
             thorn_type = "elementalThorns";
         }
+        Hrid::DAMAGE_TYPE_DRAGONBREATH => {
+            // 2026-12-24 更新：龙息伤害按综合抗性减免，另受龙息抗性（龙鳞咖啡）减免。
+            source_damage_multiplier = 1.0;
+            source_resistance = source.combat_details.total_overall_resistance;
+            source_penetration = 0.0;
+            target_resistance =
+                target.combat_details.total_overall_resistance + target.combat_details.dragonbreath_resistance;
+            target_thorn_power = 0.0;
+            target_penetration = 0.0;
+            thorn_type = "elementalThorns";
+        }
         other => std::panic::panic_any(UnitError::error(format!("Unknown damage type: {other}"))),
     }
+
+    // 2026-12-24 更新：对最后一个敌人的自动攻击修正（暴乱伤害 / 穿透护甲穿透）。
+    let source_damage_multiplier = source_damage_multiplier * modifiers.damage_multiplier;
+    let source_penetration = if damage_type == Hrid::DAMAGE_TYPE_PHYSICAL {
+        source_penetration + modifiers.bonus_armor_penetration
+    } else {
+        source_penetration
+    };
 
     let mut crit_chance = 0.0;
     let mut is_crit = false;
@@ -226,10 +287,18 @@ pub fn process_attack(
 
     let armor_damage_ratio_flat =
         ability_effect.map_or(0.0, |effect| effect.armor_damage_ratio * source.combat_details.total_armor);
+    // 2026-12-24 更新：基于综合抗性的额外伤害（盾击）。
+    let overall_resistance_damage_ratio_flat = ability_effect.map_or(0.0, |effect| {
+        effect.overall_resistance_damage_ratio * source.combat_details.total_overall_resistance
+    });
 
-    let mut source_min_damage = source_damage_multiplier * (1.0 + base_damage_flat + armor_damage_ratio_flat);
+    let mut source_min_damage = source_damage_multiplier
+        * (1.0 + base_damage_flat + armor_damage_ratio_flat + overall_resistance_damage_ratio_flat);
     let mut source_max_damage = source_damage_multiplier
-        * (base_damage_ratio * source_auto_attack_max_damage + base_damage_flat + armor_damage_ratio_flat);
+        * (base_damage_ratio * source_auto_attack_max_damage
+            + base_damage_flat
+            + armor_damage_ratio_flat
+            + overall_resistance_damage_ratio_flat);
 
     if rng.next_f64() < crit_chance {
         source_max_damage = source_max_damage * (1.0 + bonus_crit_damage);
@@ -284,14 +353,29 @@ pub fn process_attack(
         let source_damage_taken_multiplier = 1.0 + source.combat_details.combat_stats.damage_taken;
         let target_damage_multiplier = target_task_damage_multiplier * source_damage_taken_multiplier;
 
-        let thorns_damage_roll = random_int(
-            1.0,
-            target_damage_multiplier
-                * target.combat_details.defensive_max_damage
-                * (1.0 + target_resistance / 100.0)
-                * target_thorn_power,
-            rng,
-        );
+        // 2026-12-24 更新：荆棘伤害可以暴击，并受荆棘持有者对应伤害类型的增幅加成
+        //（暴击率 / 暴击伤害 / 增幅均取持有者面板）。
+        let (thorn_amplify, thorn_crit_rate, thorn_crit_damage) = {
+            let target_stats = &target.combat_details.combat_stats;
+            let amplify = match damage_type {
+                Hrid::DAMAGE_TYPE_PHYSICAL => target_stats.physical_amplify,
+                Hrid::DAMAGE_TYPE_WATER => target_stats.water_amplify,
+                Hrid::DAMAGE_TYPE_NATURE => target_stats.nature_amplify,
+                Hrid::DAMAGE_TYPE_FIRE => target_stats.fire_amplify,
+                _ => 0.0,
+            };
+            (amplify, target_stats.critical_rate, target_stats.critical_damage)
+        };
+        let mut thorns_max_damage = target_damage_multiplier
+            * target.combat_details.defensive_max_damage
+            * (1.0 + target_resistance / 100.0)
+            * target_thorn_power
+            * (1.0 + thorn_amplify);
+        if rng.next_f64() < thorn_crit_rate {
+            thorns_max_damage *= 1.0 + thorn_crit_damage;
+        }
+
+        let thorns_damage_roll = random_int(1.0, thorns_max_damage, rng);
 
         let mitigated_thorns_damage = (source_damage_taken_ratio * thorns_damage_roll).ceil();
 
@@ -319,7 +403,13 @@ pub fn process_attack(
 
             let target_task_damage_multiplier = 1.0 + target.combat_details.combat_stats.task_damage;
             let source_damage_taken_multiplier = 1.0 + source.combat_details.combat_stats.damage_taken;
-            let retaliation_damage_multiplier = target_task_damage_multiplier * source_damage_taken_multiplier;
+            // 2026-12-24 更新：反伤（钝击 = 物理伤害）受持有者物理增幅加成，且可以暴击。
+            let (retaliation_crit_rate, retaliation_crit_damage, retaliation_amplify) = {
+                let target_stats = &target.combat_details.combat_stats;
+                (target_stats.critical_rate, target_stats.critical_damage, 1.0 + target_stats.physical_amplify)
+            };
+            let retaliation_damage_multiplier =
+                target_task_damage_multiplier * source_damage_taken_multiplier * retaliation_amplify;
 
             let mut premitigated_damage = damage_roll;
             premitigated_damage = premitigated_damage.min(target.combat_details.defensive_max_damage * 5.0);
@@ -331,7 +421,10 @@ pub fn process_attack(
                 * target.combat_details.combat_stats.retaliation
                 * (target.combat_details.defensive_max_damage + premitigated_damage);
 
-            let retaliation_damage_roll = random_int(retaliation_min_damage, retaliation_max_damage, rng);
+            let mut retaliation_damage_roll = random_int(retaliation_min_damage, retaliation_max_damage, rng);
+            if rng.next_f64() < retaliation_crit_rate {
+                retaliation_damage_roll *= 1.0 + retaliation_crit_damage;
+            }
             let mitigated_retaliation_damage = (source_damage_taken_ratio * retaliation_damage_roll).ceil();
             retaliation_damage_done = mitigated_retaliation_damage.min(source.combat_details.current_hitpoints);
             source.combat_details.current_hitpoints -= retaliation_damage_done;
@@ -500,6 +593,7 @@ mod tests {
             damage_ratio: 1.0,
             bonus_accuracy_ratio: 0.0,
             armor_damage_ratio: 0.0,
+            overall_resistance_damage_ratio: 0.0,
             damage_over_time_ratio: None,
             damage_over_time_duration: None,
             hp_drain_ratio: None,
@@ -718,7 +812,7 @@ mod tests {
 
     #[test]
     fn process_attack_thorns_physical_and_elemental_match_js() {
-        // 物理反伤：目标 physicalThorns 0.5，反伤掷骰消费 2 抽，源 500 → 498。
+        // 物理反伤：目标 physicalThorns 0.5；2026-12-24 更新后暴击判定 + 反伤掷骰消费 3 抽，源 500 → 498。
         let mut source = smash_attacker();
         let mut target = armor_target();
         target.combat_details.combat_stats.physical_thorns = 0.5;
@@ -728,7 +822,7 @@ mod tests {
         assert_attack_result(&result, 7.0, true, 2.0, "physicalThorns", 0.0, 0.0, 0.0, 0.0, false);
         assert_eq!(source.combat_details.current_hitpoints, 498.0);
         assert_eq!(target.combat_details.current_hitpoints, 393.0);
-        assert_eq!(rng.next_f64(), 0.6152513844426721);
+        assert_eq!(rng.next_f64(), 0.6489853798411787);
 
         // 元素反伤：火伤改用 totalFireResistance / elementalThorns，thornType 同步切换。
         let mut source = smash_attacker();
@@ -746,7 +840,7 @@ mod tests {
         assert_attack_result(&result, 7.0, true, 2.0, "elementalThorns", 0.0, 0.0, 0.0, 0.0, false);
         assert_eq!(source.combat_details.current_hitpoints, 498.0);
         assert_eq!(target.combat_details.current_hitpoints, 393.0);
-        assert_eq!(rng.next_f64(), 0.6152513844426721);
+        assert_eq!(rng.next_f64(), 0.6489853798411787);
 
         // 目标抗性 <= -99 时整段反伤被跳过（连随机数都不消费）。
         let mut source = smash_attacker();
@@ -764,7 +858,8 @@ mod tests {
 
     #[test]
     fn process_attack_retaliation_matches_js() {
-        // 报复命中：premitigatedDamage 被 defensiveMaxDamage * 5 截断；报复掷骰消费 2 抽。
+        // 报复命中：premitigatedDamage 被 defensiveMaxDamage * 5 截断；2026-12-24 更新后
+        // 报复掷骰 + 暴击判定消费 3 抽。
         let mut source = smash_attacker();
         source.combat_details.smash_max_damage = 100.0;
         source.combat_details.current_hitpoints = 1000.0;
@@ -784,7 +879,7 @@ mod tests {
         assert_attack_result(&result, 23.0, true, 0.0, "physicalThorns", 3.0, 0.0, 0.0, 0.0, false);
         assert_eq!(source.combat_details.current_hitpoints, 997.0);
         assert_eq!(target.combat_details.current_hitpoints, 3977.0);
-        assert_eq!(rng.next_f64(), 0.6489853798411787);
+        assert_eq!(rng.next_f64(), 0.45600721263326705);
 
         // 报复命中判定失败：只消费那一次判定抽样，不再掷报复伤害。
         let mut source = smash_attacker();
