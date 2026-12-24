@@ -3,13 +3,19 @@
         "hrid": "/equipment_types/alchemy_tool",
         "name": "Alchemy Tool",
         "itemLocationHrid": "/item_locations/alchemy_tool",
-        "sortIndex": 24
+        "sortIndex": 25
     },
     "/equipment_types/back": {
         "hrid": "/equipment_types/back",
         "name": "Back",
         "itemLocationHrid": "/item_locations/back",
         "sortIndex": 4
+    },
+    "/equipment_types/belt": {
+        "hrid": "/equipment_types/belt",
+        "name": "Belt",
+        "itemLocationHrid": "/item_locations/belt",
+        "sortIndex": 10
     },
     "/equipment_types/body": {
         "hrid": "/equipment_types/body",
@@ -21,43 +27,43 @@
         "hrid": "/equipment_types/brewing_tool",
         "name": "Brewing Tool",
         "itemLocationHrid": "/item_locations/brewing_tool",
-        "sortIndex": 23
+        "sortIndex": 24
     },
     "/equipment_types/charm": {
         "hrid": "/equipment_types/charm",
         "name": "Charm",
         "itemLocationHrid": "/item_locations/charm",
-        "sortIndex": 14
+        "sortIndex": 15
     },
     "/equipment_types/cheesesmithing_tool": {
         "hrid": "/equipment_types/cheesesmithing_tool",
         "name": "Cheesesmithing Tool",
         "itemLocationHrid": "/item_locations/cheesesmithing_tool",
-        "sortIndex": 19
+        "sortIndex": 20
     },
     "/equipment_types/cooking_tool": {
         "hrid": "/equipment_types/cooking_tool",
         "name": "Cooking Tool",
         "itemLocationHrid": "/item_locations/cooking_tool",
-        "sortIndex": 22
+        "sortIndex": 23
     },
     "/equipment_types/crafting_tool": {
         "hrid": "/equipment_types/crafting_tool",
         "name": "Crafting Tool",
         "itemLocationHrid": "/item_locations/crafting_tool",
-        "sortIndex": 20
+        "sortIndex": 21
     },
     "/equipment_types/earrings": {
         "hrid": "/equipment_types/earrings",
         "name": "Earrings",
         "itemLocationHrid": "/item_locations/earrings",
-        "sortIndex": 12
+        "sortIndex": 13
     },
     "/equipment_types/enhancing_tool": {
         "hrid": "/equipment_types/enhancing_tool",
         "name": "Enhancing Tool",
         "itemLocationHrid": "/item_locations/enhancing_tool",
-        "sortIndex": 25
+        "sortIndex": 26
     },
     "/equipment_types/feet": {
         "hrid": "/equipment_types/feet",
@@ -69,7 +75,7 @@
         "hrid": "/equipment_types/foraging_tool",
         "name": "Foraging Tool",
         "itemLocationHrid": "/item_locations/foraging_tool",
-        "sortIndex": 17
+        "sortIndex": 18
     },
     "/equipment_types/hands": {
         "hrid": "/equipment_types/hands",
@@ -99,13 +105,13 @@
         "hrid": "/equipment_types/milking_tool",
         "name": "Milking Tool",
         "itemLocationHrid": "/item_locations/milking_tool",
-        "sortIndex": 16
+        "sortIndex": 17
     },
     "/equipment_types/neck": {
         "hrid": "/equipment_types/neck",
         "name": "Neck",
         "itemLocationHrid": "/item_locations/neck",
-        "sortIndex": 11
+        "sortIndex": 12
     },
     "/equipment_types/off_hand": {
         "hrid": "/equipment_types/off_hand",
@@ -117,25 +123,25 @@
         "hrid": "/equipment_types/pouch",
         "name": "Pouch",
         "itemLocationHrid": "/item_locations/pouch",
-        "sortIndex": 10
+        "sortIndex": 11
     },
     "/equipment_types/ring": {
         "hrid": "/equipment_types/ring",
         "name": "Ring",
         "itemLocationHrid": "/item_locations/ring",
-        "sortIndex": 13
+        "sortIndex": 14
     },
     "/equipment_types/tailoring_tool": {
         "hrid": "/equipment_types/tailoring_tool",
         "name": "Tailoring Tool",
         "itemLocationHrid": "/item_locations/tailoring_tool",
-        "sortIndex": 21
+        "sortIndex": 22
     },
     "/equipment_types/trinket": {
         "hrid": "/equipment_types/trinket",
         "name": "Trinket",
         "itemLocationHrid": "/item_locations/trinket",
-        "sortIndex": 15
+        "sortIndex": 16
     },
     "/equipment_types/two_hand": {
         "hrid": "/equipment_types/two_hand",
@@ -147,6 +153,6 @@
         "hrid": "/equipment_types/woodcutting_tool",
         "name": "Woodcutting Tool",
         "itemLocationHrid": "/item_locations/woodcutting_tool",
-        "sortIndex": 18
+        "sortIndex": 19
     }
 }

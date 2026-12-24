@@ -1,0 +1,116 @@
+{
+    "/talisman_icons/alchemy": {
+        "hrid": "/talisman_icons/alchemy",
+        "talismanTypeHrid": "/talisman_types/skilling",
+        "skillHrid": "/skills/alchemy",
+        "sortIndex": 11
+    },
+    "/talisman_icons/attack": {
+        "hrid": "/talisman_icons/attack",
+        "talismanTypeHrid": "/talisman_types/combat",
+        "skillHrid": "/skills/attack",
+        "sortIndex": 15
+    },
+    "/talisman_icons/brewing": {
+        "hrid": "/talisman_icons/brewing",
+        "talismanTypeHrid": "/talisman_types/skilling",
+        "skillHrid": "/skills/brewing",
+        "sortIndex": 10
+    },
+    "/talisman_icons/cheesesmithing": {
+        "hrid": "/talisman_icons/cheesesmithing",
+        "talismanTypeHrid": "/talisman_types/skilling",
+        "skillHrid": "/skills/cheesesmithing",
+        "sortIndex": 6
+    },
+    "/talisman_icons/combat": {
+        "hrid": "/talisman_icons/combat",
+        "talismanTypeHrid": "/talisman_types/combat",
+        "skillHrid": "",
+        "sortIndex": 1
+    },
+    "/talisman_icons/cooking": {
+        "hrid": "/talisman_icons/cooking",
+        "talismanTypeHrid": "/talisman_types/skilling",
+        "skillHrid": "/skills/cooking",
+        "sortIndex": 9
+    },
+    "/talisman_icons/crafting": {
+        "hrid": "/talisman_icons/crafting",
+        "talismanTypeHrid": "/talisman_types/skilling",
+        "skillHrid": "/skills/crafting",
+        "sortIndex": 7
+    },
+    "/talisman_icons/defense": {
+        "hrid": "/talisman_icons/defense",
+        "talismanTypeHrid": "/talisman_types/combat",
+        "skillHrid": "/skills/defense",
+        "sortIndex": 16
+    },
+    "/talisman_icons/enhancing": {
+        "hrid": "/talisman_icons/enhancing",
+        "talismanTypeHrid": "/talisman_types/skilling",
+        "skillHrid": "/skills/enhancing",
+        "sortIndex": 12
+    },
+    "/talisman_icons/foraging": {
+        "hrid": "/talisman_icons/foraging",
+        "talismanTypeHrid": "/talisman_types/skilling",
+        "skillHrid": "/skills/foraging",
+        "sortIndex": 4
+    },
+    "/talisman_icons/intelligence": {
+        "hrid": "/talisman_icons/intelligence",
+        "talismanTypeHrid": "/talisman_types/combat",
+        "skillHrid": "/skills/intelligence",
+        "sortIndex": 14
+    },
+    "/talisman_icons/magic": {
+        "hrid": "/talisman_icons/magic",
+        "talismanTypeHrid": "/talisman_types/combat",
+        "skillHrid": "/skills/magic",
+        "sortIndex": 19
+    },
+    "/talisman_icons/melee": {
+        "hrid": "/talisman_icons/melee",
+        "talismanTypeHrid": "/talisman_types/combat",
+        "skillHrid": "/skills/melee",
+        "sortIndex": 17
+    },
+    "/talisman_icons/milking": {
+        "hrid": "/talisman_icons/milking",
+        "talismanTypeHrid": "/talisman_types/skilling",
+        "skillHrid": "/skills/milking",
+        "sortIndex": 3
+    },
+    "/talisman_icons/ranged": {
+        "hrid": "/talisman_icons/ranged",
+        "talismanTypeHrid": "/talisman_types/combat",
+        "skillHrid": "/skills/ranged",
+        "sortIndex": 18
+    },
+    "/talisman_icons/skilling": {
+        "hrid": "/talisman_icons/skilling",
+        "talismanTypeHrid": "/talisman_types/skilling",
+        "skillHrid": "",
+        "sortIndex": 2
+    },
+    "/talisman_icons/stamina": {
+        "hrid": "/talisman_icons/stamina",
+        "talismanTypeHrid": "/talisman_types/combat",
+        "skillHrid": "/skills/stamina",
+        "sortIndex": 13
+    },
+    "/talisman_icons/tailoring": {
+        "hrid": "/talisman_icons/tailoring",
+        "talismanTypeHrid": "/talisman_types/skilling",
+        "skillHrid": "/skills/tailoring",
+        "sortIndex": 8
+    },
+    "/talisman_icons/woodcutting": {
+        "hrid": "/talisman_icons/woodcutting",
+        "talismanTypeHrid": "/talisman_types/skilling",
+        "skillHrid": "/skills/woodcutting",
+        "sortIndex": 5
+    }
+}

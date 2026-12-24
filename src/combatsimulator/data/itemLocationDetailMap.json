@@ -19,6 +19,16 @@
             "/item_locations/back"
         ]
     },
+    "/item_locations/belt": {
+        "hrid": "/item_locations/belt",
+        "name": "Belt",
+        "type": "/item_location_types/equipment",
+        "isTool": false,
+        "isMultiItem": false,
+        "conflictingOtherItemLocationHrids": [
+            "/item_locations/belt"
+        ]
+    },
     "/item_locations/body": {
         "hrid": "/item_locations/body",
         "name": "Body",

@@ -1,0 +1,14 @@
+{
+    "/talisman_types/combat": {
+        "hrid": "/talisman_types/combat",
+        "name": "Combat",
+        "defaultIconHrid": "/talisman_icons/combat",
+        "sortIndex": 1
+    },
+    "/talisman_types/skilling": {
+        "hrid": "/talisman_types/skilling",
+        "name": "Skilling",
+        "defaultIconHrid": "/talisman_icons/skilling",
+        "sortIndex": 2
+    }
+}
