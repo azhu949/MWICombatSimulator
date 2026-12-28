@@ -2,6 +2,7 @@ import { formatQueueTriggerLabel } from './queueTriggerPresentation.js';
 
 const CHANGE_KIND_PRIORITY = {
   equipment: 0,
+  talismans: 1,
   house_room: 1,
   food: 2,
   drink: 3,
@@ -95,6 +96,8 @@ function deriveSingleQueueItemStatusName(change, options = {}) {
   if (!change || typeof change !== 'object') {
     return '';
   }
+
+  if (change.kind === 'talismans') return t('common:talismans.label', 'Talismans');
 
   if (change.kind === 'level') {
     const localized = resolveSkillName(String(change?.key || ''));

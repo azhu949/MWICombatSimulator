@@ -52,6 +52,7 @@ export function createCombatPreviewPlayerConfig(playerConfig = null) {
     houseRooms: { ...(playerConfig?.houseRooms ?? {}) },
     guildBuffs: { ...(playerConfig?.guildBuffs ?? {}) },
     achievements: { ...(playerConfig?.achievements ?? {}) },
+    talismans: clonePlainValue(playerConfig.talismans, []),
     // 在轻量预览 DTO 中保留限时战斗卷轴选择。
     // 预览映射器在派生永久属性时可能忽略该字段，
     // 但在此保留可维持与模拟一致的角色契约，

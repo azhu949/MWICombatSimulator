@@ -29,6 +29,7 @@ const ENHANCEMENT_SESSION_CONFIG_KEYS = new Set([
   'blessedTea',
   'wisdomTea',
   'equipmentSlots',
+  'talismans',
 ]);
 
 const DEFAULT_SUPPORT_SLOT_KEYS = Object.freeze([
@@ -125,6 +126,7 @@ export function createDefaultEnhancementConfig() {
     blessedTea: false,
     wisdomTea: false,
     equipmentSlots: createEquipmentSlots(),
+    talismans: [],
     protectionMode: 'auto',
     protectionItemHrid: '',
     laborRatePerHour: 0,

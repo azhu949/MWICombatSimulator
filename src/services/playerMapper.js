@@ -26,6 +26,7 @@ import {
   LEVEL_KEYS,
   normalizeHouseRoomLevels,
 } from '../shared/playerConfig.js';
+import { normalizeTalismans } from '../shared/talismans.js';
 import { normalizeCombatScrolls } from '../shared/combatScrolls.js';
 import { isMonsterOnlyAbility } from '../shared/playerAbilities.mjs';
 import { combatGuildBuffDetails, guildShrineDetailIndex, normalizeGuildBuffLevels } from '../shared/guildBuffs.js';
@@ -232,6 +233,13 @@ const COMBAT_PREVIEW_STAT_SPECS = [
     format: 'int',
     getValue: (player) => Number(player?.combatDetails?.dragonbreathResistance || 0),
   },
+  ...['smite', 'shatter', 'overkill', 'echo', 'fortify', 'consistency', 'damageTaken'].map((key) => ({
+    key,
+    statNameKey: key,
+    fallbackLabel: key === 'damageTaken' ? 'Damage Taken' : key[0].toUpperCase() + key.slice(1),
+    format: 'percent',
+    getValue: (player) => Number(player?.combatDetails?.combatStats?.[key] || 0),
+  })),
   {
     key: 'finisher',
     statNameKey: 'finisher',
@@ -670,6 +678,7 @@ function buildSimulationPlayerFromConfig(playerConfig) {
     food: [null, null, null],
     drinks: [null, null, null],
     abilities: [null, null, null, null, null],
+    talismans: normalizeTalismans(playerConfig.talismans),
     combatScrolls: normalizeCombatScrolls(playerConfig.combatScrolls),
     houseRooms: playerConfig.houseRooms ?? {},
     guildBuffs: playerConfig.guildBuffs ?? {},
@@ -1251,7 +1260,8 @@ function processAttackForCombatPreview(source, target, abilityEffect = null) {
   const hitChance =
     Math.pow(sourceAccuracyRating, 1.4) / (Math.pow(sourceAccuracyRating, 1.4) + Math.pow(targetEvasionRating, 1.4));
 
-  sourceDamageMultiplier *= CombatUtilities.getFinisherMultiplier(source, target);
+  sourceDamageMultiplier *=
+    CombatUtilities.getFinisherMultiplier(source, target) * CombatUtilities.getSmiteMultiplier(source, target);
   let baseDamageFlat = abilityEffect ? abilityEffect.damageFlat : 0;
   let baseDamageRatio = abilityEffect ? abilityEffect.damageRatio : 1;
   let armorDamageRatioFlat = abilityEffect ? abilityEffect.armorDamageRatio * source.combatDetails.totalArmor : 0;
@@ -1267,6 +1277,9 @@ function processAttackForCombatPreview(source, target, abilityEffect = null) {
       baseDamageFlat +
       armorDamageRatioFlat +
       overallResistanceDamageRatioFlat);
+  if (!abilityEffect && source.combatDetails.combatStats.consistency) {
+    sourceMinDamage = Math.max(sourceMinDamage, sourceMaxDamage * source.combatDetails.combatStats.consistency);
+  }
   let damageRoll = getCombatPreviewDeterministicInt(sourceMinDamage, sourceMaxDamage);
   damageRoll *= 1 + source.combatDetails.combatStats.taskDamage;
   damageRoll *= 1 + target.combatDetails.combatStats.damageTaken;
@@ -1327,7 +1340,8 @@ function processAttackForCombatPreview(source, target, abilityEffect = null) {
 
     let targetTaskDamageMultiplier = 1.0 + target.combatDetails.combatStats.taskDamage;
     let sourceDamageTakenMultiplier = 1.0 + source.combatDetails.combatStats.damageTaken;
-    let targetDamageMultiplier = targetTaskDamageMultiplier * sourceDamageTakenMultiplier;
+    const targetDamageMultiplier =
+      targetTaskDamageMultiplier * sourceDamageTakenMultiplier * CombatUtilities.getSmiteMultiplier(target, source);
 
     let thornsDamageRoll = getCombatPreviewDeterministicInt(
       1,
@@ -2213,6 +2227,7 @@ function buildPartyAuraPreviewConfigSignature(config) {
     houseRooms: normalizePartyAuraLevelMap(safeConfig.houseRooms, normalizeHouseRoomLevels),
     guildBuffs: normalizePartyAuraLevelMap(safeConfig.guildBuffs, normalizeGuildBuffLevels),
     achievements: normalizePartyAuraAchievements(safeConfig.achievements),
+    talismans: normalizeTalismans(safeConfig.talismans),
     combatScrolls: normalizeCombatScrolls(safeConfig.combatScrolls),
   };
 }

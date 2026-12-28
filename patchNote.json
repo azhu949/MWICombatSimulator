@@ -1,4 +1,44 @@
 {
+  "2026年12月28日（v3.3.3）": {
+    "label": {
+      "zh": "2026年12月28日（v3.3.3）",
+      "en": "December 28, 2026 (v3.3.3)"
+    },
+    "newFeatures": {
+      "zh": [
+        "支持符石词条模拟：战斗符石覆盖重击、碎裂、一致、过量、回响、坚守等 48 个词条，触发效果在战斗中结算。",
+        "首页、生活与强化页新增符石编辑，按腰带槽位选择词条与等级（G1~G6），并显示计入力量后的数值。",
+        "生活规划与强化支持丰饶、招财、振奋、顿悟、节用等生活符石词条，按期望值折算收益。",
+        "主站导入脚本更新至 0.1.59：读取已装备符石，导入配置、配装快照与队列模板均可保存符石。"
+      ],
+      "en": [
+        "Talisman modifiers are now simulated: combat talismans cover Smite, Shatter, Consistency, Overkill, Echo, Fortify and more, 48 modifiers in total, with triggered effects resolved during combat.",
+        "Home, Skilling and Enhancement pages now have a talisman editor to pick modifiers and grades (G1-G6) per belt slot, showing values including belt power.",
+        "Skilling planning and enhancement support skilling talisman modifiers such as Abundance, Prosperity, Invigoration, Epiphany and Conservation, valued as expected returns.",
+        "Main-site import userscript updated to 0.1.59: it reads equipped talismans, and imported configs, loadout snapshots and queue templates keep talismans."
+      ]
+    },
+    "improvements": {
+      "zh": [
+        "不同符石上的普通词条累加，✦ 特殊词条只取最高等级；超出当前腰带槽位的符石保留但不生效。",
+        "换腰带与调整符石作为整体评估，套用配装会同时替换腰带与符石，队列可单独比较符石变化。",
+        "强化页可在「强化装备」中选择腰带与符石，节用与顿悟按概率分别结算。",
+        "生活规划按已喝下的饮料占用槽位，振奋按概率折算当次行动的饮料加成，消耗与时长不变。",
+        "属性面板新增重击、碎裂、一致、过量、回响、坚守与受到伤害加成。"
+      ],
+      "en": [
+        "Regular modifiers from different talismans stack, while only the highest grade of each special (✦) modifier applies; talismans beyond the current belt's slots are kept but inactive.",
+        "Changing the belt and talismans is evaluated together, applying a loadout also swaps the belt and talismans, and queues can compare talisman changes on their own.",
+        "The Enhancement page lets you choose the belt and talismans under Enhancing Gear, with Conservation and Epiphany settled as separate probabilities.",
+        "Skilling planning counts slots occupied by already-consumed drinks, and Invigoration scales the action's drink bonus by probability without changing consumption or duration.",
+        "The stat panels now show Smite, Shatter, Consistency, Overkill, Echo, Fortify and Damage Taken."
+      ]
+    },
+    "bugFixes": {
+      "zh": ["修复群体技能对后续目标重复判定格挡的问题。"],
+      "en": ["Fixed area abilities rolling Parry repeatedly on secondary targets."]
+    }
+  },
   "2026年12月28日（v3.3.2）": {
     "label": {
       "zh": "2026年12月28日（v3.3.2）",

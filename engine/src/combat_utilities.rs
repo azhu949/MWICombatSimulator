@@ -99,16 +99,38 @@ pub fn random_int(min: f64, max: f64, rng: &mut Mulberry32) -> f64 {
 pub struct AttackModifiers {
     pub damage_multiplier: f64,
     pub bonus_armor_penetration: f64,
+    pub secondary_target: bool,
 }
 
 impl AttackModifiers {
     /// 无修正（技能伤害 / 非最后目标的自动攻击）。
-    pub const NONE: AttackModifiers = AttackModifiers { damage_multiplier: 1.0, bonus_armor_penetration: 0.0 };
+    pub const NONE: AttackModifiers = AttackModifiers { damage_multiplier: 1.0, bonus_armor_penetration: 0.0, secondary_target: false };
 
     /// 暴乱：对最后一个敌人的自动攻击伤害 +5%。
     pub const MAYHEM_LAST_TARGET_DAMAGE: f64 = 1.05;
     /// 穿透：对最后一个敌人的自动攻击获得 10% 护甲穿透。
     pub const PIERCE_LAST_TARGET_ARMOR_PENETRATION: f64 = 0.1;
+}
+
+fn smite_multiplier(power: f64, enemy_max_hp: f64) -> f64 {
+    1.0 + power * (enemy_max_hp / 10_000.0).clamp(0.0, 1.0)
+}
+
+fn damage_taken_ratio(resistance: f64, penetration: f64) -> f64 {
+    let effective = if resistance > 0.0 { resistance / (1.0 + penetration) } else { resistance };
+    if effective < 0.0 {
+        (100.0 - effective) / 100.0
+    } else {
+        100.0 / (100.0 + effective)
+    }
+}
+
+/// 只有击杀活目标的那段伤害能储存溢出，后续反伤不能对同一尸体重复记账。
+pub(crate) fn store_overkill(source: &mut CombatUnit, damage: f64, hp_before: f64) {
+    let power = source.combat_details.combat_stats.overkill;
+    if power > 0.0 && hp_before > 0.0 && damage > hp_before {
+        source.stored_overkill += ((damage - hp_before) * power).floor();
+    }
 }
 
 /// 等价 JS `CombatUtilities.processAttack(source, target, abilityEffect = null)`（无额外修正）。
@@ -256,7 +278,11 @@ pub fn process_attack_with_modifiers(
     } else {
         0.0
     };
-    let source_damage_multiplier = source_damage_multiplier * modifiers.damage_multiplier * (1.0 + finisher);
+    let stats = &source.combat_details.combat_stats;
+    let source_damage_multiplier = source_damage_multiplier
+        * modifiers.damage_multiplier
+        * (1.0 + finisher)
+        * smite_multiplier(stats.smite, target.combat_details.max_hitpoints);
     let source_penetration = if damage_type == Hrid::DAMAGE_TYPE_PHYSICAL {
         source_penetration + modifiers.bonus_armor_penetration
     } else {
@@ -306,6 +332,9 @@ pub fn process_attack_with_modifiers(
             + armor_damage_ratio_flat
             + overall_resistance_damage_ratio_flat);
 
+    if ability_effect.is_none() && stats.consistency > 0.0 {
+        source_min_damage = source_min_damage.max(source_max_damage * stats.consistency);
+    }
     if rng.next_f64() < crit_chance {
         source_max_damage = source_max_damage * (1.0 + bonus_crit_damage);
         source_min_damage = source_max_damage;
@@ -327,37 +356,23 @@ pub fn process_attack_with_modifiers(
     let mut did_hit = false;
     if rng.next_f64() < hit_chance {
         did_hit = true;
-        let mut penetrated_target_resistance = target_resistance;
-
-        if source_penetration > 0.0 && target_resistance > 0.0 {
-            penetrated_target_resistance = target_resistance / (1.0 + source_penetration);
+        let source_penetration = source_penetration + if is_crit { stats.shatter } else { 0.0 };
+        let target_damage_taken_ratio = damage_taken_ratio(target_resistance, source_penetration.max(0.0));
+        let mut mitigated_damage = (target_damage_taken_ratio * damage_roll).ceil();
+        if !modifiers.secondary_target && stats.overkill > 0.0 {
+            mitigated_damage += std::mem::take(&mut source.stored_overkill);
         }
-
-        let mut target_damage_taken_ratio = 100.0 / (100.0 + penetrated_target_resistance);
-        if penetrated_target_resistance < 0.0 {
-            target_damage_taken_ratio = (100.0 - penetrated_target_resistance) / 100.0;
-        }
-
-        let mitigated_damage = (target_damage_taken_ratio * damage_roll).ceil();
+        store_overkill(source, mitigated_damage, target.combat_details.current_hitpoints);
         damage_done = mitigated_damage.min(target.combat_details.current_hitpoints);
         target.combat_details.current_hitpoints -= damage_done;
     }
 
     if target_thorn_power > 0.0 && target_resistance > -99.0 {
-        let mut penetrated_source_resistance = source_resistance;
-
-        if source_resistance > 0.0 {
-            penetrated_source_resistance = source_resistance / (1.0 + target_penetration);
-        }
-
-        let mut source_damage_taken_ratio = 100.0 / (100.0 + penetrated_source_resistance);
-        if penetrated_source_resistance < 0.0 {
-            source_damage_taken_ratio = (100.0 - penetrated_source_resistance) / 100.0;
-        }
-
         let target_task_damage_multiplier = 1.0 + target.combat_details.combat_stats.task_damage;
         let source_damage_taken_multiplier = 1.0 + source.combat_details.combat_stats.damage_taken;
-        let target_damage_multiplier = target_task_damage_multiplier * source_damage_taken_multiplier;
+        let target_damage_multiplier = target_task_damage_multiplier
+            * source_damage_taken_multiplier
+            * smite_multiplier(target.combat_details.combat_stats.smite, source.combat_details.max_hitpoints);
 
         // 2026-12-24 更新：荆棘伤害可以暴击，并受荆棘持有者对应伤害类型的增幅加成
         //（暴击率 / 暴击伤害 / 增幅均取持有者面板）。
@@ -378,15 +393,17 @@ pub fn process_attack_with_modifiers(
             * target_thorn_power
             * (1.0 + thorn_amplify);
         // 与普通暴击一样，暴击时上下限同时提升至暴击伤害。
-        let thorns_damage_roll = if rng.next_f64() < thorn_crit_rate {
+        let thorn_crit = rng.next_f64() < thorn_crit_rate;
+        let thorns_damage_roll = if thorn_crit {
             let damage = thorns_max_damage * (1.0 + thorn_crit_damage);
             random_int(damage, damage, rng)
         } else {
             random_int(1.0, thorns_max_damage, rng)
         };
 
-        let mitigated_thorns_damage = (source_damage_taken_ratio * thorns_damage_roll).ceil();
-
+        let penetration = target_penetration + if thorn_crit { target.combat_details.combat_stats.shatter } else { 0.0 };
+        let mitigated_thorns_damage = (damage_taken_ratio(source_resistance, penetration) * thorns_damage_roll).ceil();
+        store_overkill(target, mitigated_thorns_damage, source.combat_details.current_hitpoints);
         thorn_damage_done = mitigated_thorns_damage.min(source.combat_details.current_hitpoints);
         source.combat_details.current_hitpoints -= thorn_damage_done;
     }
@@ -398,17 +415,6 @@ pub fn process_attack_with_modifiers(
                 + source.combat_details.smash_evasion_rating.powf(1.4));
 
         if retaliation_hit_chance > rng.next_f64() {
-            let mut source_effective_armor = source.combat_details.total_armor;
-            if source_effective_armor > 0.0 {
-                source_effective_armor =
-                    source_effective_armor / (1.0 + target.combat_details.combat_stats.armor_penetration);
-            }
-
-            let mut source_damage_taken_ratio = 100.0 / (100.0 + source_effective_armor);
-            if source_effective_armor < 0.0 {
-                source_damage_taken_ratio = (100.0 - source_effective_armor) / 100.0;
-            }
-
             let target_task_damage_multiplier = 1.0 + target.combat_details.combat_stats.task_damage;
             let source_damage_taken_multiplier = 1.0 + source.combat_details.combat_stats.damage_taken;
             // 2026-12-24 更新：反伤（钝击 = 物理伤害）受持有者物理增幅加成，且可以暴击。
@@ -416,8 +422,10 @@ pub fn process_attack_with_modifiers(
                 let target_stats = &target.combat_details.combat_stats;
                 (target_stats.critical_rate, target_stats.critical_damage, 1.0 + target_stats.physical_amplify)
             };
-            let retaliation_damage_multiplier =
-                target_task_damage_multiplier * source_damage_taken_multiplier * retaliation_amplify;
+            let retaliation_damage_multiplier = target_task_damage_multiplier
+                * source_damage_taken_multiplier
+                * smite_multiplier(target.combat_details.combat_stats.smite, source.combat_details.max_hitpoints)
+                * retaliation_amplify;
 
             let mut premitigated_damage = damage_roll;
             premitigated_damage = premitigated_damage.min(target.combat_details.defensive_max_damage * 5.0);
@@ -431,11 +439,15 @@ pub fn process_attack_with_modifiers(
 
             // 保留未暴击时的种子序列。暴击覆盖普通伤害，按上限随机取整。
             let mut retaliation_damage_roll = random_int(retaliation_min_damage, retaliation_max_damage, rng);
+            let mut penetration = target.combat_details.combat_stats.armor_penetration;
             if rng.next_f64() < retaliation_crit_rate {
+                penetration += target.combat_details.combat_stats.shatter;
                 let damage = retaliation_max_damage * (1.0 + retaliation_crit_damage);
                 retaliation_damage_roll = random_int(damage, damage, rng);
             }
+            let source_damage_taken_ratio = damage_taken_ratio(source.combat_details.total_armor, penetration);
             let mitigated_retaliation_damage = (source_damage_taken_ratio * retaliation_damage_roll).ceil();
+            store_overkill(target, mitigated_retaliation_damage, source.combat_details.current_hitpoints);
             retaliation_damage_done = mitigated_retaliation_damage.min(source.combat_details.current_hitpoints);
             source.combat_details.current_hitpoints -= retaliation_damage_done;
         }

@@ -19,6 +19,7 @@ import { isMonsterOnlyAbility } from '../shared/playerAbilities.mjs';
 import { LABYRINTH_ROOM_LEVEL_DEFAULT, LABYRINTH_ROOM_LEVEL_MIN } from '../shared/labyrinthConfig.js';
 import { combatGuildBuffDetails, getGuildBuffMaxLevel, normalizeGuildBuffLevels } from '../shared/guildBuffs.js';
 import { sanitizeTriggerList, sanitizeTriggerMap } from './triggerMapper.js';
+import { normalizeTalismans, readSlottedTalismans } from '../shared/talismans.js';
 import { normalizeCombatScrolls } from '../shared/combatScrolls.js';
 import {
   COMBAT_LABYRINTH_SHOP_UPGRADES,
@@ -301,6 +302,7 @@ function sanitizePlayerConfig(
     ? normalizePlayerLoadouts(source.loadouts)
     : deepClone(fallback.loadouts ?? []);
 
+  normalized.talismans = normalizeTalismans(source.talismans);
   normalized.combatScrolls = resolveImportedCombatScrolls(source, fallback.combatScrolls, preserveMissingCombatScrolls);
 
   normalized.houseRooms = normalizeHouseRoomLevels(
@@ -394,6 +396,7 @@ function applyLegacySoloToPlayer(legacySoloPayload, fallbackPlayer, { preserveMi
 
   merged.triggerMap = sanitizeTriggerMap(payload.triggerMap ?? fallback.triggerMap ?? {});
 
+  merged.talismans = readSlottedTalismans(payload.player);
   merged.combatScrolls = resolveImportedCombatScrolls(payload, fallback.combatScrolls, preserveMissingCombatScrolls);
 
   merged.houseRooms = normalizeHouseRoomLevels(
@@ -585,7 +588,7 @@ function parseShareableLoadoutWearableHash(wearableHash) {
 // 按技能 hrid 从玩家当前配置取等级。
 // 未携带配装字段时返回 undefined（调用方保留现有配置）；携带但为空（玩家未建
 // 配装）返回 [] 整包覆盖。
-function extractShareableLoadouts(loadoutSource) {
+function extractShareableLoadouts(loadoutSource, owner) {
   const loadoutMap =
     loadoutSource && typeof loadoutSource === 'object' && !Array.isArray(loadoutSource) ? loadoutSource : null;
   if (!loadoutMap || Object.keys(loadoutMap).length === 0) {
@@ -655,6 +658,7 @@ function extractShareableLoadouts(loadoutSource) {
       isDefault: rawLoadout.isDefault === true,
       ordinal: Math.floor(toFiniteNumber(rawLoadout.ordinal, 0)),
       equipment,
+      talismans: readSlottedTalismans(rawLoadout, owner),
       food: [0, 1, 2].map((index) => String(rawLoadout.foodItemHrids?.[index] || '')),
       drinks: [0, 1, 2].map((index) => normalizeDrinkSlotValue(rawLoadout.drinkItemHrids?.[index])),
       abilities,
@@ -1379,6 +1383,7 @@ function importShareableProfile(parsed, existingPlayer, existingSimulationSettin
     levels: Object.fromEntries(LEVEL_KEYS.map((key) => [key, 1])),
     skillExperience: createEmptySkillExperienceMap(),
     equipment: {},
+    talismans: readSlottedTalismans(snapshot, profile),
     food: extractShareableFoodItemHrids(candidateLoadouts, {}),
     drinks: extractShareableDrinkItemHrids(candidateLoadouts, {}),
     craftingTeaSlots: sanitizeCraftingTeaSlots(parsed?.actionTypeDrinkSlotsMap),
@@ -1433,7 +1438,7 @@ function importShareableProfile(parsed, existingPlayer, existingSimulationSettin
 
   // 配装快照：共享档案 profile.characterLoadoutMap（主站脚本整包透传）。
   // 字段缺失（旧载荷）时保留 undefined 语义，交由 sanitizePlayerConfig 回退现有配置。
-  const loadouts = extractShareableLoadouts(profile?.characterLoadoutMap);
+  const loadouts = extractShareableLoadouts(profile?.characterLoadoutMap, profile);
   if (profile && Object.prototype.hasOwnProperty.call(profile, 'characterLoadoutMap')) {
     rawPlayer.loadouts = loadouts;
   }
@@ -1598,6 +1603,7 @@ function importMainSiteCurrentCharacter(parsed, existingPlayer, existingSimulati
     skillExperience: createEmptySkillExperienceMap(),
     equipment:
       combatPlayer?.equipment ?? extractCurrentCharacterEquipment(parsed, createEmptyPlayerConfig(fallbackPlayer.id)),
+    talismans: combatPlayer?.talismans ?? readSlottedTalismans(parsed),
     food: combatPlayer?.food ?? extractCurrentCharacterConsumableHrids(parsed?.actionTypeFoodSlotsMap),
     drinks: combatPlayer?.drinks ?? extractCurrentCharacterConsumableHrids(parsed?.actionTypeDrinkSlotsMap),
     craftingTeaSlots: sanitizeCraftingTeaSlots(parsed?.actionTypeDrinkSlotsMap),
@@ -1622,7 +1628,7 @@ function importMainSiteCurrentCharacter(parsed, existingPlayer, existingSimulati
   // 配装快照：单人快照路径经白名单携带 characterLoadoutMap（官方 init_character_data
   // 内嵌该字段）。旧版脚本载荷缺失该字段时保留现有配置。
   if (Object.prototype.hasOwnProperty.call(parsed || {}, 'characterLoadoutMap')) {
-    rawPlayer.loadouts = extractShareableLoadouts(parsed.characterLoadoutMap);
+    rawPlayer.loadouts = extractShareableLoadouts(parsed.characterLoadoutMap, parsed);
   }
 
   const houseRooms = extractShareableHouseRooms(parsed, fallbackPlayer);

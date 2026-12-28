@@ -20,7 +20,7 @@
       {{
         t(
           'common:vue.home.loadout.hint',
-          'Applying a loadout overwrites equipment, food, drinks, abilities, and triggers.',
+          'Applying a loadout overwrites equipment, talismans, food, drinks, abilities, and triggers.',
         )
       }}
     </p>
@@ -111,7 +111,7 @@ const pendingLoadoutName = computed(() => {
 const applyConfirmBody = computed(() =>
   t(
     'common:vue.home.loadout.confirmBody',
-    'Apply "{{name}}"? This overwrites your current equipment, food, drinks, and abilities, and replaces the entire trigger map.',
+    'Apply "{{name}}"? This overwrites your current equipment, talismans, food, drinks, and abilities, and replaces the entire trigger map.',
     { name: pendingLoadoutName.value },
   ),
 );

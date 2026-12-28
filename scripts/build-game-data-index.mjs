@@ -233,6 +233,13 @@ function createItemIndex(itemDetailMap, equipmentTypeDetailMap, skillDetailMap) 
       itemLevel,
       equipmentType,
       equipmentDetail: equipmentType ? { type: equipmentType } : null,
+      ...(equipmentType === '/equipment_types/belt'
+        ? {
+            talismanSlots: item.equipmentDetail.combatStats.talismanSlots,
+            talismanPower: item.equipmentDetail.combatStats.talismanPower,
+            talismanPowerPerLevel: item.equipmentDetail.combatEnhancementBonuses?.talismanPower || 0,
+          }
+        : {}),
       hitpointRestore,
       manapointRestore,
       recoveryDuration,
@@ -872,7 +879,11 @@ function createEnhancementIndex({
 
     const noncombatStats = item?.equipmentDetail?.noncombatStats || {};
     const noncombatEnhancementBonuses = item?.equipmentDetail?.noncombatEnhancementBonuses || {};
-    if (hasEnhancementSupportStat(noncombatStats) || hasEnhancementSupportStat(noncombatEnhancementBonuses)) {
+    if (
+      item?.equipmentDetail?.type === '/equipment_types/belt' ||
+      hasEnhancementSupportStat(noncombatStats) ||
+      hasEnhancementSupportStat(noncombatEnhancementBonuses)
+    ) {
       supportEquipment.push({
         ...createEnhancementCatalogItem(item),
         equipmentType: String(item?.equipmentDetail?.type || ''),

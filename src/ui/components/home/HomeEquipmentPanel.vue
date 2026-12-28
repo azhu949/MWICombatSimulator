@@ -107,6 +107,7 @@
           </div>
         </div>
       </div>
+      <TalismanEditor v-model="activePlayer.talismans" class="mt-3" :belt="activePlayer.equipment.belt" />
     </div>
   </div>
 </template>
@@ -119,6 +120,7 @@ import { useSimulatorStore } from '../../../stores/simulatorStore.js';
 import { useHomeBuildComparison } from '../../composables/useHomeBuildComparison.js';
 import { useGameDataText } from '../../composables/useGameDataText.js';
 import { useI18nText } from '../../composables/useI18nText.js';
+import TalismanEditor from '../TalismanEditor.vue';
 import { SearchCombobox } from '../ui/combobox/index.js';
 import { formatUpgradeCost } from './homeFormatters.js';
 

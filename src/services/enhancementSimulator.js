@@ -1,3 +1,5 @@
+import { getTalismanBelt, skillingTalismanStats } from '../shared/talismanBelt.js';
+import { normalizeTalismans } from '../shared/talismans.js';
 import * as jStat from '../vendor/jstatSubset.js';
 import { applyMarketSaleFee, isMarketSaleSource } from './marketPriceService.js';
 
@@ -169,6 +171,7 @@ export function normalizeEnhancementConfig(rawConfig = {}, enhancementData = {})
     communityExperienceLevel: clamp(toInteger(rawCommunityExperienceLevel, 1), 1, 20),
     noviceAchievement: normalizeBoolean(rawConfig.noviceAchievement, false),
     championAchievement: normalizeBoolean(rawConfig.championAchievement, false),
+    talismans: normalizeTalismans(rawConfig.talismans),
     equipment: normalizeEquipmentSelections(
       rawConfig.equipment ?? rawConfig.equipmentSlots ?? rawConfig.supportEquipment ?? rawConfig.equipmentSelections,
     ),
@@ -245,7 +248,8 @@ export function resolveEnhancedStat(equipment, statName, enhancementLevel, total
 export function resolveEquipmentStats(config, enhancementData = {}) {
   const normalizedConfig = normalizeEnhancementConfig(config, enhancementData);
   const multipliers = normalizeMultiplierTable(enhancementData);
-  const totals = {};
+  const belt = normalizedConfig.equipment.find((entry) => getTalismanBelt(entry).talismanSlots);
+  const totals = skillingTalismanStats(normalizedConfig.talismans, belt);
 
   for (const selection of normalizedConfig.equipment || []) {
     const equipment = findByHrid(enhancementData?.supportEquipment, selection.itemHrid);
@@ -560,7 +564,27 @@ export function buildEnhancementTransitionModel(rawConfig, enhancementData = {})
       },
     ];
 
-    for (const outcome of candidates) {
+    // Split rewards, never the destination level. This keeps expected cost, variance
+    // and sampled protection use on the same distribution. Mirrors are planned separately.
+    let rewards = candidates;
+    const { conservation, epiphany } = bonuses.equipmentStats;
+    if (conservation > 0) {
+      rewards = rewards.flatMap((outcome) =>
+        outcome.usesProtection
+          ? [
+              { ...outcome, probability: outcome.probability * (1 - conservation) },
+              { ...outcome, probability: outcome.probability * conservation, usesProtection: false },
+            ]
+          : [outcome],
+      );
+    }
+    if (epiphany > 0) {
+      rewards = rewards.flatMap((outcome) => [
+        { ...outcome, probability: outcome.probability * (1 - epiphany) },
+        { ...outcome, probability: outcome.probability * epiphany, experience: outcome.experience * 2 },
+      ]);
+    }
+    for (const outcome of rewards) {
       if (outcome.probability <= EPSILON) {
         continue;
       }

@@ -1,5 +1,21 @@
 {
   "title": "MWI 战斗模拟器",
+  "talismans": {
+    "label": "符石",
+    "combat": "战斗符石",
+    "skilling": "生活符石",
+    "slot": "符石 {{slot}}",
+    "grade": "等级",
+    "pick": "选择词条",
+    "summary": "已装备 {{count}} / {{slots}} · 威力 +{{power}}",
+    "help": "显示值已计入腰带威力。普通词条可叠加，✦ 同名特殊词条仅最高等级生效。",
+    "inactive": "未生效",
+    "other": "此槽装有另一类型的符石，当前模拟不计入。",
+    "remove": "卸下",
+    "locked": "有 {{count}} 枚符石超出腰带槽位，已保留但不生效。",
+    "scope": "这里的调整只用于当前页面。",
+    "line": "词条 {{number}}"
+  },
   "priceSettings": {
     "title": "价格设置",
     "consumablePrices": "消耗品价格",
@@ -1251,9 +1267,9 @@
       "loadout": {
         "selectLabel": "选择配装",
         "apply": "套用",
-        "hint": "套用配装会覆盖当前的装备、食物、饮品、技能与触发器。",
+        "hint": "套用配装会覆盖当前的装备、符石、食物、饮品、技能与触发器。",
         "confirmTitle": "套用配装",
-        "confirmBody": "要套用「{{name}}」吗？这会覆盖当前的装备、食物、饮品与技能，并整体替换全部触发器规则。",
+        "confirmBody": "要套用「{{name}}」吗？这会覆盖当前的装备、符石、食物、饮品与技能，并整体替换全部触发器规则。",
         "confirmTriggerWarning": "配装快照中没有记录的触发器规则会丢失；快照内目标若缺少规则，会回落到游戏默认规则。此操作无法撤销。",
         "confirmApply": "覆盖并套用"
       },

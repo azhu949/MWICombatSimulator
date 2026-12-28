@@ -22,6 +22,7 @@ import {
   sanitizeTriggerMap,
 } from './triggerMapper.js';
 import { clampPositiveInteger, deepClone, isPlainObject, toFiniteNumber } from './utils.js';
+import { formatTalismans, getTalismanChange, maxSlotCount, normalizeTalismans } from '../shared/talismans.js';
 import { normalizeCombatScrolls } from '../shared/combatScrolls.js';
 
 export const EQUIPMENT_SET_QUEUE_CHANGES_VERSION = 1;
@@ -36,6 +37,7 @@ export function createEquipmentSetSnapshotFromPlayer(player) {
   return {
     levels: deepClone(source.levels ?? {}),
     equipment: deepClone(source.equipment ?? {}),
+    talismans: normalizeTalismans(source.talismans),
     food: deepClone(source.food ?? ['', '', '']),
     drinks: deepClone(source.drinks ?? ['', '', '']),
     abilities: deepClone(
@@ -108,6 +110,7 @@ export function normalizeEquipmentSetSnapshot(rawSet, fallbackPlayerId = '1') {
 
   normalized.achievements = isPlainObject(source.achievements) ? deepClone(source.achievements) : {};
 
+  normalized.talismans = normalizeTalismans(source.talismans);
   normalized.combatScrolls = normalizeCombatScrolls(source.combatScrolls);
 
   return normalized;
@@ -119,6 +122,19 @@ export function normalizeEquipmentSetQueueChangeTarget(rawTarget) {
   }
 
   const kind = String(rawTarget.kind || '');
+  if (kind === 'talismans') {
+    if (!Array.isArray(rawTarget.talismans)) return null;
+    const talismans = normalizeTalismans(rawTarget.talismans);
+    if (rawTarget.talismans.length && !talismans.length) return null;
+    // 旧模板只保存整组目标。新模板始终带 removedSlots，即使没有卸下任何符石。
+    if (!Object.hasOwn(rawTarget, 'removedSlots')) return { kind, talismans };
+    if (!Array.isArray(rawTarget.removedSlots)) return null;
+    const removedSlots = [...new Set(rawTarget.removedSlots)];
+    if (!talismans.length && !removedSlots.length) return null;
+    if (removedSlots.some((slot) => !Number.isInteger(slot) || slot < 1 || slot > maxSlotCount)) return null;
+    if (talismans.some((stone) => removedSlots.includes(stone.slotIndex))) return null;
+    return { kind, talismans, removedSlots };
+  }
   if (kind === 'level') {
     const key = String(rawTarget.key || '');
     if (!LEVEL_KEYS.includes(key)) {
@@ -229,6 +245,20 @@ export function serializeQueueChangeToTarget(change) {
     return null;
   }
 
+  if (change.kind === 'talismans') {
+    if (!Array.isArray(change.afterTalismans)) return null;
+    const previous = new Map(normalizeTalismans(change.beforeTalismans).map((stone) => [stone.slotIndex, stone]));
+    const talismans = [];
+    for (const stone of normalizeTalismans(change.afterTalismans)) {
+      if (JSON.stringify(previous.get(stone.slotIndex)) !== JSON.stringify(stone)) talismans.push(stone);
+      previous.delete(stone.slotIndex);
+    }
+    return normalizeEquipmentSetQueueChangeTarget({
+      kind: change.kind,
+      talismans,
+      removedSlots: [...previous.keys()],
+    });
+  }
   if (change.kind === 'level') {
     return normalizeEquipmentSetQueueChangeTarget({
       kind: 'level',
@@ -328,6 +358,19 @@ export function applyQueueChangeTargetToSnapshot(snapshot, target) {
     return false;
   }
 
+  if (target.kind === 'talismans') {
+    const normalized = normalizeEquipmentSetQueueChangeTarget(target);
+    if (!normalized) return false;
+    const { talismans, removedSlots } = normalized;
+    if (removedSlots === undefined) {
+      snapshot.talismans = talismans;
+      return true;
+    }
+    const changedSlots = new Set([...removedSlots, ...talismans.map((stone) => stone.slotIndex)]);
+    const unchanged = normalizeTalismans(snapshot.talismans).filter((stone) => !changedSlots.has(stone.slotIndex));
+    snapshot.talismans = normalizeTalismans([...unchanged, ...talismans]);
+    return true;
+  }
   if (target.kind === 'level') {
     const levelKey = String(target.key || '');
     if (!LEVEL_KEYS.includes(levelKey)) {
@@ -555,6 +598,14 @@ export function computeQueueChangeSummary(baselinePlayer, candidatePlayer) {
     changes.push(change);
   };
 
+  const talismanChange = getTalismanChange(baseline, candidate);
+  if (talismanChange) {
+    pushChange(
+      `Talismans: ${formatTalismans(talismanChange.beforeTalismans)} -> ${formatTalismans(talismanChange.afterTalismans)}`,
+      talismanChange,
+    );
+  }
+
   for (const key of LEVEL_KEYS) {
     const before = Number(baseline?.levels?.[key] ?? 1);
     const after = Number(candidate?.levels?.[key] ?? 1);
@@ -748,6 +799,10 @@ export function applySingleQueueChange(snapshot, targetSnapshot, change) {
     return false;
   }
 
+  if (change.kind === 'talismans') {
+    snapshot.talismans = normalizeTalismans(targetSnapshot.talismans);
+    return true;
+  }
   if (change.kind === 'level') {
     const levelKey = String(change.key || '');
     if (!LEVEL_KEYS.includes(levelKey)) {
@@ -919,6 +974,11 @@ function buildAtomicQueueChangeGroups(baselineSnapshot, changes) {
       parent[rightRoot] = leftRoot;
     }
   };
+
+  // 腰带决定槽位和威力，同时更换时一起评估，避免用旧腰带模拟新符石。
+  const beltIndex = list.findIndex((change) => change.kind === 'equipment' && change.slot === 'belt');
+  const talismanIndex = list.findIndex((change) => change.kind === 'talismans');
+  if (beltIndex >= 0 && talismanIndex >= 0) union(beltIndex, talismanIndex);
 
   // 本轮差异里「类型 + 槽位」→ 变更下标（同一槽位同一类型至多一条变更）。
   const changeIndexByKindSlot = new Map();

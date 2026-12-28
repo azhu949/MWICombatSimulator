@@ -3,7 +3,7 @@
 // @name:zh      MWI Combat Simulator 主站一键导入
 // @name:zh-CN   MWI Combat Simulator 主站一键导入
 // @namespace    https://azhu949.github.io/MWICombatSimulator
-// @version      0.1.58
+// @version      0.1.59
 // @license      ISC
 // @description  Import the current Milky Way Idle character or cached team into the combat simulator, enhancement simulator, or skilling planner.
 // @description:zh      将 Milky Way Idle 主站当前角色或缓存队伍导入战斗模拟器、强化模拟器或生活技能规划器。
@@ -231,6 +231,7 @@
     'characterInfo',
     'characterSkills',
     'characterItems',
+    'characterTalismans',
     'combatUnit',
     'characterHouseRoomMap',
     'characterAchievements',
@@ -1292,6 +1293,18 @@
 
     if (type === 'abilities_updated') {
       mergeCurrentCharacterSnapshotEntries('characterAbilities', message.endCharacterAbilities, ['abilityHrid']);
+      return;
+    }
+
+    if (type === 'talismans_updated') {
+      mergeCurrentCharacterSnapshotEntries('characterTalismans', message.endCharacterTalismans, ['id']);
+      const snapshot = mainSiteState.currentCharacterSnapshot;
+      if (Array.isArray(message.deletedTalismanIds) && message.deletedTalismanIds.length) {
+        const deleted = new Set(message.deletedTalismanIds.map(String));
+        snapshot.characterTalismans = Object.values(snapshot.characterTalismans || {}).filter(
+          (stone) => !deleted.has(String(stone.id)),
+        );
+      }
       return;
     }
 

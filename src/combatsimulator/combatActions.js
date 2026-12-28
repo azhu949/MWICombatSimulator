@@ -12,6 +12,7 @@
 // - 自动攻击对最后一个目标的武器属性修正：暴乱 mayhem +5% 伤害、穿透 pierce
 //   +10% 护甲穿透（engine/src/combat_utilities.rs 的 process_attack_with_modifiers；
 //   本层 CombatUtilities.processAttack 没有修正参数）；
+// - 仅在实战触发的符石回响、坚守与跨目标过量伤害，零时刻预览不掷触发概率。
 // - 命中后施加的挑衅 expose 减益 apply_expose_debuff（engine/src/simulator.rs）；
 // - 蓄力状态 isCharging 的置位与眩晕 / 沉默打断（engine/src/simulator.rs）；本层只在
 //   CombatUnit.clearCCs 中重置 isCharging，从不置真，trigger.js 的 charging_status
@@ -793,14 +794,9 @@ class CombatActionsCore extends EventTarget {
 
     let avoidTarget = [];
 
-    let isSkipParry = false;
-
-    for (let target of targets.filter((unit) => unit && unit.combatDetails.currentHitpoints > 0)) {
-      let parryTarget = undefined;
-      if (!isSkipParry) {
-        parryTarget = this.checkParry(targets);
-        isSkipParry = true; //  格挡检查只在第一个目标上执行一次
-      }
+    const aliveTargets = targets.filter((unit) => unit && unit.combatDetails.currentHitpoints > 0);
+    for (let [index, target] of aliveTargets.entries()) {
+      const parryTarget = index === 0 ? this.checkParry(targets) : undefined;
 
       if (parryTarget) {
         let tempTarget = source;
@@ -880,7 +876,8 @@ class CombatActionsCore extends EventTarget {
           break;
         }
 
-        let attackResult = CombatUtilities.processAttack(source, target, abilityEffect);
+        const attackEffect = index === 0 ? abilityEffect : { ...abilityEffect, secondaryTarget: true };
+        let attackResult = CombatUtilities.processAttack(source, target, attackEffect);
         this.lastAbilityDamageDealt += attackResult.damageDone;
 
         if (

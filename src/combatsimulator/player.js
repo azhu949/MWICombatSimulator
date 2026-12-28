@@ -5,6 +5,7 @@ import Equipment from './equipment';
 import HouseRoom from './houseRoom';
 import Achievement from './achievement';
 import GuildBuff from './guildBuff';
+import { COMBAT_TALISMAN, normalizeTalismans, resolveTalismans } from '../shared/talismans.js';
 import { normalizeCombatScrolls } from '../shared/combatScrolls.js';
 
 const EQUIPMENT_COMBAT_STATS = [
@@ -173,6 +174,7 @@ class Player extends CombatUnit {
     player.food = dto.food.map((food) => (food ? Consumable.createFromDTO(food) : null));
     player.drinks = dto.drinks.map((drink) => (drink ? Consumable.createFromDTO(drink) : null));
     player.abilities = dto.abilities.map((ability) => (ability ? Ability.createFromDTO(ability) : null));
+    player.talismans = normalizeTalismans(dto.talismans);
     player.combatScrolls = normalizeCombatScrolls(dto.combatScrolls);
 
     let houseRoomDtos = [];
@@ -253,6 +255,20 @@ class Player extends CombatUnit {
         cache.totals = Object.fromEntries(
           EQUIPMENT_COMBAT_STATS.map((stat) => [stat, this.combatDetails.combatStats[stat]]),
         );
+    }
+
+    // Apply after the equipment-only cache and before the stable base snapshot.
+    const stats = this.combatDetails.combatStats;
+    for (const key of this.talismanOnlyStats || []) delete stats[key];
+    if (this.talismans?.length || this.talismanOnlyStats) {
+      this.talismanOnlyStats = [];
+      const bonuses = resolveTalismans(this.talismans, stats, COMBAT_TALISMAN);
+      for (const [key, value] of Object.entries(bonuses)) {
+        // damageTaken is rebuilt from active buffs on every refresh and CC reset.
+        const field = key === 'damageTaken' ? 'talismanDamageTaken' : key;
+        if (!EQUIPMENT_COMBAT_STATS.includes(field)) this.talismanOnlyStats.push(field);
+        stats[field] = (stats[field] || 0) + value;
+      }
     }
 
     if (this.equipment['/equipment_types/pouch']) {

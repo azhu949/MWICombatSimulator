@@ -1,5 +1,6 @@
 import { EQUIPMENT_SLOT_KEYS, LEVEL_KEYS, houseRoomHrids, isKnownNonCombatDrink } from './gameDataIndex.js';
 import { combatGuildBuffHrids, normalizeGuildBuffLevels } from './guildBuffs.js';
+import { normalizeTalismans } from './talismans.js';
 import { isMonsterOnlyAbility } from './playerAbilities.mjs';
 
 export { EQUIPMENT_SLOT_KEYS, LEVEL_KEYS };
@@ -61,6 +62,7 @@ export function ensurePlayerAdvancedState(player) {
     player.achievements = {};
   }
   player.guildBuffs = normalizeGuildBuffLevels(player.guildBuffs);
+  player.talismans = normalizeTalismans(player.talismans);
   player.loadouts = normalizePlayerLoadouts(player.loadouts);
   return player;
 }
@@ -74,8 +76,8 @@ const LOADOUT_CONSUMABLE_SLOT_COUNT = 3;
 const MAX_LOADOUT_ENHANCEMENT_LEVEL = 20;
 
 // 游戏内配装（Loadout）快照列表的归一化：条目形如
-// { id, name, actionTypeHrid, isDefault, equipment, food, drinks, abilities, triggerMap }，
-// 是可反复套用的只读快照（套用时整体覆盖玩家装备/食物/饮品/技能/触发器）。
+// { id, name, actionTypeHrid, isDefault, equipment, talismans, food, drinks, abilities, triggerMap }，
+// 是可反复套用的只读快照（套用时整体覆盖玩家装备/符石/食物/饮品/技能/触发器）。
 // triggerMap 在本层只做形状防护（对象浅拷贝），深度清洗由 importExportMapper 的
 // sanitizePlayerConfig 统一完成（shared 层不反向依赖 services 的 triggerMapper）。
 export function normalizePlayerLoadouts(rawLoadouts) {
@@ -115,6 +117,7 @@ export function normalizePlayerLoadouts(rawLoadouts) {
       actionTypeHrid: String(rawEntry.actionTypeHrid || ''),
       isDefault: rawEntry.isDefault === true,
       equipment,
+      talismans: normalizeTalismans(rawEntry.talismans),
       food: Array.from({ length: LOADOUT_CONSUMABLE_SLOT_COUNT }, (unused, index) =>
         String(rawEntry.food?.[index] || ''),
       ),
@@ -160,6 +163,7 @@ export function createEmptyPlayerConfig(id) {
     levels,
     skillExperience,
     equipment,
+    talismans: [],
     food: ['', '', ''],
     drinks: ['', '', ''],
     // 非战斗行动类型（制作/生活技能）的茶槽，形如 { [actionTypeHrid]: [茶 hrid, ...] }。

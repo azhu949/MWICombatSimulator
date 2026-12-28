@@ -13,7 +13,7 @@
       <header
         class="sticky top-0 z-40 border-b border-border bg-background/94 backdrop-blur supports-[backdrop-filter]:bg-background/84"
       >
-        <div class="mx-auto flex h-12 max-w-[1500px] items-center gap-2 px-3 sm:px-5">
+        <div class="mx-auto flex h-12 max-w-[1500px] items-center gap-1 px-3 sm:gap-2 sm:px-5">
           <SidebarTrigger class="md:hidden" mobile />
           <SidebarTrigger class="hidden md:inline-flex" />
           <div class="mx-1 h-4 w-px bg-border" aria-hidden="true" />
@@ -87,7 +87,7 @@
               <path d="M19 7.5l2.3 5.1" />
               <path d="M16.7 12.6a2.3 2.3 0 0 0 4.6 0" />
             </svg>
-            {{ gameModeLabel }}
+            <span class="hidden sm:inline">{{ gameModeLabel }}</span>
           </Button>
           <Button
             type="button"

@@ -1,13 +1,13 @@
 # initClientData 顶层 Key 参考
 
-> **变更注记(2026-12-24,符石/巨龙星球/星座神殿大更新)**:数据快照已同步至游戏版本 `v1.20261223.0`(2026-12-24 发布,`versionTimestamp` 为 `2026-12-24T02:06:56.826282972Z`)。载荷顶层 key 增至 60 个:新增符石四张映射并导出为 #57 `talismanIconDetailMap`(19 条)、#58 `talismanModifierDetailMap`(88 条)、#59 `talismanTypeDetailMap`(2 条)、#60 `talismanInfo`(符石全局参数对象,非 map),已导出 key 合计 34 个,未导出 26 个(下文 #1-#29 原分析仍有效,其中 #8/#10/#28 已导出)。既有表的条目数随新内容变化(以新快照为准):#33 `actionDetailMap` 803 条(新增巨龙星球区域 `/actions/combat/dragon_planet`、`/actions/combat/evergreen_dragon`、`/actions/combat/frostfire_dragon`、`/actions/combat/sky_dragon`、星座神殿 `/actions/combat/constellation_temple`、龙鳞咖啡与 100 级资源/加工/配方)、#35 `combatMonsterDetailMap` 105 条、#47 `itemDetailMap` 1019 条、#30 `abilityDetailMap` 59 条(新增龙息/流星雨等蓄力技能)、#34 `buffTypeDetailMap` 73 条、#38 `combatTriggerConditionDetailMap` 57 条、#42 `equipmentTypeDetailMap` 26 条(新增 `belt`)、#41 `damageTypeDetailMap` 5 条(新增 `/damage_types/dragonbreath`)、#48 `itemLocationDetailMap` 27 条、#28 `labyrinthShopItemDetailMap` 22 条、#10 `shopItemDetailMap` 70 条、#31 `achievementDetailMap` 84 条、#50 `openableLootDropMap` 24 条、#36 `combatStyleDetailMap` 7 条。本次更新新增并随装备携带、但尚未进入战斗公式的字段:`itemDetailMap` 装备 `talismanSlots` / `talismanPower`(随腰带导入,在 `combatStats` 中求和并序列化给引擎,但没有任何战斗公式读取,属性面板也不展示;符石词条未模拟);本次更新新增并被消费的字段:`abilityDetailMap[].isCharged` 与 `abilityEffects[].overallResistanceDamageRatio` / `overallResistanceDamageRatioLevelBonus`(盾击按综合抗性附加伤害);buff `ratioBoostCap`(挑衅上限)与 `isPerDamageDealt`(盾击命中后的每点伤害增益);触发条件 `charging_status` / `boss_status` / `dragon_scale_coffee`;怪物与难度倍率、地牢 20% 经验加成移除等公式变化见代码注释「2026-12-24 更新」。新增但暂未消费的字段:生活装备 `*ChallengeSuccess`(迷宫生活房间挑战成功率)、`talismanInfo` 与符石修饰词的掉落/制作参数(模拟器不做符石随机词条模拟)。
+> **变更注记(2026-12-24,符石/巨龙星球/星座神殿大更新)**:数据快照已同步至游戏版本 `v1.20261223.0`(2026-12-24 发布,`versionTimestamp` 为 `2026-12-24T02:06:56.826282972Z`)。载荷顶层 key 增至 60 个:新增符石四张映射并导出为 #57 `talismanIconDetailMap`(19 条)、#58 `talismanModifierDetailMap`(88 条)、#59 `talismanTypeDetailMap`(2 条)、#60 `talismanInfo`(符石全局参数对象,非 map),已导出 key 合计 34 个,未导出 26 个(下文 #1-#29 原分析仍有效,其中 #8/#10/#28 已导出)。既有表的条目数随新内容变化(以新快照为准):#33 `actionDetailMap` 803 条(新增巨龙星球区域 `/actions/combat/dragon_planet`、`/actions/combat/evergreen_dragon`、`/actions/combat/frostfire_dragon`、`/actions/combat/sky_dragon`、星座神殿 `/actions/combat/constellation_temple`、龙鳞咖啡与 100 级资源/加工/配方)、#35 `combatMonsterDetailMap` 105 条、#47 `itemDetailMap` 1019 条、#30 `abilityDetailMap` 59 条(新增龙息/流星雨等蓄力技能)、#34 `buffTypeDetailMap` 73 条、#38 `combatTriggerConditionDetailMap` 57 条、#42 `equipmentTypeDetailMap` 26 条(新增 `belt`)、#41 `damageTypeDetailMap` 5 条(新增 `/damage_types/dragonbreath`)、#48 `itemLocationDetailMap` 27 条、#28 `labyrinthShopItemDetailMap` 22 条、#10 `shopItemDetailMap` 70 条、#31 `achievementDetailMap` 84 条、#50 `openableLootDropMap` 24 条、#36 `combatStyleDetailMap` 7 条。腰带的 `talismanSlots` 和 `talismanPower` 决定已装备符石的生效槽位和词条加成。战斗预览、模拟、生活规划与强化的适用范围见 [符石词条](../README.md#符石词条)。本次更新新增并被消费的字段:`abilityDetailMap[].isCharged` 与 `abilityEffects[].overallResistanceDamageRatio` / `overallResistanceDamageRatioLevelBonus`(盾击按综合抗性附加伤害);buff `ratioBoostCap`(挑衅上限)与 `isPerDamageDealt`(盾击命中后的每点伤害增益);触发条件 `charging_status` / `boss_status` / `dragon_scale_coffee`;怪物与难度倍率、地牢 20% 经验加成移除等公式变化见代码注释「2026-12-24 更新」。新增但暂未消费的字段:生活装备 `*ChallengeSuccess`(迷宫生活房间挑战成功率)、符石的随机抽取与制作参数(模拟器不做符石随机词条模拟)。
 
 > **变更注记(2026-09-02,资产分/Gear Score 变更复审)**:#8 `taskShopItemDetailMap`、#10 `shopItemDetailMap`、#28 `labyrinthShopItemDetailMap` 三个商店类 key 已随本次变更由 `scripts/extract-game-data.js` 导出至 `src/combatsimulator/data/*.json`(导出清单为目录扫描式,见 `scripts/game-data-targets.js`),并由 `src/services/assetScoreService.js`(L33-35 静态引入)经「商店兑换获取成本」渠道合并消费(三表并入 `STATIC_SHOP_ENTRY_LIST`,L217-221)。下文三键的概览状态与分析结论已同步修订,并新增状态「已导出/已接入」。此外,本变更的资产分成本法(`assetScoreService.js`)还读取多张已导出数据——直读原始表(#33 `actionDetailMap`、#45 `houseRoomDetailMap`、#47 `itemDetailMap`)或经构建索引(#43 经 `shared/guildBuffs.js` 的 `guildBuffDetailIndex`、#56 经 `shared/gameDataIndex.js`)——推翻了下文三处「未消费」断言(#43 `levelCosts.guildTokenCost`/`creditCosts`、#45 `usableInActionTypeMap`、#47 `guildCreditConversions`)并新增了若干消费方,均已逐条加注「修订(2026-09-02)」。其余结论仍以原文为准。
 
 本文档记录 `init_client_data` 载荷中的**全部顶层 key**,并逐个评估它们对模拟器是否有用。分为两部分:
 
 - **未导出 key(29 个,编号 1-29)**:指本基准分析(2026-08-17)时尚未被 `scripts/extract-game-data.js` 解析的 key,已完成分析;除 #8/#10/#28 三个商店类 key 已于 2026-09-02 转为「已导出/已接入」(见文首注记)外,其余 26 个均判定无用。
-- **已导出 key(31 个,编号 30-60)**:已被解析并导出到 `src/combatsimulator/data/*.json`,已完成逐个分析(字段消费/冗余),状态均为「已导出/已分析」(其中 #57-#60 符石四表暂不消费);2026-09-02 起 #8/#10/#28 亦已导出并接入,2026-12-24 新增 #57-#60,实际已导出 key 合计 34 个(见文首注记)。
+- **已导出 key(31 个,编号 30-60)**:已被解析并导出到 `src/combatsimulator/data/*.json`,已完成逐个分析(字段消费/冗余),状态均为「已导出/已分析」(其中 #57 图标表和 #59 类型表暂不直接使用);2026-09-02 起 #8/#10/#28 亦已导出并接入,2026-12-24 新增 #57-#60,实际已导出 key 合计 34 个(见文首注记)。
 
 - 源文件:`tmp/initClientData.txt`(游戏版本 `v1.20260814.0`,2026-08-14 发布;2026-12-24 已同步至 `v1.20261223.0`,见文首变更注记)
 - 分析状态列用于标记每个 key 的评估结论:待分析 / 有用(已接入)/ 无用(暂不接入)/ 已导出(已分析)/ 已导出/已接入(2026-09-02 起新增,专指 #8/#10/#28:原判无用,现已导出并被模拟器消费)。
@@ -48,7 +48,7 @@
 
 ## 已导出的 Key（31 个，状态:已导出/已分析）
 
-以下 key 已被 `scripts/extract-game-data.js` 解析并导出到 `src/combatsimulator/data/*.json`，除 #57-#60 符石四表暂不消费外，均由模拟器直接消费。此处分两个表格记录其条目数/结构,供后续逐个分析「哪些字段被真正消费、哪些只是随文件落地」。
+以下 key 已被 `scripts/extract-game-data.js` 解析并导出到 `src/combatsimulator/data/*.json`，除 #57 符石图标表和 #59 符石类型表外，均由模拟器直接消费。此处分两个表格记录其条目数/结构,供后续逐个分析「哪些字段被真正消费、哪些只是随文件落地」。
 
 ### 已导出 Key 概览（对象型 Map）
 
@@ -78,9 +78,9 @@
 | 51  | `personalBuffTypeDetailMap`        | object | 12 条    | 已导出/已分析 | 无需修改   | 个人 buff(战斗卷轴模板)                 |
 | 52  | `skillDetailMap`                   | object | 18 条    | 已导出/已分析 | 无需修改   | 技能字典(名称显示)                      |
 | 57  | `talismanIconDetailMap`            | object | 19 条    | 已导出/已分析 | 无需修改   | 符石图标(2026-12-24 新增,暂不消费)      |
-| 58  | `talismanModifierDetailMap`        | object | 88 条    | 已导出/已分析 | 无需修改   | 符石修饰词(2026-12-24 新增,暂不消费)    |
+| 58  | `talismanModifierDetailMap`        | object | 88 条    | 已导出/已分析 | 无需修改   | 符石词条、属性键与各等级数值            |
 | 59  | `talismanTypeDetailMap`            | object | 2 条     | 已导出/已分析 | 无需修改   | 符石类型(2026-12-24 新增,暂不消费)      |
-| 60  | `talismanInfo`                     | object | 全局参数 | 已导出/已分析 | 无需修改   | 符石全局参数(2026-12-24 新增,暂不消费)  |
+| 60  | `talismanInfo`                     | object | 全局参数 | 已导出/已分析 | 无需修改   | 符石槽数、词条数与等级上限              |
 
 ### 已导出 Key 概览（数组/表）
 

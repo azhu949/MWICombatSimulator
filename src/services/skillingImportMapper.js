@@ -1,3 +1,4 @@
+import { readSlottedTalismans } from '../shared/talismans.js';
 import guildBuffDetailMap from '../combatsimulator/data/guildBuffDetailMap.json';
 import guildShrineDetailMap from '../combatsimulator/data/guildShrineDetailMap.json';
 import { itemDetailIndex, skillingData } from '../shared/gameDataIndex.js';
@@ -247,6 +248,7 @@ export function normalizeSkillingProfile(payload, importedAt = Date.now()) {
     importedAt: Math.max(0, finiteNumber(importedAt, Date.now())),
     skills,
     inventory,
+    talismans: readSlottedTalismans(source),
     equipment,
     buffsBySource,
     drinkSlotsByActionType,

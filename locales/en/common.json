@@ -1,5 +1,21 @@
 {
   "title": "MWI Combat Simulator",
+  "talismans": {
+    "label": "Talismans",
+    "combat": "Combat talismans",
+    "skilling": "Skilling talismans",
+    "slot": "Talisman {{slot}}",
+    "grade": "Grade",
+    "pick": "Choose modifier",
+    "summary": "{{count}} / {{slots}} equipped · Power +{{power}}",
+    "help": "Values include belt power. Regular modifiers stack. Only the highest grade of each ✦ special modifier applies.",
+    "inactive": "Inactive",
+    "other": "This slot holds the other type of talisman. Its effects do not apply here.",
+    "remove": "Unequip",
+    "locked": "{{count}} talisman(s) exceed belt capacity. Saved but inactive.",
+    "scope": "Changes here apply only to this page.",
+    "line": "Modifier {{number}}"
+  },
   "priceSettings": {
     "title": "Price Settings",
     "consumablePrices": "Consumable Prices",
@@ -1251,9 +1267,9 @@
       "loadout": {
         "selectLabel": "Loadout",
         "apply": "Apply",
-        "hint": "Applying a loadout overwrites equipment, food, drinks, abilities, and triggers.",
+        "hint": "Applying a loadout overwrites equipment, talismans, food, drinks, abilities, and triggers.",
         "confirmTitle": "Apply loadout",
-        "confirmBody": "Apply \"{{name}}\"? This overwrites your current equipment, food, drinks, and abilities, and replaces the entire trigger map.",
+        "confirmBody": "Apply \"{{name}}\"? This overwrites your current equipment, talismans, food, drinks, and abilities, and replaces the entire trigger map.",
         "confirmTriggerWarning": "Trigger rules that are not recorded in this loadout are lost, and targets it includes without rules fall back to the game defaults. This cannot be undone.",
         "confirmApply": "Replace and apply"
       },

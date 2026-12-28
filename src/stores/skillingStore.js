@@ -1,5 +1,6 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
+import { normalizeTalismans } from '../shared/talismans.js';
 import { skillingData } from '../shared/gameDataIndex.js';
 import {
   SKILLING_BALANCED_COST_TOLERANCE,
@@ -110,6 +111,7 @@ export function normalizeSkillingStoredProfile(rawProfile) {
     importedAt: Math.max(0, finiteNumber(rawProfile.importedAt, 0)),
     skills,
     inventory,
+    talismans: normalizeTalismans(rawProfile.talismans),
     equipment,
     buffsBySource: cloneJsonValue(isPlainObject(rawProfile.buffsBySource) ? rawProfile.buffsBySource : {}, {}),
     drinkSlotsByActionType: normalizeStoredDrinkSlots(rawProfile.drinkSlotsByActionType),
@@ -276,6 +278,12 @@ export const useSkillingStore = defineStore('skilling', () => {
     return normalized;
   }
 
+  function setTalismans(stones) {
+    if (!profile.value || running.value) return;
+    profile.value.talismans = normalizeTalismans(stones);
+    invalidateResult();
+  }
+
   function clearProfile() {
     cancel();
     profile.value = null;
@@ -440,6 +448,7 @@ export const useSkillingStore = defineStore('skilling', () => {
     refreshPrices,
     importProfile,
     clearProfile,
+    setTalismans,
     setTargetLevel,
     setOptimizationMode,
     setBalancedCostTolerance,

@@ -845,6 +845,7 @@ function sanitizeConfigForSignature(config) {
     food: deepClone(source.food || []),
     drinks: deepClone(source.drinks || []),
     triggerMap: deepClone(source.triggerMap || {}),
+    talismans: deepClone(source.talismans || []),
     combatScrolls: deepClone(source.combatScrolls || {}),
     guildBuffs: deepClone(source.guildBuffs || {}),
   };

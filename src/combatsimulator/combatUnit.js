@@ -513,7 +513,9 @@ class CombatUnit {
       this.combatDetails.rangedEvasionRating += baseRangedEvasion * boost.ratioBoost;
     }
 
-    this.combatDetails.combatStats.damageTaken = this.getBuffBoost('/buff_types/damage_taken').flatBoost;
+    this.combatDetails.combatStats.damageTaken =
+      (this.combatDetails.combatStats.talismanDamageTaken || 0) +
+      this.getBuffBoost('/buff_types/damage_taken').flatBoost;
     // if (this.combatDetails.combatStats.damageTaken > 0) {
     //     console.log("受到的伤害: " + this.combatDetails.combatStats.damageTaken);
     // }
@@ -1010,7 +1012,8 @@ class CombatUnit {
     this.isBlinded = false;
     this.blindExpireTime = null;
     this.isCharging = false;
-    this.combatDetails.combatStats.damageTaken = 0;
+    this.storedOverkill = 0;
+    this.combatDetails.combatStats.damageTaken = this.combatDetails.combatStats.talismanDamageTaken || 0;
     this.refreshBaseCombatStats();
   }
 

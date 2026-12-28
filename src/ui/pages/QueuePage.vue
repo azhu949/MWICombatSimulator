@@ -236,6 +236,8 @@ import {
   itemDetailIndex as itemDetailMap,
 } from '../../shared/gameDataIndex.js';
 import { EQUIPMENT_SLOT_KEYS, LEVEL_KEYS } from '../../shared/playerConfig.js';
+import { getTalismanChange } from '../../shared/talismans.js';
+import { formatTalismanChange } from '../talismanPresentation.js';
 import { buildTriggerChangeDescriptor, getComparableTriggerTargetHrids } from '../../services/triggerMapper.js';
 import { useSimulatorStore } from '../../stores/simulatorStore.js';
 import { formatCompactAmountForLocale } from '../../services/amountFormatting.js';
@@ -255,6 +257,7 @@ const {
   getAbilityName,
   getActionName,
   getEquipmentSlotName,
+  getOfficialGameText,
   getHouseRoomName,
   getItemCategoryName,
   getItemName,
@@ -264,6 +267,7 @@ const ONE_HOUR = 60 * 60 * 1e9;
 const ABILITY_BOOK_CATEGORY_HRID = '/item_categories/ability_book';
 const CHANGE_CATEGORY_PRIORITY = {
   item: 0,
+  talismans: 1,
   house_room: 1,
   food: 2,
   drink: 3,
@@ -660,6 +664,9 @@ function buildQueueChangesFromSnapshots(baselineSnapshot, targetSnapshot) {
     }
   }
 
+  const talismanChange = getTalismanChange(baseline, target);
+  if (talismanChange) changes.push({ category: 'talismans', ...talismanChange });
+
   for (let i = 0; i < 3; i += 1) {
     const beforeFood = String(baseline?.food?.[i] || '');
     const afterFood = String(target?.food?.[i] || '');
@@ -784,6 +791,7 @@ function deriveSingleQueueChangeDisplayName(change) {
     return '';
   }
 
+  if (change.category === 'talismans') return localizeQueueCategory(change.category);
   if (change.category === 'profession') {
     return localizeQueueChangeLabel(change);
   }
@@ -858,6 +866,7 @@ function deriveSingleQueueChangeDisplayName(change) {
 }
 
 function formatQueueChangeDetailLine(change) {
+  if (change.category === 'talismans') return formatTalismanChange(change, t, getOfficialGameText);
   if (String(change?.category || '') === 'trigger') {
     return formatQueueTriggerDetailLine(
       {
@@ -880,6 +889,7 @@ function formatQueueChangeDetailLine(change) {
 }
 
 function localizeQueueCategory(category) {
+  if (category === 'talismans') return t('common:talismans.label', 'Talismans');
   if (category === 'food') {
     return getItemCategoryName('/item_categories/food', 'Food');
   }

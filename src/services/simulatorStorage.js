@@ -6,6 +6,7 @@ import {
 } from '../shared/gameDataIndex.js';
 import { EQUIPMENT_SLOT_KEYS, LEVEL_KEYS } from '../shared/playerConfig.js';
 import { normalizeCombatScrolls } from '../shared/combatScrolls.js';
+import { normalizeTalismans } from '../shared/talismans.js';
 import { normalizeLabyrinthShopUpgrades } from '../shared/labyrinthShopUpgrades.js';
 import {
   BAG_OF_10_COWBELLS_HRID,
@@ -1143,7 +1144,10 @@ function hasMeaningfulModernPlayerData(player) {
   if (hasAnyTruthyValue(player.achievements)) {
     return true;
   }
-  if (Object.keys(normalizeCombatScrolls(player.combatScrolls)).length > 0) {
+  if (
+    normalizeTalismans(player.talismans).length ||
+    Object.keys(normalizeCombatScrolls(player.combatScrolls)).length > 0
+  ) {
     return true;
   }
 

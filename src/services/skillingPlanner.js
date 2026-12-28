@@ -1,4 +1,9 @@
-import { levelExperienceTable, skillingData as defaultSkillingData } from '../shared/gameDataIndex.js';
+import { skillingTalismanStats } from '../shared/talismanBelt.js';
+import {
+  itemVendorPriceByHrid,
+  levelExperienceTable,
+  skillingData as defaultSkillingData,
+} from '../shared/gameDataIndex.js';
 import { applyMarketSaleFeeByRate, getMarketSaleFeeRate } from './marketPriceService.js';
 
 export const SKILLING_MIN_ACTION_SECONDS = 3;
@@ -12,6 +17,8 @@ const EPSILON = 1e-9;
 const NANOSECONDS_PER_MILLISECOND = 1_000_000;
 const UNSUPPORTED_SKILLING_BUFF_TYPE_HRIDS = new Set(['/buff_types/processing']);
 const GATHERING_SKILL_KEYS = new Set(['milking', 'foraging', 'woodcutting']);
+const INVIGORATION_SKILL_KEYS = new Set(['cooking', 'brewing']);
+const PROSPERITY_SKILL_KEYS = new Set(['cheesesmithing', 'crafting', 'tailoring']);
 const EQUIPMENT_STATE_KEYS = Object.freeze([
   'actionSpeed',
   'efficiency',
@@ -144,12 +151,44 @@ function addBuff(totals, buff, skillHrid, multiplier = 1) {
   return true;
 }
 
-export function collectSkillingProfileBonuses(profile, actionTypeHrid, skillHrid, now = Date.now()) {
+export function collectSkillingProfileBonuses(
+  profile,
+  actionTypeHrid,
+  skillHrid,
+  now = Date.now(),
+  data = defaultSkillingData,
+) {
   const totals = createBonusTotals();
+  const skill = skillKeyFromHrid(skillHrid);
+  const belt = profile?.equipment?.find((item) => item.isEquipped && item.equipmentType === '/equipment_types/belt');
+  if (belt && profile.talismans?.length) {
+    // The planner changes tools, not the character's currently slotted stones.
+    const stats = skillingTalismanStats(profile.talismans, belt);
+    const bonuses = equipmentBonusesForSkill(stats, skillHrid);
+    for (const key of Object.keys(totals)) totals[key] += bonuses[key] || 0;
+    if (stats.abundance && GATHERING_SKILL_KEYS.has(skill)) totals.abundance = stats.abundance;
+    if (stats.prosperity && PROSPERITY_SKILL_KEYS.has(skill)) totals.prosperity = stats.prosperity;
+    if (stats.invigoration && INVIGORATION_SKILL_KEYS.has(skill)) totals.invigoration = stats.invigoration;
+    if (stats.epiphany) totals.epiphany = stats.epiphany;
+  }
+  // Reserve the exact instance only when its stones contribute to this skill.
+  const reservedBelt = belt && Object.values(totals).some(Boolean) ? belt : null;
+  const importedDrinks = importedDrinkSlots(profile, actionTypeHrid, data);
+  // 换槽或停用后，已喝下的饮料仍可生效。当前槽位只用于计算占用数。
+  const drinkUniqueHrids = new Set();
+  if (totals.invigoration) {
+    for (const drink of data?.drinks || []) {
+      if (!drink?.usableInActionTypeMap?.[actionTypeHrid]) continue;
+      for (const buff of drink.buffs || []) {
+        const hrid = normalizeHrid(buff?.uniqueHrid);
+        if (hrid) drinkUniqueHrids.add(hrid);
+      }
+    }
+  }
   const activeUniqueHrids = new Set();
   let expiredBuffCount = 0;
   let nextExpirationAt = null;
-  for (const sourceMap of Object.values(profile?.buffsBySource || {})) {
+  for (const [source, sourceMap] of Object.entries(profile?.buffsBySource || {})) {
     const buffs = Array.isArray(sourceMap?.[actionTypeHrid]) ? sourceMap[actionTypeHrid] : [];
     for (const buff of buffs) {
       const expirationAt = buffExpirationAt(buff);
@@ -157,8 +196,9 @@ export function collectSkillingProfileBonuses(profile, actionTypeHrid, skillHrid
         expiredBuffCount += 1;
         continue;
       }
-      const applied = addBuff(totals, buff, skillHrid);
       const uniqueHrid = normalizeHrid(buff?.uniqueHrid);
+      const isDrink = source === 'personal' && drinkUniqueHrids.has(uniqueHrid);
+      const applied = addBuff(totals, buff, skillHrid, isDrink ? 1 + totals.invigoration : 1);
       if (applied && uniqueHrid) {
         activeUniqueHrids.add(uniqueHrid);
       }
@@ -169,6 +209,10 @@ export function collectSkillingProfileBonuses(profile, actionTypeHrid, skillHrid
   }
   return {
     totals,
+    reservedBelt,
+    activeImportedDrinkSlotCount: importedDrinks.filter((drink) =>
+      (drink.buffs || []).some((buff) => activeUniqueHrids.has(normalizeHrid(buff?.uniqueHrid))),
+    ).length,
     expiredBuffCount,
     nextExpirationAt,
     activeUniqueHrids: Array.from(activeUniqueHrids).sort(),
@@ -383,6 +427,7 @@ export function buildSkillingEquipmentLoadouts(
   data = defaultSkillingData,
   inventory = null,
   reservationSensitiveHrids = null,
+  reservedBelt = null,
 ) {
   const definitionsByHrid = new Map((data?.equipment || []).map((item) => [item.hrid, item]));
   const hasInventoryLedger = inventory != null && typeof inventory === 'object' && !Array.isArray(inventory);
@@ -392,7 +437,12 @@ export function buildSkillingEquipmentLoadouts(
       const isAvailable =
         finiteNumber(instance?.count, 1) >= 1 - EPSILON &&
         (!hasInventoryLedger || finiteNumber(inventory?.[instance?.itemHrid], 0) >= 1 - EPSILON);
-      if (!definition || !isAvailable || !equipmentRequirementsMet(definition, skillLevels)) {
+      if (
+        !definition ||
+        (reservedBelt && definition.equipmentType === reservedBelt.equipmentType) ||
+        !isAvailable ||
+        !equipmentRequirementsMet(definition, skillLevels)
+      ) {
         return null;
       }
       const stats = resolveEnhancedEquipmentStats(instance, definition, data?.totalBonusMultipliers || []);
@@ -425,7 +475,7 @@ export function buildSkillingEquipmentLoadouts(
 
   let states = [
     {
-      items: [],
+      items: reservedBelt ? [reservedBelt] : [],
       bonuses: {
         actionSpeed: 0,
         efficiency: 0,
@@ -517,25 +567,14 @@ function buildDrinkLoadouts(data, actionTypeHrid, maximumSlots, blockedUniqueHri
   return loadouts;
 }
 
-function countActiveImportedDrinkSlots(profile, actionTypeHrid, activeUniqueHrids, data) {
-  const activeUniqueHridSet = new Set(
-    Array.from(activeUniqueHrids || [])
-      .map(normalizeHrid)
-      .filter(Boolean),
-  );
-  if (activeUniqueHridSet.size === 0) return 0;
+function importedDrinkSlots(profile, actionTypeHrid, data) {
+  const slots = profile?.drinkSlotsByActionType?.[actionTypeHrid];
+  if (!Array.isArray(slots) || !slots.length) return [];
   const drinksByHrid = new Map((data?.drinks || []).map((drink) => [normalizeHrid(drink?.hrid), drink]));
-  const slots = Array.isArray(profile?.drinkSlotsByActionType?.[actionTypeHrid])
-    ? profile.drinkSlotsByActionType[actionTypeHrid]
-    : [];
-  return slots.reduce((count, slot) => {
-    if (slot?.isActive === false) return count;
-    const drink = drinksByHrid.get(normalizeHrid(slot?.itemHrid));
-    const occupiesActiveUnique = (drink?.buffs || []).some((buff) =>
-      activeUniqueHridSet.has(normalizeHrid(buff?.uniqueHrid)),
-    );
-    return count + (occupiesActiveUnique ? 1 : 0);
-  }, 0);
+  return slots
+    .filter((slot) => slot?.isActive !== false)
+    .map((slot) => drinksByHrid.get(normalizeHrid(slot?.itemHrid)))
+    .filter(Boolean);
 }
 
 function addAmount(target, itemHrid, count) {
@@ -1031,13 +1070,13 @@ function activeDrinkStateItems(drinkState) {
     .filter((item) => item.itemHrid && item.remainingSeconds > EPSILON);
 }
 
-function drinkBonuses(loadout, skillHrid, concentrationByItem) {
+function drinkBonuses(loadout, skillHrid, concentrationByItem, drinkMultiplier) {
   const totals = createBonusTotals();
   for (const drink of loadout) {
     const itemHrid = normalizeHrid(drink?.hrid);
     const concentrationMultiplier = Math.max(1, finiteNumber(concentrationByItem?.[itemHrid], 1));
     for (const buff of drink?.buffs || []) {
-      addBuff(totals, buff, skillHrid, concentrationMultiplier);
+      addBuff(totals, buff, skillHrid, concentrationMultiplier * drinkMultiplier);
     }
   }
   return totals;
@@ -1079,7 +1118,10 @@ export function calculateSkillingActionCandidate({
         ? Math.max(1, finiteNumber(activeState?.concentrationMultiplier, 1))
         : equipmentConcentrationMultiplier;
   }
-  const drinks = drinkBonuses(drinkLoadout, skillHrid, concentrationByItem);
+  const skill = skillKeyFromHrid(skillHrid);
+  // Expected extra drink effects on the action only. Duration and drink use stay unchanged.
+  const drinkMultiplier = INVIGORATION_SKILL_KEYS.has(skill) ? 1 + (externalBonuses?.invigoration || 0) : 1;
+  const drinks = drinkBonuses(drinkLoadout, skillHrid, concentrationByItem, drinkMultiplier);
   const equipment = {
     actionSpeed: finiteNumber(equipmentLoadout?.bonuses?.actionSpeed, 0),
     efficiency: finiteNumber(equipmentLoadout?.bonuses?.efficiency, 0),
@@ -1099,10 +1141,12 @@ export function calculateSkillingActionCandidate({
   );
   const efficiencyMultiplier = 1 + bonuses.efficiency + levelEfficiency;
   const actionsPerHour = efficiencyMultiplier > EPSILON ? (3600 / actionSeconds) * efficiencyMultiplier : 0;
-  const experiencePerAction = roundExperience(
-    finiteNumber(action?.experienceGain?.value, 0) *
-      Math.max(0, (1 + bonuses.experience) * (1 + bonuses.actionExperience)),
-  );
+  const experiencePerAction =
+    roundExperience(
+      finiteNumber(action?.experienceGain?.value, 0) *
+        Math.max(0, (1 + bonuses.experience) * (1 + bonuses.actionExperience)),
+    ) *
+    (1 + (externalBonuses?.epiphany || 0));
   if (actionsPerHour <= 0 || experiencePerAction <= 0) {
     return null;
   }
@@ -1148,7 +1192,19 @@ export function calculateSkillingActionCandidate({
   const requiredItems = {};
   const outputItems = {};
   const artisanMultiplier = Math.max(0, 1 - clamp(bonuses.artisan, 0, 0.95));
-  const outputMultiplier = Math.max(0, 1 + bonuses.outputQuantity);
+  const abundance = GATHERING_SKILL_KEYS.has(skill) ? externalBonuses?.abundance || 0 : 0;
+  const outputMultiplier = Math.max(0, 1 + bonuses.outputQuantity) * (1 + 2 * abundance);
+  if (externalBonuses?.prosperity && PROSPERITY_SKILL_KEYS.has(skill)) {
+    const vendorValue = (action?.outputItems || []).reduce(
+      (sum, item) => sum + finiteNumber(itemVendorPriceByHrid[item.itemHrid]) * finiteNumber(item.count),
+      0,
+    );
+    addAmount(
+      outputItems,
+      '/items/coin',
+      vendorValue * completionCount * outputMultiplier * externalBonuses.prosperity,
+    );
+  }
   for (const input of action?.inputItems || []) {
     addAmount(requiredItems, input?.itemHrid, finiteNumber(input?.count, 0) * completionCount * artisanMultiplier);
   }
@@ -1545,9 +1601,7 @@ function evaluateLevelOptions({
   priceTable,
   enhancementQuotesByItem,
   data,
-  externalBonuses,
-  activeBuffUniqueHrids,
-  activeImportedDrinkSlotCount = 0,
+  external,
   drinkState,
   actionStartWindowSeconds,
   renewDrinkHrids = [],
@@ -1575,7 +1629,15 @@ function evaluateLevelOptions({
     if (!equipmentLoadoutCache.has(cacheKey)) {
       equipmentLoadoutCache.set(
         cacheKey,
-        buildSkillingEquipmentLoadouts(profile, skillHrid, skillLevels, data, inventory, reservationSensitiveHrids),
+        buildSkillingEquipmentLoadouts(
+          profile,
+          skillHrid,
+          skillLevels,
+          data,
+          inventory,
+          reservationSensitiveHrids,
+          external.reservedBelt,
+        ),
       );
     }
     return equipmentLoadoutCache.get(cacheKey);
@@ -1589,12 +1651,12 @@ function evaluateLevelOptions({
     const equipmentLoadouts = equipmentLoadoutsForAction(action);
     for (const equipmentLoadout of equipmentLoadouts) {
       const slotCount = Math.max(1, integer(equipmentLoadout?.drinkSlots, 1));
-      const availableSlotCount = slotCount - Math.max(0, integer(activeImportedDrinkSlotCount, 0));
+      const availableSlotCount = slotCount - external.activeImportedDrinkSlotCount;
       if (availableSlotCount < 0) continue;
       if (!drinkCache.has(availableSlotCount)) {
         drinkCache.set(
           availableSlotCount,
-          buildDrinkLoadouts(data, actionTypeForSkill(skillHrid), availableSlotCount, activeBuffUniqueHrids),
+          buildDrinkLoadouts(data, actionTypeForSkill(skillHrid), availableSlotCount, external.activeUniqueHrids),
         );
       }
       for (const drinkLoadout of drinkCache.get(availableSlotCount)) {
@@ -1612,7 +1674,7 @@ function evaluateLevelOptions({
           equipmentLoadout,
           drinkLoadout,
           drinkState,
-          externalBonuses,
+          externalBonuses: external.totals,
           actionStartWindowSeconds,
           renewDrinkHrids,
           inventoryReuseCompletionInterval,
@@ -1995,18 +2057,13 @@ function simulateSkillingLevelAction({
       ? normalizedFallbackOptimizationMode
       : normalizedPrimaryOptimizationMode;
     const experienceNeeded = Math.max(EPSILON, nextThreshold - simulatedExperience);
-    const external = collectSkillingProfileBonuses(profile, actionTypeHrid, skillHrid, simulatedNow);
+    const simulatedProfile = { ...profile, equipment: simulatedEquipment };
+    const external = collectSkillingProfileBonuses(simulatedProfile, actionTypeHrid, skillHrid, simulatedNow, data);
     const externalStartWindowSeconds =
       external.nextExpirationAt == null ? null : Math.max(0, (external.nextExpirationAt - simulatedNow) / 1000);
-    const activeImportedDrinkSlotCount = countActiveImportedDrinkSlots(
-      profile,
-      actionTypeHrid,
-      external.activeUniqueHrids,
-      data,
-    );
     const evaluationInput = {
       actions: [action],
-      profile: { ...profile, equipment: simulatedEquipment },
+      profile: simulatedProfile,
       skillHrid,
       skillLevel: currentLevel,
       skillLevels: skillLevelsForSegment(profile, skillHrid, startLevel, currentLevel),
@@ -2015,9 +2072,7 @@ function simulateSkillingLevelAction({
       priceTable,
       enhancementQuotesByItem,
       data,
-      externalBonuses: external.totals,
-      activeBuffUniqueHrids: external.activeUniqueHrids,
-      activeImportedDrinkSlotCount,
+      external,
       drinkState: simulatedDrinkState,
       actionStartWindowSeconds: externalStartWindowSeconds,
       feeRate,
@@ -2253,7 +2308,7 @@ export function planSkillingSkill({
   const actionTypeHrid = actionTypeForSkill(skillHrid);
   const planningStartedAt = finiteNumber(now, Date.now());
   let planningNow = planningStartedAt;
-  const initialExternal = collectSkillingProfileBonuses(profile, actionTypeHrid, skillHrid, planningStartedAt);
+  const initialExternal = collectSkillingProfileBonuses(profile, actionTypeHrid, skillHrid, planningStartedAt, data);
   const expiredBuffCount = initialExternal.expiredBuffCount;
   let planningIteration = 0;
   let levelIteration = 0;

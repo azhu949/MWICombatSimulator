@@ -644,6 +644,7 @@ import {
 } from '../../shared/gameDataIndex.js';
 import { useSimulatorStore } from '../../stores/simulatorStore.js';
 import { useGameDataText } from '../composables/useGameDataText.js';
+import { formatTalismanChange } from '../talismanPresentation.js';
 import { useI18nText } from '../composables/useI18nText.js';
 import { Progress } from '../components/ui/progress/index.js';
 import { isQueueRunInProgress } from '../multiResultsPresentation.js';
@@ -652,8 +653,15 @@ import { buildChangedEquipmentKeys, buildSelectionKey } from '../queuePriceSelec
 
 const simulator = useSimulatorStore();
 const { t, language } = useI18nText();
-const { getAbilityName, getActionName, getEquipmentSlotName, getHouseRoomName, getItemName, getSkillName } =
-  useGameDataText();
+const {
+  getAbilityName,
+  getActionName,
+  getEquipmentSlotName,
+  getHouseRoomName,
+  getItemName,
+  getSkillName,
+  getOfficialGameText,
+} = useGameDataText();
 const ABILITY_BOOK_CATEGORY_HRID = '/item_categories/ability_book';
 const ONE_HOUR = 60 * 60 * 1e9;
 const RANKING_ROWS_LIMIT = 300;
@@ -1299,6 +1307,7 @@ function computeAbilityBooksNeededForRange(abilityHrid, fromLevel, toLevel) {
 
 function formatQueueChangeDetailLine(change) {
   const kind = String(change?.kind || '');
+  if (kind === 'talismans') return formatTalismanChange(change, t, getOfficialGameText);
 
   if (kind === 'trigger') {
     return formatQueueTriggerDetailLine(change, {

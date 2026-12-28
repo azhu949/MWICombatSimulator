@@ -560,8 +560,8 @@ export const useSimulatorStore = defineStore('simulator', {
 
       return true;
     },
-    // 套用配装：配装是「装备+食物+饮品+技能+触发器」五件套快照，整体覆盖玩家当前
-    // 配置的对应五项；等级/房屋/公会增益/卷轴/制作茶槽不属于配装，保持不变。
+    // 套用配装时，装备、符石、食物、饮品、技能与触发器一起切换。
+    // 等级/房屋/公会增益/卷轴/制作茶槽不属于配装，保持不变。
     // 技能等级按 hrid 从玩家当前技能配置取（配装快照不含等级），缺失时回落 1 级。
     applyActivePlayerLoadout(loadoutId) {
       const player = this.activePlayer;
@@ -580,6 +580,7 @@ export const useSimulatorStore = defineStore('simulator', {
         };
       }
 
+      player.talismans = deepClone(loadout.talismans || []);
       player.food = (loadout.food || []).map((itemHrid) => String(itemHrid || ''));
       player.drinks = (loadout.drinks || []).map((itemHrid) => String(itemHrid || ''));
 

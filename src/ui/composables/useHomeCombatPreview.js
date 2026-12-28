@@ -121,6 +121,13 @@ const COMBAT_STAT_SECTION_DEFINITIONS = [
       'foodHaste',
       'talismanSlots',
       'talismanPower',
+      'smite',
+      'shatter',
+      'overkill',
+      'echo',
+      'fortify',
+      'consistency',
+      'damageTaken',
     ],
   },
   {
@@ -408,6 +415,11 @@ export function useHomeCombatPreview() {
         label: statName('criticalRate', 'Critical Rate'),
         value: formatPercent(stats.criticalRate, 2),
       },
+      ...['smite', 'shatter', 'overkill', 'echo', 'fortify', 'consistency', 'damageTaken'].map((key) => ({
+        key,
+        label: statName(key, key === 'damageTaken' ? 'Damage Taken' : key[0].toUpperCase() + key.slice(1)),
+        value: formatPercent(stats[key] || 0, 2),
+      })),
       {
         key: 'finisher',
         label: statName('finisher', 'Finisher'),

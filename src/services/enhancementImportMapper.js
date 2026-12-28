@@ -1,4 +1,5 @@
 import achievementDetailMap from '../combatsimulator/data/achievementDetailMap.json';
+import { readSlottedTalismans } from '../shared/talismans.js';
 import { enhancementData } from '../shared/gameDataIndex.js';
 
 const ENHANCING_ACTION_TYPE_HRID = '/action_types/enhancing';
@@ -160,7 +161,7 @@ function buildEquipmentSlots(rawItems, currentConfig) {
     const equippedLocationHrid = `/item_locations/${slot}`;
     const isEquipped = itemLocationHrid === equippedLocationHrid;
     const isInInventory = !itemLocationHrid || itemLocationHrid === '/item_locations/inventory';
-    if (!isEquipped && !isInInventory) {
+    if (!isEquipped && (!isInInventory || slot === 'belt')) {
       continue;
     }
 
@@ -304,6 +305,10 @@ export function buildMainSiteEnhancementImport(payload, currentConfig = {}) {
   const items = readFirstField(sources, ['characterItems', 'wearableItemMap']);
   if (items.present) {
     configPatch.equipmentSlots = buildEquipmentSlots(items.value, currentConfig);
+    const owner = sources.find(
+      (entry) => entry?.characterItems === items.value || entry?.wearableItemMap === items.value,
+    );
+    configPatch.talismans = readSlottedTalismans(owner);
     importedSections.push('equipment');
   }
 

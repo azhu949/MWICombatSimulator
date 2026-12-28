@@ -52,6 +52,27 @@ class CombatUtilities {
       : 1;
   }
 
+  static getSmiteMultiplier(source, target) {
+    const power = source.combatDetails.combatStats.smite || 0;
+    return power ? 1 + power * Math.min(1, Math.max(0, target.combatDetails.maxHitpoints / 10000)) : 1;
+  }
+
+  static getDamageTakenRatio(resistance, penetration) {
+    const effective = resistance > 0 ? resistance / (1 + penetration) : resistance;
+    return effective < 0 ? (100 - effective) / 100 : 100 / (100 + effective);
+  }
+
+  static applyDamage(source, target, damage) {
+    const hp = target.combatDetails.currentHitpoints;
+    const power = source.combatDetails.combatStats.overkill;
+    if (power > 0 && hp > 0 && damage > hp) {
+      source.storedOverkill = (source.storedOverkill || 0) + Math.floor((damage - hp) * power);
+    }
+    const applied = Math.min(damage, hp);
+    target.combatDetails.currentHitpoints -= applied;
+    return applied;
+  }
+
   static rollCriticalDamage(max, stats) {
     const damage = max * (1 + stats.criticalDamage);
     return CombatUtilities.randomInt(damage, damage);
@@ -160,7 +181,8 @@ class CombatUtilities {
         throw new Error('Unknown damage type: ' + damageType);
     }
 
-    sourceDamageMultiplier *= CombatUtilities.getFinisherMultiplier(source, target);
+    sourceDamageMultiplier *=
+      CombatUtilities.getFinisherMultiplier(source, target) * CombatUtilities.getSmiteMultiplier(source, target);
     let hitChance = 1;
     let critChance = 0;
     let isCrit = false;
@@ -202,7 +224,11 @@ class CombatUtilities {
         armorDamageRatioFlat +
         overallResistanceDamageRatioFlat);
 
+    const stats = source.combatDetails.combatStats;
+    if (!abilityEffect && stats.consistency)
+      sourceMinDamage = Math.max(sourceMinDamage, sourceMaxDamage * stats.consistency);
     if (Math.random() < critChance) {
+      sourcePenetration += stats.shatter || 0;
       sourceMaxDamage = sourceMaxDamage * (1 + bonusCritDamage);
       sourceMinDamage = sourceMaxDamage;
       isCrit = true;
@@ -223,37 +249,23 @@ class CombatUtilities {
     let didHit = false;
     if (Math.random() < hitChance) {
       didHit = true;
-      let penetratedTargetResistance = targetResistance;
-
-      if (sourcePenetration > 0 && targetResistance > 0) {
-        penetratedTargetResistance = targetResistance / (1 + sourcePenetration);
-      }
-
-      let targetDamageTakenRatio = 100 / (100 + penetratedTargetResistance);
-      if (penetratedTargetResistance < 0) {
-        targetDamageTakenRatio = (100 - penetratedTargetResistance) / 100;
-      }
-
+      const targetDamageTakenRatio = CombatUtilities.getDamageTakenRatio(
+        targetResistance,
+        Math.max(0, sourcePenetration || 0),
+      );
       let mitigatedDamage = Math.ceil(targetDamageTakenRatio * damageRoll);
-      damageDone = Math.min(mitigatedDamage, target.combatDetails.currentHitpoints);
-      target.combatDetails.currentHitpoints -= damageDone;
+      if (stats.overkill > 0 && !abilityEffect?.secondaryTarget) {
+        mitigatedDamage += source.storedOverkill || 0;
+        source.storedOverkill = 0;
+      }
+      damageDone = CombatUtilities.applyDamage(source, target, mitigatedDamage);
     }
 
     if (targetThornPower > 0.0 && targetResistance > -99.0) {
-      let penetratedSourceResistance = sourceResistance;
-
-      if (sourceResistance > 0) {
-        penetratedSourceResistance = sourceResistance / (1 + targetPenetration);
-      }
-
-      let sourceDamageTakenRatio = 100.0 / (100 + penetratedSourceResistance);
-      if (penetratedSourceResistance < 0) {
-        sourceDamageTakenRatio = (100 - penetratedSourceResistance) / 100;
-      }
-
       let targetTaskDamageMultiplier = 1.0 + target.combatDetails.combatStats.taskDamage;
       let sourceDamageTakenMultiplier = 1.0 + source.combatDetails.combatStats.damageTaken;
-      let targetDamageMultiplier = targetTaskDamageMultiplier * sourceDamageTakenMultiplier;
+      const targetDamageMultiplier =
+        targetTaskDamageMultiplier * sourceDamageTakenMultiplier * CombatUtilities.getSmiteMultiplier(target, source);
 
       // 2026-12-24 更新：荆棘伤害受持有者对应伤害类型的增幅加成，且可以暴击。
       let thornAmplify = 0;
@@ -280,15 +292,15 @@ class CombatUtilities {
         (1.0 + targetResistance / 100.0) *
         targetThornPower *
         (1.0 + thornAmplify);
-      const thornsDamageRoll =
-        Math.random() < target.combatDetails.combatStats.criticalRate
-          ? CombatUtilities.rollCriticalDamage(thornsMaxDamage, target.combatDetails.combatStats)
-          : CombatUtilities.randomInt(1, thornsMaxDamage);
-
-      let mitigatedThornsDamage = Math.ceil(sourceDamageTakenRatio * thornsDamageRoll);
-
-      thornDamageDone = Math.min(mitigatedThornsDamage, source.combatDetails.currentHitpoints);
-      source.combatDetails.currentHitpoints -= thornDamageDone;
+      const thornCrit = Math.random() < target.combatDetails.combatStats.criticalRate;
+      const thornsDamageRoll = thornCrit
+        ? CombatUtilities.rollCriticalDamage(thornsMaxDamage, target.combatDetails.combatStats)
+        : CombatUtilities.randomInt(1, thornsMaxDamage);
+      const penetration = targetPenetration + (thornCrit ? target.combatDetails.combatStats.shatter || 0 : 0);
+      const mitigatedThornsDamage = Math.ceil(
+        CombatUtilities.getDamageTakenRatio(sourceResistance, penetration) * thornsDamageRoll,
+      );
+      thornDamageDone = CombatUtilities.applyDamage(target, source, mitigatedThornsDamage);
     }
 
     let retaliationDamageDone = 0;
@@ -299,22 +311,13 @@ class CombatUtilities {
           Math.pow(source.combatDetails.smashEvasionRating, 1.4));
 
       if (retaliationHitChance > Math.random()) {
-        let sourceEffectiveArmor = source.combatDetails.totalArmor;
-        if (sourceEffectiveArmor > 0) {
-          sourceEffectiveArmor = sourceEffectiveArmor / (1.0 + target.combatDetails.combatStats.armorPenetration);
-        }
-
-        let sourceDamageTakenRatio = 100.0 / (100.0 + sourceEffectiveArmor);
-        if (sourceEffectiveArmor < 0) {
-          sourceDamageTakenRatio = (100.0 - sourceEffectiveArmor) / 100.0;
-        }
-
         let targetTaskDamageMultiplier = 1.0 + target.combatDetails.combatStats.taskDamage;
         let sourceDamageTakenMultiplier = 1.0 + source.combatDetails.combatStats.damageTaken;
         // 2026-12-24 更新：反伤（钝击 = 物理伤害）受持有者物理增幅加成，且可以暴击。
         let retaliationDamageMultiplier =
           targetTaskDamageMultiplier *
           sourceDamageTakenMultiplier *
+          CombatUtilities.getSmiteMultiplier(target, source) *
           (1 + target.combatDetails.combatStats.physicalAmplify);
 
         let premitigatedDamage = damageRoll;
@@ -329,15 +332,20 @@ class CombatUtilities {
 
         // 与 Rust 保持一致，保留未暴击时的随机数顺序。
         let retaliationDamageRoll = CombatUtilities.randomInt(retaliationMinDamage, retaliationMaxDamage);
+        let penetration = target.combatDetails.combatStats.armorPenetration;
         if (Math.random() < target.combatDetails.combatStats.criticalRate) {
+          penetration += target.combatDetails.combatStats.shatter || 0;
           retaliationDamageRoll = CombatUtilities.rollCriticalDamage(
             retaliationMaxDamage,
             target.combatDetails.combatStats,
           );
         }
-        let mitigatedRetaliationDamage = Math.ceil(sourceDamageTakenRatio * retaliationDamageRoll);
-        retaliationDamageDone = Math.min(mitigatedRetaliationDamage, source.combatDetails.currentHitpoints);
-        source.combatDetails.currentHitpoints -= retaliationDamageDone;
+        const sourceDamageTakenRatio = CombatUtilities.getDamageTakenRatio(
+          source.combatDetails.totalArmor,
+          penetration,
+        );
+        const mitigatedRetaliationDamage = Math.ceil(sourceDamageTakenRatio * retaliationDamageRoll);
+        retaliationDamageDone = CombatUtilities.applyDamage(target, source, mitigatedRetaliationDamage);
       }
     }
 

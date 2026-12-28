@@ -182,6 +182,16 @@
         </div>
       </div>
 
+      <TalismanEditor
+        v-if="skilling.profile"
+        mode="skilling"
+        class="mt-3"
+        :belt="skillingBelt"
+        :model-value="skilling.profile.talismans"
+        :disabled="skilling.running"
+        @update:model-value="skilling.setTalismans"
+      />
+
       <div v-if="skilling.running" class="mt-3" data-skilling-progress aria-live="polite">
         <div class="mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
           <span>{{ progressLabel }}</span>
@@ -1109,6 +1119,7 @@ import { ensureItemIconSymbols, hasItemIconSymbol, itemIconHref } from '../../se
 import { formatCompactAmount } from '../../services/amountFormatting.js';
 import { applyTampermonkeySkillingImportMessage } from '../../services/tampermonkeyImportBridge.js';
 import { useSimulatorStore } from '../../stores/simulatorStore.js';
+import TalismanEditor from '../components/TalismanEditor.vue';
 import { useSkillingStore } from '../../stores/skillingStore.js';
 import { buildSkillingDrinkStatuses } from '../skillingDrinkPresentation.js';
 import { buildSkillingRangeSummary } from '../skillingRangeSummary.js';
@@ -1116,6 +1127,9 @@ import { buildSkillingRangeSummary } from '../skillingRangeSummary.js';
 const TAMPERMONKEY_BRIDGE_CHANNEL = 'mwi-tm-bridge';
 const SNAPSHOT_WARNING_MS = 30 * 60 * 1000;
 const skilling = useSkillingStore();
+const skillingBelt = computed(() =>
+  skilling.profile?.equipment?.find((item) => item.isEquipped && item.equipmentType === '/equipment_types/belt'),
+);
 const simulator = useSimulatorStore();
 // G-1 收口（2026-09-05）：combat 手动模拟/任一队列/advisor 任一占用中封死价格
 // override 输入——与 store 层 isPricingMutationBlocked 同口径五条件（SettingsPage.

@@ -19,6 +19,7 @@ export const COMBAT_PLAYER_KEYS = [
   'name',
   'levels',
   'equipment',
+  'talismans',
   'food',
   'drinks',
   'abilities',

@@ -80,6 +80,10 @@ impl std::fmt::Display for UnitError {
     }
 }
 
+fn is_zero_stat(value: &f64) -> bool {
+    *value == 0.0
+}
+
 /// 战斗数值面板（等价 JS `combatDetails.combatStats` 全字段）。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -169,6 +173,20 @@ pub struct CombatStats {
     /// 2026-12-24 更新：符石威力（腰带装备提供）。
     pub talisman_power: f64,
     pub finisher: f64,
+    #[serde(default, skip_serializing_if = "is_zero_stat")]
+    pub smite: f64,
+    #[serde(default, skip_serializing_if = "is_zero_stat")]
+    pub shatter: f64,
+    #[serde(default, skip_serializing_if = "is_zero_stat")]
+    pub consistency: f64,
+    #[serde(default, skip_serializing_if = "is_zero_stat")]
+    pub overkill: f64,
+    #[serde(default, skip_serializing_if = "is_zero_stat")]
+    pub echo: f64,
+    #[serde(default, skip_serializing_if = "is_zero_stat")]
+    pub fortify: f64,
+    #[serde(default, skip_serializing_if = "is_zero_stat")]
+    pub talisman_damage_taken: f64,
     /// 忠实复刻 JS 怪癖：`combatStats` 初始对象**没有** tenacity 键（面板有），
     /// 结算 `undefined + x` 得 NaN；数据驱动的怪物可能带上数值。
     /// `None` = JS 的 undefined（序列化为缺失键），`Some(NaN)` = 结算后的 NaN（序列化为 null）。
@@ -267,6 +285,13 @@ impl Default for CombatStats {
             talisman_slots: 0.0,
             talisman_power: 0.0,
             finisher: 0.0,
+            smite: 0.0,
+            shatter: 0.0,
+            consistency: 0.0,
+            overkill: 0.0,
+            echo: 0.0,
+            fortify: 0.0,
+            talisman_damage_taken: 0.0,
             tenacity: None,
             ability_haste: None,
             max_hitpoints_ratio: 0.0,
@@ -377,6 +402,13 @@ combat_stats_numeric_fields! {
     talisman_slots => "talismanSlots",
     talisman_power => "talismanPower",
     finisher => "finisher",
+    smite => "smite",
+    shatter => "shatter",
+    consistency => "consistency",
+    overkill => "overkill",
+    echo => "echo",
+    fortify => "fortify",
+    talisman_damage_taken => "talismanDamageTaken",
     max_hitpoints_ratio => "maxHitpointsRatio",
     max_manapoints_ratio => "maxManapointsRatio",
 }
@@ -792,6 +824,7 @@ pub enum BuffSourceSelector {
 #[derive(Clone, Debug)]
 pub struct CombatUnit {
     pub is_player: bool,
+    pub stored_overkill: f64,
     pub is_stunned: bool,
     pub stun_expire_time: Option<f64>,
     pub is_blinded: bool,
@@ -873,6 +906,7 @@ impl Default for CombatUnit {
     fn default() -> Self {
         Self {
             is_player: false,
+            stored_overkill: 0.0,
             is_stunned: false,
             stun_expire_time: None,
             is_blinded: false,
@@ -1055,6 +1089,7 @@ impl CombatUnit {
     /// （`build_unit_from_spec` 的写入字段与 default 形态共同构成复用的覆盖面）。
     fn reset_to_default_impl(&mut self, clear_loadout_slots: bool) {
         self.is_player = false;
+        self.stored_overkill = 0.0;
         self.is_stunned = false;
         self.stun_expire_time = None;
         self.is_blinded = false;
@@ -1274,7 +1309,7 @@ impl CombatUnit {
             cd.ranged_evasion_rating += base_ranged_evasion * boost.ratio_boost;
         }
 
-        cd.combat_stats.damage_taken = boosts.damage_taken.flat_boost;
+        cd.combat_stats.damage_taken = cd.combat_stats.talisman_damage_taken + boosts.damage_taken.flat_boost;
 
         cd.magic_accuracy_rating = (10.0 + cd.attack_level)
             * (1.0 + cd.combat_stats.magic_accuracy)
@@ -1875,10 +1910,11 @@ impl CombatUnit {
         self.silence_expire_time = None;
         self.is_blinded = false;
         self.blind_expire_time = None;
-        self.combat_details.combat_stats.damage_taken = 0.0;
+        self.stored_overkill = 0.0;
+        self.combat_details.combat_stats.damage_taken = self.combat_details.combat_stats.talisman_damage_taken;
         if let Some(class_base) = &self.class_base_combat_stats {
             let mut base = class_base.clone();
-            base.damage_taken = 0.0;
+            base.damage_taken = base.talisman_damage_taken;
             self.base_combat_stats = Some(base);
         } else {
             self.refresh_base_combat_stats();

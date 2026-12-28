@@ -349,7 +349,6 @@
           :open="equipmentModalOpen"
           :title="enhancingGearLabel"
           panel-class="max-w-3xl max-h-[88vh] overflow-y-auto"
-          initial-focus-selector="[data-enhancement-equipment] input[role='combobox']"
           @close="equipmentModalOpen = false"
         >
           <div class="space-y-3" data-enhancement-equipment>
@@ -391,6 +390,12 @@
                 />
               </div>
             </div>
+            <TalismanEditor
+              mode="enhancing"
+              :model-value="enhancement.config.talismans"
+              :belt="enhancement.config.equipmentSlots?.belt"
+              @update:model-value="enhancement.patchConfig({ talismans: $event })"
+            />
           </div>
         </BaseModal>
 
@@ -1300,6 +1305,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Star } from '@lucide/vue';
 import BaseModal from '../components/BaseModal.vue';
+import TalismanEditor from '../components/TalismanEditor.vue';
 import { SearchCombobox } from '../components/ui/combobox/index.js';
 import { Progress } from '../components/ui/progress/index.js';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '../components/ui/select/index.js';

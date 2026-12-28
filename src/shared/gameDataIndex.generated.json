@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generatedAt": "2026-12-28T01:41:42.229Z",
+    "generatedAt": "2026-12-28T03:17:03.187Z",
     "levelKeys": [
       "stamina",
       "intelligence",
@@ -11876,6 +11876,9 @@
       "equipmentDetail": {
         "type": "/equipment_types/belt"
       },
+      "talismanSlots": 2,
+      "talismanPower": 0.15,
+      "talismanPowerPerLevel": 0.003,
       "hitpointRestore": 0,
       "manapointRestore": 0,
       "recoveryDuration": 0,
@@ -22678,6 +22681,9 @@
       "equipmentDetail": {
         "type": "/equipment_types/belt"
       },
+      "talismanSlots": 3,
+      "talismanPower": 0.2,
+      "talismanPowerPerLevel": 0.004,
       "hitpointRestore": 0,
       "manapointRestore": 0,
       "recoveryDuration": 0,
@@ -22723,6 +22729,9 @@
       "equipmentDetail": {
         "type": "/equipment_types/belt"
       },
+      "talismanSlots": 3,
+      "talismanPower": 0.216,
+      "talismanPowerPerLevel": 0.00432,
       "hitpointRestore": 0,
       "manapointRestore": 0,
       "recoveryDuration": 0,
@@ -31196,6 +31205,9 @@
       "equipmentDetail": {
         "type": "/equipment_types/belt"
       },
+      "talismanSlots": 1,
+      "talismanPower": 0.1,
+      "talismanPowerPerLevel": 0.002,
       "hitpointRestore": 0,
       "manapointRestore": 0,
       "recoveryDuration": 0,
@@ -91246,6 +91258,18 @@
         }
       },
       {
+        "hrid": "/items/talisman_belt",
+        "name": "Talisman Belt",
+        "categoryHrid": "/item_categories/equipment",
+        "itemLevel": 100,
+        "sellPrice": 1000000,
+        "sortIndex": 556,
+        "isTradable": true,
+        "equipmentType": "/equipment_types/belt",
+        "noncombatStats": {},
+        "noncombatEnhancementBonuses": {}
+      },
+      {
         "hrid": "/items/grandmaster_enhancing_charm",
         "name": "Grandmaster Enhancing Charm",
         "categoryHrid": "/item_categories/equipment",
@@ -91260,6 +91284,42 @@
         "noncombatEnhancementBonuses": {
           "enhancingExperience": 0.008
         }
+      },
+      {
+        "hrid": "/items/dragon_belt",
+        "name": "Dragon Belt",
+        "categoryHrid": "/item_categories/equipment",
+        "itemLevel": 110,
+        "sellPrice": 5000000,
+        "sortIndex": 557,
+        "isTradable": true,
+        "equipmentType": "/equipment_types/belt",
+        "noncombatStats": {},
+        "noncombatEnhancementBonuses": {}
+      },
+      {
+        "hrid": "/items/orions_belt",
+        "name": "Orion's Belt",
+        "categoryHrid": "/item_categories/equipment",
+        "itemLevel": 120,
+        "sellPrice": 10000000,
+        "sortIndex": 558,
+        "isTradable": true,
+        "equipmentType": "/equipment_types/belt",
+        "noncombatStats": {},
+        "noncombatEnhancementBonuses": {}
+      },
+      {
+        "hrid": "/items/orions_belt_refined",
+        "name": "Orion's Belt ★",
+        "categoryHrid": "/item_categories/equipment",
+        "itemLevel": 120,
+        "sellPrice": 10000000,
+        "sortIndex": 559,
+        "isTradable": true,
+        "equipmentType": "/equipment_types/belt",
+        "noncombatStats": {},
+        "noncombatEnhancementBonuses": {}
       }
     ],
     "enhancingDrinks": [
