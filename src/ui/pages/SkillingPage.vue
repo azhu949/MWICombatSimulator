@@ -202,13 +202,7 @@
     </div>
 
     <div
-      v-if="
-        skilling.resultStale ||
-        snapshotIsOld ||
-        expiredBuffWarningCount > 0 ||
-        foragingProcessingNoticeVisible ||
-        skilling.error
-      "
+      v-if="skilling.resultStale || snapshotIsOld || expiredBuffWarningCount > 0 || skilling.error"
       class="grid gap-2 sm:grid-cols-2"
       data-skilling-warnings
       aria-live="polite"
@@ -232,17 +226,6 @@
         class="rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
       >
         {{ expiredBuffWarningText }}
-      </p>
-      <p
-        v-if="foragingProcessingNoticeVisible"
-        class="rounded border border-primary/40 bg-primary/10 px-3 py-2 text-xs text-primary"
-      >
-        {{
-          t(
-            'common:skilling.processingUnsupportedWarning',
-            'Processing effects and Processing Tea are not yet included in foraging output values; foraging routes are optimized without them.',
-          )
-        }}
       </p>
       <p
         v-if="skilling.error"
@@ -979,6 +962,14 @@
           <h3 class="mb-2 font-heading text-sm font-semibold text-success">
             {{ t('common:skilling.outputMaterials', 'Output ledger') }}
           </h3>
+          <p v-if="foragingProcessingNoticeVisible" class="mb-2 text-xs leading-relaxed text-muted-foreground">
+            {{
+              t(
+                'common:skilling.processingHint',
+                'Quantities include expected processing yields. Processing consumes the whole drop, producing 1 fabric per pair and a 50% chance of 1 more for an odd item.',
+              )
+            }}
+          </p>
           <div class="overflow-x-auto">
             <Table class="min-w-[560px] w-full text-left text-xs"
               ><TableHeader class="border-y border-border text-[10px] uppercase text-muted-foreground"
@@ -1152,6 +1143,11 @@ const modeHelpModalOpen = ref(false);
 const activeSegment = ref(null);
 const activeSegmentIsCandidate = ref(false);
 const activeSegmentIsRangeSummary = computed(() => activeSegment.value?.isRangeSummary === true);
+const foragingProcessingNoticeVisible = computed(
+  () =>
+    activeSegment.value?.skillHrid === '/skills/foraging' &&
+    activeSegment.value.outputItems?.some((row) => row.itemHrid.endsWith('_fabric')),
+);
 const activeConsumedDrinks = computed(() =>
   (activeSegment.value?.drinks || []).filter((drink) => Number(drink?.count) > 1e-9),
 );
@@ -1202,11 +1198,6 @@ const runScopes = computed(() => [
   { value: 'single', label: t('common:skilling.runScopeSingle', 'Single') },
   { value: 'all', label: t('common:skilling.runScopeAll', 'All') },
 ]);
-const requestedSkillHrids = computed(() =>
-  skilling.runScope === 'single'
-    ? [skilling.selectedRunSkillHrid].filter((skillHrid) => skillHrids.value.includes(skillHrid))
-    : skillHrids.value,
-);
 const selectedSkillHrid = computed(() =>
   skillHrids.value.includes(skilling.selectedView) ? skilling.selectedView : skillHrids.value[0],
 );
@@ -1302,17 +1293,6 @@ const expiredProfileBuffCount = computed(
 const expiredBuffWarningCount = computed(() =>
   Math.max(Number(skilling.expiredBuffCount || 0), expiredProfileBuffCount.value),
 );
-const foragingProcessingNoticeVisible = computed(() => {
-  const skillHrid = '/skills/foraging';
-  const currentLevel = Math.max(1, Number(skilling.profile?.skills?.[skillHrid]?.level || 1));
-  const targetLevel = Number(skilling.targetLevels?.[skillHrid] ?? currentLevel);
-  const resultPlan = skilling.plansBySkill?.[skillHrid];
-  const resultIncludesUpgrade = Boolean(
-    resultPlan && (Number(resultPlan.targetLevel) > Number(resultPlan.startLevel) || resultPlan.segments?.length > 0),
-  );
-  const nextRunIncludesUpgrade = requestedSkillHrids.value.includes(skillHrid) && targetLevel > currentLevel;
-  return Boolean(skilling.profile && (resultIncludesUpgrade || nextRunIncludesUpgrade));
-});
 const buffExpiredSinceResult = computed(() => {
   const generatedAt = Number(skilling.result?.generatedAt || 0);
   return (

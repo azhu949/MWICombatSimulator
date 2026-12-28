@@ -1,4 +1,24 @@
 {
+  "2026年12月28日（v3.3.4）": {
+    "label": {
+      "zh": "2026年12月28日（v3.3.4）",
+      "en": "December 28, 2026 (v3.3.4)"
+    },
+    "newFeatures": {
+      "zh": [
+        "采摘规划计入加工效果与加工茶，布料按配方折算期望产出。",
+        "采摘路线会比较喝与不喝加工茶的净收益，择优规划。"
+      ],
+      "en": [
+        "Foraging planning now includes Processing effects and Processing Tea, converting drops into expected fabric output using tailoring recipes.",
+        "Foraging routes compare net returns with and without Processing Tea and choose the better one."
+      ]
+    },
+    "improvements": {
+      "zh": ["采摘产物明细下方补上加工说明，去掉旧的未计入提示。"],
+      "en": ["The foraging output ledger now carries a processing note, replacing the old not-included warning."]
+    }
+  },
   "2026年12月28日（v3.3.3）": {
     "label": {
       "zh": "2026年12月28日（v3.3.3）",

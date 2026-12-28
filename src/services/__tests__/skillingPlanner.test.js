@@ -1752,7 +1752,7 @@ describe('skillingPlanner', () => {
     expect(result.segments[1].drinks).toEqual([expect.objectContaining({ itemHrid: '/items/wisdom_tea', count: 1 })]);
   });
 
-  it('excludes unsupported Processing Tea from foraging candidates', () => {
+  it('skips Processing Tea when the foraging action has no processable drops', () => {
     const skillHrid = '/skills/foraging';
     const actionTypeHrid = '/action_types/foraging';
     const processingTea = {

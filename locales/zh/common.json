@@ -1930,7 +1930,7 @@
     "allSkills": "全部技能",
     "stale": "目标、价格、优化设置或角色快照已变化，当前结果已过期。",
     "expiredBuffWarning": "{{count}} 个临时 Buff 已过期，计算时未计入。",
-    "processingUnsupportedWarning": "加工效果与加工茶尚未计入采摘产物估值；采摘路线会在不考虑它们的情况下进行优化。",
+    "processingHint": "产量已计入加工期望值。触发加工时消耗整批对应原料，每 2 份制成 1 份布料，余下的单份有 50% 概率再制成 1 份布料。",
     "oldSnapshotWarning": "角色快照已超过 30 分钟。",
     "noProfile": "尚无当前角色生活技能快照",
     "overview": "总览",

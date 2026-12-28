@@ -15,8 +15,22 @@ export const SKILLING_BALANCED_COST_TOLERANCE = 0.1;
 
 const EPSILON = 1e-9;
 const NANOSECONDS_PER_MILLISECOND = 1_000_000;
-const UNSUPPORTED_SKILLING_BUFF_TYPE_HRIDS = new Set(['/buff_types/processing']);
 const GATHERING_SKILL_KEYS = new Set(['milking', 'foraging', 'woodcutting']);
+// 从裁缝配方读取原料与布料的对应关系（如亚麻 → 亚麻布、蚕茧 → 丝绸），排除皮革。
+const FORAGING_FABRIC_BY_MATERIAL = new Map(
+  defaultSkillingData.actions
+    .filter(
+      (action) =>
+        action.category === '/action_categories/tailoring/material' &&
+        action.inputItems.length === 1 &&
+        action.inputItems[0].count === 2 &&
+        action.outputItems.length === 1 &&
+        action.outputItems[0].count === 1 &&
+        action.outputItems[0].itemHrid.endsWith('_fabric'),
+    )
+    .map((action) => [action.inputItems[0].itemHrid, action.outputItems[0].itemHrid]),
+);
+const PROCESSING_TEA = '/items/processing_tea';
 const INVIGORATION_SKILL_KEYS = new Set(['cooking', 'brewing']);
 const PROSPERITY_SKILL_KEYS = new Set(['cheesesmithing', 'crafting', 'tailoring']);
 const EQUIPMENT_STATE_KEYS = Object.freeze([
@@ -530,10 +544,7 @@ function buildDrinkLoadouts(data, actionTypeHrid, maximumSlots, blockedUniqueHri
   );
   const drinks = (data?.drinks || [])
     .filter(
-      (drink) =>
-        drink?.usableInActionTypeMap?.[actionTypeHrid] === true &&
-        finiteNumber(drink?.durationSeconds, 0) > 0 &&
-        !(drink?.buffs || []).some((buff) => UNSUPPORTED_SKILLING_BUFF_TYPE_HRIDS.has(normalizeHrid(buff?.typeHrid))),
+      (drink) => drink?.usableInActionTypeMap?.[actionTypeHrid] === true && finiteNumber(drink?.durationSeconds, 0) > 0,
     )
     .sort(
       (left, right) =>
@@ -1208,8 +1219,18 @@ export function calculateSkillingActionCandidate({
   for (const input of action?.inputItems || []) {
     addAmount(requiredItems, input?.itemHrid, finiteNumber(input?.count, 0) * completionCount * artisanMultiplier);
   }
+  const processingChance = skill === 'foraging' ? clamp(bonuses.processing, 0, 1) : 0;
   for (const drop of action?.dropTable || []) {
-    addAmount(outputItems, drop?.itemHrid, expectedDropCount(drop) * completionCount * outputMultiplier);
+    const count = expectedDropCount(drop) * completionCount * outputMultiplier;
+    const fabric = processingChance > 0 && FORAGING_FABRIC_BY_MATERIAL.get(drop?.itemHrid);
+    if (fabric) {
+      // 触发时消耗整次普通掉落。奇数余下的 1 份有一半概率出布，故任意 n 份的期望都是 n/2。
+      const processed = count * processingChance;
+      addAmount(outputItems, drop.itemHrid, count - processed);
+      addAmount(outputItems, fabric, processed / 2);
+    } else {
+      addAmount(outputItems, drop?.itemHrid, count);
+    }
   }
   for (const drop of action?.essenceDropTable || []) {
     addAmount(
@@ -1603,6 +1624,7 @@ function evaluateLevelOptions({
   data,
   external,
   drinkState,
+  allowNewProcessingTea = true,
   actionStartWindowSeconds,
   renewDrinkHrids = [],
   inventoryReuseCompletionInterval = null,
@@ -1648,6 +1670,10 @@ function evaluateLevelOptions({
   const missingPriceHrids = new Set();
   let best = null;
   for (const action of actions) {
+    // 不再喝加工茶的路线也必须保留已喝下的茶，直到它到期。
+    const skipProcessingTea =
+      !requiredActiveDrinkHrids.has(PROCESSING_TEA) &&
+      (!allowNewProcessingTea || !action.dropTable?.some((drop) => FORAGING_FABRIC_BY_MATERIAL.has(drop?.itemHrid)));
     const equipmentLoadouts = equipmentLoadoutsForAction(action);
     for (const equipmentLoadout of equipmentLoadouts) {
       const slotCount = Math.max(1, integer(equipmentLoadout?.drinkSlots, 1));
@@ -1661,6 +1687,7 @@ function evaluateLevelOptions({
       }
       for (const drinkLoadout of drinkCache.get(availableSlotCount)) {
         const selectedDrinkHrids = new Set(drinkLoadout.map((drink) => normalizeHrid(drink?.hrid)).filter(Boolean));
+        if (skipProcessingTea && selectedDrinkHrids.has(PROCESSING_TEA)) continue;
         if (Array.from(requiredActiveDrinkHrids).some((itemHrid) => !selectedDrinkHrids.has(itemHrid))) {
           continue;
         }
@@ -2029,6 +2056,7 @@ function simulateSkillingLevelAction({
   balancedCostTolerance = SKILLING_BALANCED_COST_TOLERANCE,
   fallbackOptimizationMode = null,
   primaryDrinkCycleLimit = Infinity,
+  allowNewProcessingTea = true,
   actionTypeHrid,
   iterationStart = 0,
 }) {
@@ -2074,6 +2102,7 @@ function simulateSkillingLevelAction({
       data,
       external,
       drinkState: simulatedDrinkState,
+      allowNewProcessingTea,
       actionStartWindowSeconds: externalStartWindowSeconds,
       feeRate,
       optimizationMode: activeOptimizationMode,
@@ -2352,7 +2381,7 @@ export function planSkillingSkill({
     );
     const levelMissingPriceHrids = new Set();
     function simulateAction(action, mode, balancedLowestCostPerExperience = null, simulationOptions = {}) {
-      const simulation = simulateSkillingLevelAction({
+      const simulationInput = {
         action,
         profile,
         skillHrid,
@@ -2375,11 +2404,34 @@ export function planSkillingSkill({
         actionTypeHrid,
         iterationStart: planningIteration,
         ...simulationOptions,
-      });
+      };
+      const simulation = simulateSkillingLevelAction(simulationInput);
       if (simulation.status !== 'ok' || !simulation.alternative) {
         (simulation.missingPriceHrids || []).forEach((hrid) => levelMissingPriceHrids.add(hrid));
+        return simulation;
       }
-      return simulation;
+
+      // 短阶段会一次扣除整杯茶的成本。若加工茶还会占用后续阶段的槽位，
+      // 从相同的等级起点另算一条不新喝加工茶的路线，再按整级结果择优。
+      const processingTeaCarriesOver = simulation.segments.some(
+        (segment, index) =>
+          index < simulation.segments.length - 1 &&
+          segment.endingDrinkState?.itemsByHrid?.[PROCESSING_TEA]?.remainingSeconds > EPSILON &&
+          segment.drinks.some((drink) => drink.itemHrid === PROCESSING_TEA && drink.count > 0),
+      );
+      if (!processingTeaCarriesOver) return simulation;
+
+      const withoutTea = simulateSkillingLevelAction({ ...simulationInput, allowNewProcessingTea: false });
+      if (!withoutTea.alternative) return simulation;
+      return compareCandidates(
+        withoutTea.alternative,
+        simulation.alternative,
+        mode,
+        balancedLowestCostPerExperience,
+        normalizedBalancedCostTolerance,
+      ) < 0
+        ? withoutTea
+        : simulation;
     }
     function simulateAvailableActions(mode, balancedLowestCostPerExperience = null) {
       return availableActions

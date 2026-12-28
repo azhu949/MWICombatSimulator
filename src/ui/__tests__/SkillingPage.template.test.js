@@ -103,7 +103,6 @@ describe('SkillingPage workspace', () => {
     expect(pageSource).toContain('skilling.setRunScope(scope.value)');
     expect(pageSource).toContain('skilling.selectedRunSkillHrid');
     expect(pageSource).toContain('skilling.setSelectedRunSkillHrid(selected)');
-    expect(pageSource).toContain('requestedSkillHrids');
     expect(pageSource).toContain('plannerActionLabel');
     expect(pageSource).toContain('common:skilling.calculateAll');
     expect(pageSource).toContain('common:skilling.calculateSelected');
@@ -126,9 +125,9 @@ describe('SkillingPage workspace', () => {
   it('renders overview, route, price, equipment, and narrow-screen table views', () => {
     expect(pageSource).toContain('data-skilling-overview');
     expect(pageSource).toContain('foragingProcessingNoticeVisible');
-    expect(pageSource).toContain('resultIncludesUpgrade');
-    expect(pageSource).toContain('nextRunIncludesUpgrade');
-    expect(pageSource).toContain('common:skilling.processingUnsupportedWarning');
+    expect(pageSource).toContain("activeSegment.value?.skillHrid === '/skills/foraging'");
+    expect(pageSource).toContain('common:skilling.processingHint');
+    expect(pageSource).not.toContain('processingUnsupportedWarning');
     expect(pageSource).toContain('data-skilling-routes');
     expect(pageSource).toContain('data-skilling-range-summary');
     expect(pageSource).toContain('data-skilling-route-stages');

@@ -1930,7 +1930,7 @@
     "allSkills": "All skills",
     "stale": "Results are stale because targets, prices, optimization settings, or the character snapshot changed.",
     "expiredBuffWarning": "{{count}} temporary Buff(s) expired and were excluded.",
-    "processingUnsupportedWarning": "Processing effects and Processing Tea are not yet included in foraging output values; foraging routes are optimized without them.",
+    "processingHint": "Quantities include expected processing yields. Processing consumes the whole drop, producing 1 fabric per pair and a 50% chance of 1 more for an odd item.",
     "oldSnapshotWarning": "This character snapshot is more than 30 minutes old.",
     "noProfile": "No current-character skilling snapshot",
     "overview": "Overview",
