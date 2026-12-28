@@ -294,7 +294,7 @@ export function resolveEvaluationSeeds(payload, seeds, rounds = TRIGGER_OPTIMIZE
 // 注意难度会改血量：丛林小怪 tier0 = 500、tier4 = 2500，所以必须用同难度构造。
 //   min   最小怪血量 —— 「小怪」尺度（斩杀线、单目标防浪费阈值）
 //   max   最大怪血量 —— 阈值合法区间上界
-//   group 区域随机刷新的怪物血量之和 —— 「一整波」尺度（AOE 的敌方总血量阈值）
+//   group 普通区域取随机刷新表血量之和，地牢按各阶段的满编随机波估算，取最大值。
 //   waveSize 一波怪的**上限**人数（randomSpawnInfo.maxSpawnCount，见 zone.js
 //            buildEncounterFromSpawnInfo 的循环上界；实际人数还会被 maxTotalStrength
 //            提前截断）—— 「已死怪数」类候选的阈值上界（2026-09-20）。
@@ -308,30 +308,63 @@ export function resolveEnemyHpScale(payload) {
     if (!zoneHrid) return null;
     const difficultyTier = Number(payload?.zone?.difficultyTier) || 0;
     const zone = new Zone(zoneHrid, difficultyTier);
-    const spawnInfo = zone?.monsterSpawnInfo;
-    if (!spawnInfo) return null;
+    // 地牢实际刷怪走 Zone.getNextWave，普通区域的 fightInfo 在地牢中为空表。
+    const randomWaves = zone.isDungeon
+      ? Object.values(zone.dungeonSpawnInfo?.randomSpawnInfoMap ?? {})
+      : [zone.monsterSpawnInfo?.randomSpawnInfo];
+    const fixedWaves = zone.isDungeon
+      ? Object.values(zone.dungeonSpawnInfo?.fixedSpawnsMap ?? {})
+      : [zone.monsterSpawnInfo?.bossSpawns ?? []];
+    const hpByMonster = new Map();
+    let hasBoss = false;
+    let hasCharging = false;
     const readHp = (spawn) => {
       const hrid = String(spawn?.combatMonsterHrid ?? '');
       if (!hrid) return 0;
-      const monster = new Monster(hrid, difficultyTier);
+      const tier = difficultyTier + toFiniteNumber(spawn.difficultyTier, 0);
+      const key = `${hrid}|${tier}`;
+      if (hpByMonster.has(key)) return hpByMonster.get(key);
+      const monster = new Monster(hrid, tier);
       monster.updateCombatDetails();
-      return toFiniteNumber(monster.combatDetails?.maxHitpoints, 0);
+      hasBoss ||= monster.isBoss;
+      hasCharging ||= monster.abilities.some((ability) => ability?.isCharged);
+      const hp = toFiniteNumber(monster.combatDetails?.maxHitpoints, 0);
+      hpByMonster.set(key, hp);
+      return hp;
     };
-    const randomSpawns = Array.isArray(spawnInfo.randomSpawnInfo?.spawns) ? spawnInfo.randomSpawnInfo.spawns : [];
-    const bossSpawns = Array.isArray(spawnInfo.bossSpawns) ? spawnInfo.bossSpawns : [];
-    const randomHp = randomSpawns.map(readHp).filter((hp) => hp > 0);
-    const bossHp = bossSpawns.map(readHp).filter((hp) => hp > 0);
-    const allHp = [...randomHp, ...bossHp];
+
+    let waveSize = 0;
+    let group = 0;
+    for (const wave of randomWaves) {
+      const count = Math.floor(toFiniteNumber(wave?.maxSpawnCount, 0));
+      waveSize = Math.max(waveSize, count);
+      // 地牢每阶段可抽取的怪物种类多于单波人数，按刷新权重取单怪平均血量。
+      let totalHp = 0;
+      let totalWeight = 0;
+      for (const spawn of wave?.spawns ?? []) {
+        const weight = zone.isDungeon ? toFiniteNumber(spawn.rate, 0) : 1;
+        if (weight <= 0) continue;
+        totalHp += readHp(spawn) * weight;
+        totalWeight += weight;
+      }
+      if (totalWeight > 0) group = Math.max(group, zone.isDungeon ? (totalHp / totalWeight) * count : totalHp);
+    }
+    for (const spawns of fixedWaves) {
+      // 固定波的 rate 可以为 0，仍会全员出场。
+      if (zone.isDungeon) waveSize = Math.max(waveSize, spawns.length);
+      spawns.forEach(readHp);
+    }
+    const allHp = [...hpByMonster.values()].filter((hp) => hp > 0);
     if (allHp.length === 0) return null;
-    const group = randomHp.reduce((sum, hp) => sum + hp, 0);
-    const waveSize = Math.floor(toFiniteNumber(spawnInfo.randomSpawnInfo?.maxSpawnCount, 0));
     return {
       min: Math.min(...allHp),
       max: Math.max(...allHp),
       group: group > 0 ? group : Math.max(...allHp),
+      hasBoss,
+      hasCharging,
       // 读不到（缺字段/非数字）→ 0：调用方据此跳过「已死怪数」类候选，
       // 而不是拿 0 当上界生成一批恒假的候选。
-      waveSize: waveSize > 0 ? waveSize : 0,
+      waveSize,
     };
   } catch (error) {
     return null;

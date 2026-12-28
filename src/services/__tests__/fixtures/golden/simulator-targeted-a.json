@@ -1,6 +1,6 @@
 {
   "error": null,
-  "eventCount": 455,
+  "eventCount": 463,
   "eventTrace": [
     {
       "hrid": null,
@@ -3203,7 +3203,7 @@
       "value": null
     }
   ],
-  "resultCallCount": 1498,
+  "resultCallCount": 1509,
   "resultCalls": [
     {
       "args": [
@@ -5014,7 +5014,7 @@
         "/parity/enemy/1",
         "/parity/player/1",
         "/abilities/entangle",
-        38
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -5038,25 +5038,17 @@
     },
     {
       "args": [
-        "/parity/enemy/1",
-        "parry",
-        100
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
         "/parity/player/0",
+        "/parity/enemy/0",
         "autoAttack",
-        "miss"
+        2
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/player/0",
         "/parity/enemy/0",
+        "/parity/player/0",
         "physicalThorns",
         1
       ],
@@ -5064,8 +5056,35 @@
     },
     {
       "args": [
-        "/parity/player/0",
         "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "physicalThorns",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
         "retaliation",
         "miss"
       ],
@@ -5094,7 +5113,7 @@
         "/parity/player/1",
         "/parity/enemy/0",
         "autoAttack",
-        0
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -5102,6 +5121,60 @@
       "args": [
         "/parity/enemy/0",
         "/parity/player/1",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
         "physicalThorns",
         4
       ],
@@ -5109,62 +5182,8 @@
     },
     {
       "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
+        "/parity/enemy/1",
         "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
         "retaliation",
         "miss"
       ],
@@ -5172,35 +5191,43 @@
     },
     {
       "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
+        "/parity/enemy/1",
+        "parry",
+        100
       ],
-      "method": "addAttack"
+      "method": "addHitpointsGained"
     },
     {
       "args": [
         "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
+        "/parity/player/1",
+        "autoAttack",
         5
       ],
       "method": "addAttack"
     },
     {
       "args": [
+        "/parity/player/1",
         "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
+        "physicalThorns",
         1
       ],
       "method": "addAttack"
     },
     {
       "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
         "/parity/player/0",
-        "/parity/enemy/1",
+        "/parity/enemy/0",
         "autoAttack",
         "miss"
       ],
@@ -5208,7 +5235,7 @@
     },
     {
       "args": [
-        "/parity/enemy/1",
+        "/parity/enemy/0",
         "/parity/player/0",
         "physicalThorns",
         5
@@ -5217,7 +5244,7 @@
     },
     {
       "args": [
-        "/parity/enemy/1",
+        "/parity/enemy/0",
         "/parity/player/0",
         "retaliation",
         "miss"
@@ -5424,7 +5451,7 @@
       "args": [
         "/parity/enemy/0",
         "parry",
-        88
+        86
       ],
       "method": "addHitpointsGained"
     },
@@ -5487,7 +5514,7 @@
         "/parity/player/1",
         "/parity/enemy/0",
         "autoAttack",
-        2
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -5532,7 +5559,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "retaliation",
-        "miss"
+        1
       ],
       "method": "addAttack"
     },
@@ -5541,7 +5568,7 @@
         "/parity/player/1",
         "/parity/enemy/0",
         "autoAttack",
-        "miss"
+        0
       ],
       "method": "addAttack"
     },
@@ -5550,7 +5577,7 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "physicalThorns",
-        6
+        4
       ],
       "method": "addAttack"
     },
@@ -5559,7 +5586,7 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "retaliation",
-        "miss"
+        2
       ],
       "method": "addAttack"
     },
@@ -5568,7 +5595,7 @@
         "/parity/player/0",
         "/parity/enemy/0",
         "autoAttack",
-        0
+        2
       ],
       "method": "addAttack"
     },
@@ -5592,6 +5619,263 @@
     },
     {
       "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "physicalThorns",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "regen",
+        77
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "regen",
+        164
+      ],
+      "method": "addManapointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "regen",
+        77
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "regen",
+        164
+      ],
+      "method": "addManapointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "/abilities/entangle",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/1",
+        "/abilities/entangle",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
         "/parity/player/1",
         "/parity/enemy/0",
         "autoAttack",
@@ -5604,7 +5888,7 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "physicalThorns",
-        3
+        4
       ],
       "method": "addAttack"
     },
@@ -5622,7 +5906,7 @@
         "/parity/player/0",
         "/parity/enemy/0",
         "autoAttack",
-        2
+        0
       ],
       "method": "addAttack"
     },
@@ -5638,70 +5922,11 @@
     {
       "args": [
         "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
         "/parity/player/0",
         "retaliation",
         "miss"
       ],
       "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "regen",
-        77
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "regen",
-        164
-      ],
-      "method": "addManapointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "regen",
-        77
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "regen",
-        164
-      ],
-      "method": "addManapointsGained"
     },
     {
       "args": [
@@ -5716,203 +5941,6 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "/abilities/entangle",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/1",
-        "/abilities/entangle",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "parry",
-        9
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "autoAttack",
         7
       ],
       "method": "addAttack"
@@ -6074,7 +6102,7 @@
       "args": [
         "/parity/enemy/0",
         "parry",
-        1
+        10
       ],
       "method": "addHitpointsGained"
     },
@@ -11326,7 +11354,7 @@
     },
     {
       "args": [
-        "/parity/player/1",
+        "/parity/player/0",
         "parry",
         100
       ],
@@ -11844,8 +11872,8 @@
     },
     {
       "args": [
-        "/parity/enemy/0",
         "/parity/player/1",
+        "/parity/enemy/0",
         "autoAttack",
         "miss"
       ],
@@ -11853,53 +11881,8 @@
     },
     {
       "args": [
+        "/parity/enemy/0",
         "/parity/player/1",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
         "physicalThorns",
         6
       ],
@@ -11907,37 +11890,10 @@
     },
     {
       "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
         "/parity/enemy/0",
         "/parity/player/1",
         "retaliation",
-        2
+        1
       ],
       "method": "addAttack"
     },
@@ -11964,7 +11920,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "retaliation",
-        2
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -11973,7 +11929,7 @@
         "/parity/player/0",
         "/parity/enemy/1",
         "autoAttack",
-        0
+        2
       ],
       "method": "addAttack"
     },
@@ -11982,7 +11938,7 @@
         "/parity/enemy/1",
         "/parity/player/0",
         "physicalThorns",
-        2
+        5
       ],
       "method": "addAttack"
     },
@@ -11997,17 +11953,44 @@
     },
     {
       "args": [
-        "/parity/enemy/1",
         "/parity/player/1",
+        "/parity/enemy/0",
         "autoAttack",
-        4
+        0
       ],
       "method": "addAttack"
     },
     {
       "args": [
+        "/parity/enemy/0",
         "/parity/player/1",
-        "/parity/enemy/1",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
         "physicalThorns",
         1
       ],
@@ -12015,7 +11998,25 @@
     },
     {
       "args": [
-        "/parity/player/1",
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "autoAttack",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
         "/parity/enemy/1",
         "retaliation",
         "miss"
@@ -12035,6 +12036,60 @@
       "args": [
         "/parity/enemy/0",
         "/parity/player/1",
+        "physicalThorns",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
         "physicalThorns",
         3
       ],
@@ -12042,34 +12097,7 @@
     },
     {
       "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
+        "/parity/enemy/1",
         "/parity/player/0",
         "retaliation",
         "miss"
@@ -12079,15 +12107,15 @@
     {
       "args": [
         "/parity/enemy/1",
-        "/parity/player/1",
+        "/parity/player/0",
         "autoAttack",
-        4
+        "miss"
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/player/1",
+        "/parity/player/0",
         "/parity/enemy/1",
         "retaliation",
         "miss"
@@ -12099,7 +12127,7 @@
         "/parity/player/1",
         "/parity/enemy/0",
         "autoAttack",
-        0
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -12123,8 +12151,16 @@
     },
     {
       "args": [
-        "/parity/player/0",
         "/parity/enemy/0",
+        "parry",
+        6
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
         "autoAttack",
         "miss"
       ],
@@ -12132,44 +12168,34 @@
     },
     {
       "args": [
-        "/parity/enemy/0",
         "/parity/player/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
         "/parity/enemy/0",
-        "/parity/player/0",
         "retaliation",
-        2
+        "miss"
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/player/1",
+        "/parity/enemy/1",
+        "parry",
+        2
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
         "/parity/enemy/0",
+        "/parity/player/1",
         "autoAttack",
-        2
+        "miss"
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/enemy/0",
         "/parity/player/1",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
         "/parity/enemy/0",
-        "/parity/player/1",
         "retaliation",
         "miss"
       ],
@@ -12179,6 +12205,33 @@
       "args": [
         "/parity/player/0",
         "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
         "autoAttack",
         0
       ],
@@ -12186,8 +12239,35 @@
     },
     {
       "args": [
-        "/parity/enemy/0",
+        "/parity/enemy/1",
         "/parity/player/0",
+        "physicalThorns",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/1",
+        "autoAttack",
+        9
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/1",
         "physicalThorns",
         1
       ],
@@ -12195,24 +12275,6 @@
     },
     {
       "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/1",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
         "/parity/player/1",
         "/parity/enemy/1",
         "retaliation",
@@ -12225,7 +12287,7 @@
         "/parity/player/1",
         "/parity/enemy/0",
         "autoAttack",
-        2
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -12243,15 +12305,6 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
         2
       ],
       "method": "addAttack"
@@ -12259,43 +12312,24 @@
     {
       "args": [
         "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        3
+        "parry",
+        2
       ],
-      "method": "addAttack"
+      "method": "addHitpointsGained"
     },
     {
       "args": [
         "/parity/enemy/0",
         "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
         "autoAttack",
-        0
+        4
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/enemy/1",
         "/parity/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
+        "/parity/enemy/0",
         "retaliation",
         "miss"
       ],
@@ -12314,15 +12348,6 @@
       "args": [
         "/parity/player/0",
         "/parity/enemy/1",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
         "retaliation",
         "miss"
       ],
@@ -12334,60 +12359,6 @@
         "/parity/enemy/0",
         "autoAttack",
         "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
       ],
       "method": "addAttack"
     },
@@ -12397,6 +12368,60 @@
         "/parity/player/1",
         "physicalThorns",
         4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        3
       ],
       "method": "addAttack"
     },
@@ -12431,7 +12456,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "physicalThorns",
-        7
+        2
       ],
       "method": "addAttack"
     },
@@ -12454,8 +12479,16 @@
     },
     {
       "args": [
-        "/parity/enemy/1",
         "/parity/player/1",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
         "autoAttack",
         "miss"
       ],
@@ -12463,8 +12496,17 @@
     },
     {
       "args": [
-        "/parity/player/1",
         "/parity/enemy/1",
+        "/parity/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
         "retaliation",
         "miss"
       ],
@@ -12473,69 +12515,15 @@
     {
       "args": [
         "/parity/enemy/0",
-        "/parity/player/0",
+        "/parity/player/1",
         "/abilities/entangle",
-        20
+        25
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "autoAttack",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
+        "/parity/player/1",
         "/parity/enemy/0",
         "retaliation",
         "miss"
@@ -12547,7 +12535,7 @@
         "/parity/enemy/1",
         "/parity/player/1",
         "autoAttack",
-        "miss"
+        4
       ],
       "method": "addAttack"
     },
@@ -12582,7 +12570,114 @@
         "/parity/player/0",
         "/parity/enemy/0",
         "autoAttack",
-        0
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/1",
+        "autoAttack",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/1",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/1",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -12606,71 +12701,34 @@
     },
     {
       "args": [
-        "/parity/enemy/1",
         "/parity/player/0",
-        "autoAttack",
-        8
+        "parry",
+        100
       ],
-      "method": "addAttack"
+      "method": "addHitpointsGained"
     },
     {
       "args": [
         "/parity/player/0",
         "/parity/enemy/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
         "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/1",
-        "autoAttack",
         7
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/player/1",
         "/parity/enemy/1",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
+        "/parity/player/0",
         "retaliation",
         "miss"
       ],
@@ -12706,7 +12764,7 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "retaliation",
-        3
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -12740,7 +12798,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "retaliation",
-        "miss"
+        2
       ],
       "method": "addAttack"
     },
@@ -12758,7 +12816,7 @@
         "/parity/enemy/1",
         "/parity/player/0",
         "retaliation",
-        "miss"
+        2
       ],
       "method": "addAttack"
     },
@@ -12772,17 +12830,34 @@
     },
     {
       "args": [
-        "/parity/enemy/0",
         "/parity/player/1",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
         "autoAttack",
-        "miss"
+        2
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/player/1",
         "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
         "retaliation",
         "miss"
       ],
@@ -12841,9 +12916,98 @@
     {
       "args": [
         "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "autoAttack",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "parry",
+        65
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
         "/parity/player/1",
         "autoAttack",
-        4
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -12867,17 +13031,26 @@
     },
     {
       "args": [
-        "/parity/enemy/1",
         "/parity/player/1",
+        "/parity/enemy/0",
         "autoAttack",
-        8
+        2
       ],
       "method": "addAttack"
     },
     {
       "args": [
+        "/parity/enemy/0",
         "/parity/player/1",
-        "/parity/enemy/1",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
         "retaliation",
         "miss"
       ],
@@ -12885,8 +13058,35 @@
     },
     {
       "args": [
-        "/parity/player/1",
+        "/parity/player/0",
         "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
         "autoAttack",
         0
       ],
@@ -12894,8 +13094,8 @@
     },
     {
       "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
+        "/parity/enemy/1",
+        "/parity/player/0",
         "physicalThorns",
         3
       ],
@@ -12903,34 +13103,7 @@
     },
     {
       "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
+        "/parity/enemy/1",
         "/parity/player/0",
         "retaliation",
         "miss"
@@ -12939,17 +13112,17 @@
     },
     {
       "args": [
-        "/parity/enemy/0",
+        "/parity/enemy/1",
         "/parity/player/1",
         "autoAttack",
-        8
+        "miss"
       ],
       "method": "addAttack"
     },
     {
       "args": [
         "/parity/player/1",
-        "/parity/enemy/0",
+        "/parity/enemy/1",
         "physicalThorns",
         1
       ],
@@ -12958,7 +13131,7 @@
     {
       "args": [
         "/parity/player/1",
-        "/parity/enemy/0",
+        "/parity/enemy/1",
         "retaliation",
         "miss"
       ],
@@ -13005,7 +13178,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "physicalThorns",
-        4
+        1
       ],
       "method": "addAttack"
     },
@@ -13013,6 +13186,318 @@
       "args": [
         "/parity/enemy/0",
         "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "parry",
+        100
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "parry",
+        10
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "autoAttack",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "parry",
+        6
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
         "retaliation",
         "miss"
       ],
@@ -13059,7 +13544,88 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "physicalThorns",
-        6
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        2
       ],
       "method": "addAttack"
     },
@@ -13078,6 +13644,167 @@
         "/parity/enemy/0",
         "autoAttack",
         "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "parry",
+        6
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
       ],
       "method": "addAttack"
     },
@@ -13112,24 +13839,15 @@
       "args": [
         "/parity/player/1",
         "/parity/enemy/0",
-        "retaliation",
-        "miss"
+        "physicalThorns",
+        1
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
+        "/parity/player/1",
+        "/parity/enemy/0",
         "retaliation",
         "miss"
       ],
@@ -13140,7 +13858,7 @@
         "/parity/player/1",
         "/parity/enemy/0",
         "autoAttack",
-        2
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -13149,7 +13867,7 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "physicalThorns",
-        6
+        5
       ],
       "method": "addAttack"
     },
@@ -13158,7 +13876,7 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "retaliation",
-        "miss"
+        2
       ],
       "method": "addAttack"
     },
@@ -13167,7 +13885,7 @@
         "/parity/player/0",
         "/parity/enemy/0",
         "autoAttack",
-        "miss"
+        2
       ],
       "method": "addAttack"
     },
@@ -13185,410 +13903,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
         1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/1",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "parry",
-        79
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "autoAttack",
-        9
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/1",
-        "autoAttack",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "parry",
-        100
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
       ],
       "method": "addAttack"
     },
@@ -13614,300 +13929,14 @@
         "/parity/enemy/1",
         "/parity/player/0",
         "physicalThorns",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "parry",
-        100
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "physicalThorns",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "parry",
-        14
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "autoAttack",
         6
       ],
       "method": "addAttack"
     },
     {
       "args": [
+        "/parity/enemy/1",
         "/parity/player/0",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/1",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
         "retaliation",
         "miss"
       ],
@@ -13926,13 +13955,253 @@
       "args": [
         "/parity/enemy/0",
         "parry",
-        18
+        16
       ],
       "method": "addHitpointsGained"
     },
     {
       "args": [
         "/parity/enemy/0",
+        "/parity/player/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "parry",
+        3
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "parry",
+        74
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "parry",
+        21
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
         "/parity/player/1",
         "autoAttack",
         4
@@ -13942,7 +14211,464 @@
     {
       "args": [
         "/parity/player/1",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
         "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "parry",
+        6
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "parry",
+        27
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "retaliation",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "parry",
+        22
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/1",
+        "autoAttack",
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "parry",
+        8
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/items/donut"
+      ],
+      "method": "addConsumableUse"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/items/donut",
+        17
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "regen",
+        27
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "regen",
+        135
+      ],
+      "method": "addManapointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "regen",
+        0
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "regen",
+        135
+      ],
+      "method": "addManapointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
         "retaliation",
         "miss"
       ],
@@ -13978,15 +14704,7 @@
     {
       "args": [
         "/parity/enemy/0",
-        "parry",
-        2
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
+        "/parity/player/1",
         "autoAttack",
         "miss"
       ],
@@ -13994,7 +14712,7 @@
     },
     {
       "args": [
-        "/parity/player/0",
+        "/parity/player/1",
         "/parity/enemy/0",
         "retaliation",
         "miss"
@@ -14004,10 +14722,29 @@
     {
       "args": [
         "/parity/player/1",
-        "parry",
-        100
+        "/parity/enemy/0",
+        "autoAttack",
+        0
       ],
-      "method": "addHitpointsGained"
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
     },
     {
       "args": [
@@ -14038,82 +14775,10 @@
     },
     {
       "args": [
-        "/parity/enemy/1",
-        "/parity/player/1",
-        "autoAttack",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
         "/parity/player/0",
         "/parity/enemy/1",
         "autoAttack",
-        2
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -14131,210 +14796,6 @@
         "/parity/enemy/1",
         "/parity/player/0",
         "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "parry",
-        2
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "parry",
-        100
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "parry",
-        100
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
         1
       ],
       "method": "addAttack"
@@ -14342,97 +14803,16 @@
     {
       "args": [
         "/parity/enemy/1",
-        "/parity/player/1",
+        "/parity/player/0",
         "autoAttack",
-        2
+        "miss"
       ],
       "method": "addAttack"
     },
     {
       "args": [
-        "/parity/player/1",
+        "/parity/player/0",
         "/parity/enemy/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "autoAttack",
-        8
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
         "retaliation",
         "miss"
       ],
@@ -14452,278 +14832,7 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "physicalThorns",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
         2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/1",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/items/donut"
-      ],
-      "method": "addConsumableUse"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/items/donut",
-        40
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "regen",
-        77
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "regen",
-        135
-      ],
-      "method": "addManapointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "regen",
-        57
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "regen",
-        135
-      ],
-      "method": "addManapointsGained"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "autoAttack",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "parry",
-        87
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "physicalThorns",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        3
       ],
       "method": "addAttack"
     },
@@ -14733,184 +14842,6 @@
         "/parity/player/1",
         "retaliation",
         1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "parry",
-        11
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        3
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "parry",
-        9
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "physicalThorns",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
       ],
       "method": "addAttack"
     },
@@ -14927,7 +14858,7 @@
         "/parity/player/0",
         "/parity/enemy/0",
         "autoAttack",
-        2
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -14936,7 +14867,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "physicalThorns",
-        4
+        5
       ],
       "method": "addAttack"
     },
@@ -14954,7 +14885,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "autoAttack",
-        3
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -14978,36 +14909,28 @@
     },
     {
       "args": [
-        "/parity/player/0",
-        "parry",
-        13
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/0",
         "/parity/enemy/1",
+        "/parity/player/1",
         "autoAttack",
-        0
+        7
       ],
       "method": "addAttack"
     },
     {
       "args": [
+        "/parity/player/1",
         "/parity/enemy/1",
-        "/parity/player/0",
         "physicalThorns",
-        6
+        1
       ],
       "method": "addAttack"
     },
     {
       "args": [
+        "/parity/player/1",
         "/parity/enemy/1",
-        "/parity/player/0",
         "retaliation",
-        2
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -15021,17 +14944,25 @@
     },
     {
       "args": [
-        "/parity/player/1",
         "/parity/enemy/0",
-        "/abilities/stunning_blow",
-        32
+        "parry",
+        3
       ],
-      "method": "addAttack"
+      "method": "addHitpointsGained"
     },
     {
       "args": [
         "/parity/enemy/0",
         "/parity/player/1",
+        "parry",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
         "physicalThorns",
         1
       ],
@@ -15039,10 +14970,10 @@
     },
     {
       "args": [
-        "/parity/enemy/0",
         "/parity/player/1",
+        "/parity/enemy/0",
         "retaliation",
-        2
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -15051,7 +14982,7 @@
         "/parity/player/0",
         "/parity/enemy/0",
         "autoAttack",
-        2
+        0
       ],
       "method": "addAttack"
     },
@@ -15060,7 +14991,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "physicalThorns",
-        1
+        7
       ],
       "method": "addAttack"
     },
@@ -15069,7 +15000,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "retaliation",
-        1
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -15083,6 +15014,24 @@
     },
     {
       "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
         "/parity/player/1",
         "/parity/enemy/0",
         "autoAttack",
@@ -15095,7 +15044,7 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "physicalThorns",
-        2
+        3
       ],
       "method": "addAttack"
     },
@@ -15104,7 +15053,7 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "retaliation",
-        "miss"
+        2
       ],
       "method": "addAttack"
     },
@@ -15130,7 +15079,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "physicalThorns",
-        1
+        4
       ],
       "method": "addAttack"
     },
@@ -15146,7 +15095,7 @@
     {
       "args": [
         "/parity/enemy/1",
-        "/parity/player/1",
+        "/parity/player/0",
         "autoAttack",
         "miss"
       ],
@@ -15154,7 +15103,7 @@
     },
     {
       "args": [
-        "/parity/player/1",
+        "/parity/player/0",
         "/parity/enemy/1",
         "physicalThorns",
         1
@@ -15163,7 +15112,7 @@
     },
     {
       "args": [
-        "/parity/player/1",
+        "/parity/player/0",
         "/parity/enemy/1",
         "retaliation",
         "miss"
@@ -15175,7 +15124,7 @@
         "/parity/player/1",
         "/parity/enemy/0",
         "autoAttack",
-        2
+        0
       ],
       "method": "addAttack"
     },
@@ -15184,7 +15133,7 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "physicalThorns",
-        2
+        6
       ],
       "method": "addAttack"
     },
@@ -15193,9 +15142,44 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
         2
       ],
       "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "parry",
+        56
+      ],
+      "method": "addHitpointsGained"
     },
     {
       "args": [
@@ -15211,7 +15195,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "physicalThorns",
-        2
+        3
       ],
       "method": "addAttack"
     },
@@ -15220,7 +15204,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "retaliation",
-        "miss"
+        2
       ],
       "method": "addAttack"
     },
@@ -15236,6 +15220,87 @@
     {
       "args": [
         "/parity/enemy/1",
+        "/parity/player/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/1",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
         "/parity/player/0",
         "autoAttack",
         8
@@ -15245,7 +15310,16 @@
     {
       "args": [
         "/parity/player/0",
-        "/parity/enemy/1",
+        "/parity/enemy/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
         "retaliation",
         "miss"
       ],
@@ -15256,7 +15330,104 @@
         "/parity/player/1",
         "/parity/enemy/0",
         "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        3
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "parry",
+        50
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
         "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "parry",
+        34
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
       ],
       "method": "addAttack"
     },
@@ -15283,7 +15454,7 @@
         "/parity/player/0",
         "/parity/enemy/0",
         "autoAttack",
-        0
+        2
       ],
       "method": "addAttack"
     },
@@ -15308,44 +15479,116 @@
     {
       "args": [
         "/parity/player/0",
-        "/parity/enemy/1",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
         "parry",
-        100
+        26
       ],
       "method": "addHitpointsGained"
     },
     {
       "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
         "/parity/enemy/0",
         "/parity/player/1",
         "autoAttack",
-        1
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -15360,10 +15603,288 @@
     },
     {
       "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
         "/parity/player/0",
         "/parity/enemy/0",
         "autoAttack",
         0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/1",
+        "autoAttack",
+        7
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        6
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "parry",
+        29
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        2
       ],
       "method": "addAttack"
     },
@@ -15381,7 +15902,34 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "retaliation",
-        1
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "physicalThorns",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -15390,16 +15938,7 @@
         "/parity/enemy/1",
         "/parity/player/0",
         "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "physicalThorns",
-        1
+        5
       ],
       "method": "addAttack"
     },
@@ -15417,7 +15956,7 @@
         "/parity/player/1",
         "/parity/enemy/0",
         "autoAttack",
-        "miss"
+        0
       ],
       "method": "addAttack"
     },
@@ -15462,6 +16001,33 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "retaliation",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        8
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
         "miss"
       ],
       "method": "addAttack"
@@ -15469,9 +16035,17 @@
     {
       "args": [
         "/parity/player/0",
+        "parry",
+        59
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
         "/parity/enemy/1",
         "autoAttack",
-        2
+        0
       ],
       "method": "addAttack"
     },
@@ -15489,25 +16063,7 @@
         "/parity/enemy/1",
         "/parity/player/0",
         "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "retaliation",
-        "miss"
+        3
       ],
       "method": "addAttack"
     },
@@ -15516,7 +16072,7 @@
         "/parity/player/1",
         "/parity/enemy/0",
         "autoAttack",
-        "miss"
+        2
       ],
       "method": "addAttack"
     },
@@ -15525,7 +16081,7 @@
         "/parity/enemy/0",
         "/parity/player/1",
         "physicalThorns",
-        2
+        4
       ],
       "method": "addAttack"
     },
@@ -15540,11 +16096,30 @@
     },
     {
       "args": [
-        "/parity/enemy/1",
-        "parry",
-        11
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
       ],
-      "method": "addHitpointsGained"
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "physicalThorns",
+        5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
     },
     {
       "args": [
@@ -15569,7 +16144,7 @@
         "/parity/player/1",
         "/parity/enemy/0",
         "autoAttack",
-        "miss"
+        0
       ],
       "method": "addAttack"
     },
@@ -15579,6 +16154,94 @@
         "/parity/player/1",
         "physicalThorns",
         5
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "parry",
+        20
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "parry",
+        23
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/1",
+        "autoAttack",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        4
       ],
       "method": "addAttack"
     },
@@ -15605,7 +16268,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "physicalThorns",
-        1
+        6
       ],
       "method": "addAttack"
     },
@@ -15620,10 +16283,37 @@
     },
     {
       "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "autoAttack",
+        4
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
         "/parity/enemy/1",
         "/parity/player/1",
         "autoAttack",
-        6
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/1",
+        "physicalThorns",
+        1
       ],
       "method": "addAttack"
     },
@@ -15642,6 +16332,86 @@
         "/parity/enemy/0",
         "autoAttack",
         2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "parry",
+        6
+      ],
+      "method": "addHitpointsGained"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        9
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
       ],
       "method": "addAttack"
     },
@@ -15668,24 +16438,6 @@
         "/parity/player/0",
         "/parity/enemy/0",
         "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
         "miss"
       ],
       "method": "addAttack"
@@ -15693,131 +16445,7 @@
     {
       "args": [
         "/parity/enemy/0",
-        "parry",
-        10
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
         "/parity/player/0",
-        "autoAttack",
-        6
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "parry",
-        56
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "physicalThorns",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
         "physicalThorns",
         3
       ],
@@ -15826,6 +16454,51 @@
     {
       "args": [
         "/parity/enemy/0",
+        "/parity/player/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/1",
+        "/parity/player/1",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/1",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/1",
+        "/parity/enemy/0",
+        "autoAttack",
+        0
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
+        "/parity/player/1",
+        "physicalThorns",
+        2
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/enemy/0",
         "/parity/player/1",
         "retaliation",
         "miss"
@@ -15837,7 +16510,7 @@
         "/parity/player/0",
         "/parity/enemy/0",
         "autoAttack",
-        2
+        "miss"
       ],
       "method": "addAttack"
     },
@@ -15846,7 +16519,7 @@
         "/parity/enemy/0",
         "/parity/player/0",
         "physicalThorns",
-        2
+        4
       ],
       "method": "addAttack"
     },
@@ -15861,9 +16534,36 @@
     },
     {
       "args": [
-        "/parity/player/1",
+        "/parity/enemy/0",
+        "/parity/player/0",
+        "autoAttack",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "physicalThorns",
+        1
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
+        "/parity/enemy/0",
+        "retaliation",
+        "miss"
+      ],
+      "method": "addAttack"
+    },
+    {
+      "args": [
+        "/parity/player/0",
         "parry",
-        57
+        40
       ],
       "method": "addHitpointsGained"
     },
@@ -15879,483 +16579,6 @@
     {
       "args": [
         "/parity/enemy/1",
-        "/parity/player/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/1",
-        "autoAttack",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "physicalThorns",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/1",
-        "autoAttack",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "autoAttack",
-        5
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
         "/parity/player/0",
         "physicalThorns",
         6
@@ -16364,142 +16587,8 @@
     },
     {
       "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
         "/parity/enemy/1",
         "/parity/player/0",
-        "autoAttack",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "physicalThorns",
-        1
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/0",
-        "autoAttack",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "physicalThorns",
-        7
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/1",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        0
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        4
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        "miss"
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "parry",
-        63
-      ],
-      "method": "addHitpointsGained"
-    },
-    {
-      "args": [
-        "/parity/player/0",
-        "/parity/enemy/0",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "physicalThorns",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/0",
-        "/parity/player/0",
-        "retaliation",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/enemy/1",
-        "/parity/player/1",
-        "autoAttack",
-        2
-      ],
-      "method": "addAttack"
-    },
-    {
-      "args": [
-        "/parity/player/1",
-        "/parity/enemy/1",
         "retaliation",
         "miss"
       ],
@@ -16587,16 +16676,16 @@
         "/buff_uniques/fury_accuracy": {
           "duration": 15000000000,
           "flatBoost": 0,
-          "ratioBoost": 0.4,
-          "startTime": 44944010082.19595,
+          "ratioBoost": 0.18,
+          "startTime": 44963905283.70213,
           "typeHrid": "/buff_types/fury_accuracy",
           "uniqueHrid": "/buff_uniques/fury_accuracy"
         },
         "/buff_uniques/fury_damage": {
           "duration": 15000000000,
           "flatBoost": 0,
-          "ratioBoost": 0.4,
-          "startTime": 44944010082.19595,
+          "ratioBoost": 0.18,
+          "startTime": 44963905283.70213,
           "typeHrid": "/buff_types/fury_damage",
           "uniqueHrid": "/buff_uniques/fury_damage"
         },
@@ -16620,7 +16709,7 @@
           "duration": 15000000000,
           "flatBoost": 0,
           "ratioBoost": -1,
-          "startTime": 44944010082.19595,
+          "startTime": 44963905283.70213,
           "typeHrid": "/buff_types/damage",
           "uniqueHrid": "/buff_uniques/weaken"
         }
@@ -16656,6 +16745,7 @@
           "drinkConcentration": 0.25,
           "drinkSlots": 1,
           "elementalThorns": 0.02,
+          "finisher": 0,
           "fireAmplify": 0,
           "firePenetration": 0,
           "fireResistance": 0.1,
@@ -16714,33 +16804,33 @@
           "waterResistance": 0.1,
           "weaken": 0
         },
-        "currentHitpoints": 3096,
+        "currentHitpoints": 3094,
         "currentManapoints": 4050,
         "defenseLevel": 150,
         "defensiveMaxDamage": 0,
-        "dragonbreathAccuracyRating": 323.75,
+        "dragonbreathAccuracyRating": 272.875,
         "dragonbreathEvasionRating": 160,
         "dragonbreathMaxDamage": 0,
         "dragonbreathResistance": 0,
         "intelligenceLevel": 400,
-        "magicAccuracyRating": 323.75,
+        "magicAccuracyRating": 272.875,
         "magicEvasionRating": 160,
         "magicLevel": 250,
         "magicMaxDamage": 0,
         "maxHitpoints": 3100,
         "maxManapoints": 4100,
         "meleeLevel": 200,
-        "rangedAccuracyRating": 323.75,
+        "rangedAccuracyRating": 272.875,
         "rangedEvasionRating": 160,
         "rangedLevel": 200,
         "rangedMaxDamage": 0,
-        "slashAccuracyRating": 323.75,
+        "slashAccuracyRating": 272.875,
         "slashEvasionRating": 160,
         "slashMaxDamage": 0,
-        "smashAccuracyRating": 323.75,
+        "smashAccuracyRating": 272.875,
         "smashEvasionRating": 160,
         "smashMaxDamage": 0,
-        "stabAccuracyRating": 356.125,
+        "stabAccuracyRating": 300.1625,
         "stabEvasionRating": 160,
         "stabMaxDamage": 0,
         "staminaLevel": 300,
@@ -16752,7 +16842,7 @@
         "totalThreat": 300,
         "totalWaterResistance": 30.1
       },
-      "currentHitpoints": 3096,
+      "currentHitpoints": 3094,
       "currentManapoints": 4050,
       "drinks": [
         {
@@ -16842,7 +16932,7 @@
         "/buff_uniques/fury_accuracy": {
           "duration": 15000000000,
           "flatBoost": 0,
-          "ratioBoost": 0.05328125,
+          "ratioBoost": 0.4,
           "startTime": 44841949265.71149,
           "typeHrid": "/buff_types/fury_accuracy",
           "uniqueHrid": "/buff_uniques/fury_accuracy"
@@ -16850,7 +16940,7 @@
         "/buff_uniques/fury_damage": {
           "duration": 15000000000,
           "flatBoost": 0,
-          "ratioBoost": 0.05328125,
+          "ratioBoost": 0.4,
           "startTime": 44841949265.71149,
           "typeHrid": "/buff_types/fury_damage",
           "uniqueHrid": "/buff_uniques/fury_damage"
@@ -16911,6 +17001,7 @@
           "drinkConcentration": 0,
           "drinkSlots": 1,
           "elementalThorns": 0.02,
+          "finisher": 0,
           "fireAmplify": 0,
           "firePenetration": 0,
           "fireResistance": 0.1,
@@ -16969,33 +17060,33 @@
           "waterResistance": 0.1,
           "weaken": 0
         },
-        "currentHitpoints": 3056,
+        "currentHitpoints": 3086,
         "currentManapoints": 4050,
         "defenseLevel": 150,
         "defensiveMaxDamage": 0,
-        "dragonbreathAccuracyRating": 239.09484375,
+        "dragonbreathAccuracyRating": 317.79999999999995,
         "dragonbreathEvasionRating": 160,
         "dragonbreathMaxDamage": 0,
         "dragonbreathResistance": 0,
         "intelligenceLevel": 400,
-        "magicAccuracyRating": 239.09484375,
+        "magicAccuracyRating": 317.79999999999995,
         "magicEvasionRating": 160,
         "magicLevel": 250,
         "magicMaxDamage": 0,
         "maxHitpoints": 3100,
         "maxManapoints": 4100,
         "meleeLevel": 200,
-        "rangedAccuracyRating": 239.09484375,
+        "rangedAccuracyRating": 317.79999999999995,
         "rangedEvasionRating": 160,
         "rangedLevel": 200,
         "rangedMaxDamage": 0,
-        "slashAccuracyRating": 239.09484375,
+        "slashAccuracyRating": 317.79999999999995,
         "slashEvasionRating": 160,
         "slashMaxDamage": 0,
-        "smashAccuracyRating": 239.09484375,
+        "smashAccuracyRating": 317.79999999999995,
         "smashEvasionRating": 160,
         "smashMaxDamage": 0,
-        "stabAccuracyRating": 263.00432812500003,
+        "stabAccuracyRating": 349.58,
         "stabEvasionRating": 160,
         "stabMaxDamage": 0,
         "staminaLevel": 300,
@@ -17007,7 +17098,7 @@
         "totalThreat": 300,
         "totalWaterResistance": 30.1
       },
-      "currentHitpoints": 3056,
+      "currentHitpoints": 3086,
       "currentManapoints": 4050,
       "drinks": [
         {
@@ -17037,7 +17128,7 @@
       "maxManapoints": 4100,
       "silenceExpireTime": null,
       "stunExpireTime": null,
-      "weakenExpireTime": 55905610947.528564
+      "weakenExpireTime": 50413674488.97973
     },
     {
       "abilities": [
@@ -17068,7 +17159,7 @@
           "duration": 15000000000,
           "flatBoost": 0.25,
           "ratioBoost": 0,
-          "startTime": 44944010082.19595,
+          "startTime": 44841949265.71149,
           "typeHrid": "/buff_types/damage_taken",
           "uniqueHrid": "/buff_uniques/curse"
         }
@@ -17104,6 +17195,7 @@
           "drinkConcentration": 0,
           "drinkSlots": 1,
           "elementalThorns": 0,
+          "finisher": 0,
           "fireAmplify": 0,
           "firePenetration": 0,
           "fireResistance": 0,
@@ -17132,193 +17224,6 @@
           "naturePenetration": 0,
           "natureResistance": 0,
           "parry": 0.15,
-          "physicalAmplify": 0,
-          "physicalThorns": 0.06,
-          "pierce": 0,
-          "primaryTraining": "",
-          "rangedAccuracy": 0,
-          "rangedDamage": 0,
-          "rangedEvasion": 0,
-          "rangedExperience": 0,
-          "retaliation": 0.02,
-          "ripple": 0,
-          "slashAccuracy": 0,
-          "slashDamage": 0,
-          "slashEvasion": 0,
-          "smashAccuracy": 0,
-          "smashDamage": 0,
-          "smashEvasion": 0,
-          "stabAccuracy": 0,
-          "stabDamage": 0.05,
-          "stabEvasion": 0,
-          "staminaExperience": 0,
-          "talismanPower": 0,
-          "talismanSlots": 0,
-          "taskDamage": 0,
-          "tenacity": 25,
-          "threat": 300,
-          "waterAmplify": 0,
-          "waterPenetration": 0,
-          "waterResistance": 0,
-          "weaken": 0.2
-        },
-        "currentHitpoints": 4088,
-        "currentManapoints": 0,
-        "defenseLevel": 100,
-        "defensiveMaxDamage": 110,
-        "dragonbreathAccuracyRating": 160,
-        "dragonbreathEvasionRating": 110,
-        "dragonbreathMaxDamage": 160,
-        "dragonbreathResistance": 0,
-        "intelligenceLevel": 1,
-        "magicAccuracyRating": 160,
-        "magicEvasionRating": 110,
-        "magicLevel": 150,
-        "magicMaxDamage": 168,
-        "maxHitpoints": 4100,
-        "maxManapoints": 110,
-        "meleeLevel": 1,
-        "rangedAccuracyRating": 160,
-        "rangedEvasionRating": 110,
-        "rangedLevel": 1,
-        "rangedMaxDamage": 11,
-        "slashAccuracyRating": 160,
-        "slashEvasionRating": 110,
-        "slashMaxDamage": 11,
-        "smashAccuracyRating": 160,
-        "smashEvasionRating": 110,
-        "smashMaxDamage": 11,
-        "stabAccuracyRating": 160,
-        "stabEvasionRating": 110,
-        "stabMaxDamage": 11.55,
-        "staminaLevel": 400,
-        "tenacity": 0,
-        "totalArmor": 20.05,
-        "totalFireResistance": 20,
-        "totalNatureResistance": 20,
-        "totalOverallResistance": 20.025,
-        "totalThreat": 300,
-        "totalWaterResistance": 20
-      },
-      "currentHitpoints": 4088,
-      "currentManapoints": 0,
-      "drinks": [
-        null,
-        null,
-        null
-      ],
-      "enrageTime": 20000000000,
-      "experience": 0,
-      "food": [
-        null,
-        null,
-        null
-      ],
-      "hrid": "/parity/enemy/0",
-      "isBlinded": false,
-      "isOutOfMana": false,
-      "isPlayer": false,
-      "isSilenced": false,
-      "isStunned": false,
-      "maxHitpoints": 4100,
-      "maxManapoints": 110,
-      "silenceExpireTime": null,
-      "stunExpireTime": 43905610947.528564,
-      "weakenExpireTime": null
-    },
-    {
-      "abilities": [
-        {
-          "hrid": "/abilities/entangle",
-          "lastUsed": 28695652173.913044
-        },
-        {
-          "hrid": "/abilities/fireball",
-          "lastUsed": 0
-        },
-        {
-          "hrid": "/abilities/silencing_shot",
-          "lastUsed": -12843642848
-        },
-        {
-          "hrid": "/abilities/rejuvenate",
-          "lastUsed": -9170017061
-        }
-      ],
-      "abilityManaCosts": [],
-      "blindExpireTime": null,
-      "combatBuffKeys": [
-        "/buff_uniques/curse"
-      ],
-      "combatBuffs": {
-        "/buff_uniques/curse": {
-          "duration": 15000000000,
-          "flatBoost": 0.25,
-          "ratioBoost": 0,
-          "startTime": 43688312569.011,
-          "typeHrid": "/buff_types/damage_taken",
-          "uniqueHrid": "/buff_uniques/curse"
-        }
-      },
-      "combatDetails": {
-        "abilityHaste": 0,
-        "attackLevel": 150,
-        "combatStats": {
-          "abilityDamage": 0,
-          "armor": 0.05,
-          "armorDamageRatio": 0,
-          "armorPenetration": 0,
-          "attackExperience": 0,
-          "attackInterval": 346133044.8891293,
-          "attackSpeed": 0,
-          "autoAttackDamage": 0,
-          "blaze": 0,
-          "bloom": 0,
-          "castSpeed": 0.15,
-          "combatDropQuantity": 0,
-          "combatDropRate": 0,
-          "combatExperience": 0,
-          "combatRareFind": 0,
-          "combatStyleHrid": "/combat_styles/smash",
-          "criticalDamage": 0,
-          "criticalRate": 0,
-          "curse": 0,
-          "damageTaken": 0.25,
-          "damageType": "/damage_types/physical",
-          "defenseExperience": 0,
-          "defensiveDamage": 0,
-          "dragonbreathResistance": 0,
-          "drinkConcentration": 0,
-          "drinkSlots": 1,
-          "elementalThorns": 0,
-          "fireAmplify": 0,
-          "firePenetration": 0,
-          "fireResistance": 0,
-          "focusTraining": "",
-          "foodHaste": 0,
-          "foodSlots": 1,
-          "fury": 0,
-          "healingAmplify": 0,
-          "hpDrainRatio": 0,
-          "hpRegenPer10": 0.001,
-          "intelligenceExperience": 0,
-          "lifeSteal": 0,
-          "magicAccuracy": 0,
-          "magicDamage": 0.05,
-          "magicEvasion": 0,
-          "magicExperience": 0,
-          "manaLeech": 0,
-          "maxHitpoints": 0,
-          "maxHitpointsRatio": 0,
-          "maxManapoints": 0,
-          "maxManapointsRatio": 0,
-          "mayhem": 0,
-          "meleeExperience": 0,
-          "mpRegenPer10": 0,
-          "natureAmplify": 0,
-          "naturePenetration": 0,
-          "natureResistance": 0,
-          "parry": 0,
           "physicalAmplify": 0,
           "physicalThorns": 0.06,
           "pierce": 0,
@@ -17388,6 +17293,194 @@
         "totalWaterResistance": 20
       },
       "currentHitpoints": 4096,
+      "currentManapoints": 0,
+      "drinks": [
+        null,
+        null,
+        null
+      ],
+      "enrageTime": 20000000000,
+      "experience": 0,
+      "food": [
+        null,
+        null,
+        null
+      ],
+      "hrid": "/parity/enemy/0",
+      "isBlinded": false,
+      "isOutOfMana": false,
+      "isPlayer": false,
+      "isSilenced": false,
+      "isStunned": false,
+      "maxHitpoints": 4100,
+      "maxManapoints": 110,
+      "silenceExpireTime": null,
+      "stunExpireTime": 23689520940.187378,
+      "weakenExpireTime": null
+    },
+    {
+      "abilities": [
+        {
+          "hrid": "/abilities/entangle",
+          "lastUsed": 28695652173.913044
+        },
+        {
+          "hrid": "/abilities/fireball",
+          "lastUsed": 0
+        },
+        {
+          "hrid": "/abilities/silencing_shot",
+          "lastUsed": -12843642848
+        },
+        {
+          "hrid": "/abilities/rejuvenate",
+          "lastUsed": -9170017061
+        }
+      ],
+      "abilityManaCosts": [],
+      "blindExpireTime": null,
+      "combatBuffKeys": [
+        "/buff_uniques/curse"
+      ],
+      "combatBuffs": {
+        "/buff_uniques/curse": {
+          "duration": 15000000000,
+          "flatBoost": 0.25,
+          "ratioBoost": 0,
+          "startTime": 44963905283.70213,
+          "typeHrid": "/buff_types/damage_taken",
+          "uniqueHrid": "/buff_uniques/curse"
+        }
+      },
+      "combatDetails": {
+        "abilityHaste": 0,
+        "attackLevel": 150,
+        "combatStats": {
+          "abilityDamage": 0,
+          "armor": 0.05,
+          "armorDamageRatio": 0,
+          "armorPenetration": 0,
+          "attackExperience": 0,
+          "attackInterval": 346133044.8891293,
+          "attackSpeed": 0,
+          "autoAttackDamage": 0,
+          "blaze": 0,
+          "bloom": 0,
+          "castSpeed": 0.15,
+          "combatDropQuantity": 0,
+          "combatDropRate": 0,
+          "combatExperience": 0,
+          "combatRareFind": 0,
+          "combatStyleHrid": "/combat_styles/smash",
+          "criticalDamage": 0,
+          "criticalRate": 0,
+          "curse": 0,
+          "damageTaken": 0.25,
+          "damageType": "/damage_types/physical",
+          "defenseExperience": 0,
+          "defensiveDamage": 0,
+          "dragonbreathResistance": 0,
+          "drinkConcentration": 0,
+          "drinkSlots": 1,
+          "elementalThorns": 0,
+          "finisher": 0,
+          "fireAmplify": 0,
+          "firePenetration": 0,
+          "fireResistance": 0,
+          "focusTraining": "",
+          "foodHaste": 0,
+          "foodSlots": 1,
+          "fury": 0,
+          "healingAmplify": 0,
+          "hpDrainRatio": 0,
+          "hpRegenPer10": 0.001,
+          "intelligenceExperience": 0,
+          "lifeSteal": 0,
+          "magicAccuracy": 0,
+          "magicDamage": 0.05,
+          "magicEvasion": 0,
+          "magicExperience": 0,
+          "manaLeech": 0,
+          "maxHitpoints": 0,
+          "maxHitpointsRatio": 0,
+          "maxManapoints": 0,
+          "maxManapointsRatio": 0,
+          "mayhem": 0,
+          "meleeExperience": 0,
+          "mpRegenPer10": 0,
+          "natureAmplify": 0,
+          "naturePenetration": 0,
+          "natureResistance": 0,
+          "parry": 0,
+          "physicalAmplify": 0,
+          "physicalThorns": 0.06,
+          "pierce": 0,
+          "primaryTraining": "",
+          "rangedAccuracy": 0,
+          "rangedDamage": 0,
+          "rangedEvasion": 0,
+          "rangedExperience": 0,
+          "retaliation": 0.02,
+          "ripple": 0,
+          "slashAccuracy": 0,
+          "slashDamage": 0,
+          "slashEvasion": 0,
+          "smashAccuracy": 0,
+          "smashDamage": 0,
+          "smashEvasion": 0,
+          "stabAccuracy": 0,
+          "stabDamage": 0.05,
+          "stabEvasion": 0,
+          "staminaExperience": 0,
+          "talismanPower": 0,
+          "talismanSlots": 0,
+          "taskDamage": 0,
+          "tenacity": 25,
+          "threat": 300,
+          "waterAmplify": 0,
+          "waterPenetration": 0,
+          "waterResistance": 0,
+          "weaken": 0.2
+        },
+        "currentHitpoints": 4098,
+        "currentManapoints": 0,
+        "defenseLevel": 100,
+        "defensiveMaxDamage": 110,
+        "dragonbreathAccuracyRating": 160,
+        "dragonbreathEvasionRating": 110,
+        "dragonbreathMaxDamage": 160,
+        "dragonbreathResistance": 0,
+        "intelligenceLevel": 1,
+        "magicAccuracyRating": 160,
+        "magicEvasionRating": 110,
+        "magicLevel": 150,
+        "magicMaxDamage": 168,
+        "maxHitpoints": 4100,
+        "maxManapoints": 110,
+        "meleeLevel": 1,
+        "rangedAccuracyRating": 160,
+        "rangedEvasionRating": 110,
+        "rangedLevel": 1,
+        "rangedMaxDamage": 11,
+        "slashAccuracyRating": 160,
+        "slashEvasionRating": 110,
+        "slashMaxDamage": 11,
+        "smashAccuracyRating": 160,
+        "smashEvasionRating": 110,
+        "smashMaxDamage": 11,
+        "stabAccuracyRating": 160,
+        "stabEvasionRating": 110,
+        "stabMaxDamage": 11.55,
+        "staminaLevel": 400,
+        "tenacity": 0,
+        "totalArmor": 20.05,
+        "totalFireResistance": 20,
+        "totalNatureResistance": 20,
+        "totalOverallResistance": 20.025,
+        "totalThreat": 300,
+        "totalWaterResistance": 20
+      },
+      "currentHitpoints": 4098,
       "currentManapoints": 0,
       "drinks": [
         null,

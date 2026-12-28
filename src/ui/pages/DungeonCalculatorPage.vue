@@ -46,7 +46,7 @@
               {{
                 t(
                   'common:dungeonCalculator.simulateHint',
-                  'Runs a real combat simulation with the imported party across all 4 dungeons x tiers (24 h per round), then writes back the average minutes per run for each combination.',
+                  'Runs a real combat simulation with the imported party across all 5 dungeons at T0, T1 and T2 (24 h per round), then writes back the average minutes per run for each combination.',
                 )
               }}
             </p>

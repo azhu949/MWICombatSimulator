@@ -340,6 +340,7 @@ class CombatUnit {
       rangedExperience: 0,
       magicExperience: 0,
       retaliation: 0,
+      finisher: 0,
       // 2026-12-24 更新：龙息抗性 / 符石槽位 / 符石威力（腰带装备提供）。
       dragonbreathResistance: 0,
       talismanSlots: 0,

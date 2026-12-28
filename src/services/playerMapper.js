@@ -27,6 +27,7 @@ import {
   normalizeHouseRoomLevels,
 } from '../shared/playerConfig.js';
 import { normalizeCombatScrolls } from '../shared/combatScrolls.js';
+import { isMonsterOnlyAbility } from '../shared/playerAbilities.mjs';
 import { combatGuildBuffDetails, guildShrineDetailIndex, normalizeGuildBuffLevels } from '../shared/guildBuffs.js';
 import { LABYRINTH_ROOM_LEVEL_DEFAULT, LABYRINTH_ROOM_LEVEL_MIN } from '../shared/labyrinthConfig.js';
 import { normalizeLabyrinthShopUpgrades } from '../shared/labyrinthShopUpgrades.js';
@@ -216,6 +217,41 @@ const COMBAT_PREVIEW_STAT_SPECS = [
     fallbackLabel: 'Fire Resistance',
     format: 'int',
     getValue: (player) => Number(player?.combatDetails?.totalFireResistance || 0),
+  },
+  {
+    key: 'totalOverallResistance',
+    statNameKey: 'overallResistance',
+    fallbackLabel: 'Overall Resistance',
+    format: 'int',
+    getValue: (player) => Number(player?.combatDetails?.totalOverallResistance || 0),
+  },
+  {
+    key: 'dragonbreathResistance',
+    statNameKey: 'dragonbreathResistance',
+    fallbackLabel: 'Dragonbreath Resistance',
+    format: 'int',
+    getValue: (player) => Number(player?.combatDetails?.dragonbreathResistance || 0),
+  },
+  {
+    key: 'finisher',
+    statNameKey: 'finisher',
+    fallbackLabel: 'Finisher',
+    format: 'percent',
+    getValue: (player) => Number(player?.combatDetails?.combatStats?.finisher || 0),
+  },
+  {
+    key: 'talismanSlots',
+    statNameKey: 'talismanSlots',
+    fallbackLabel: 'Talisman Slots',
+    format: 'int',
+    getValue: (player) => Number(player?.combatDetails?.combatStats?.talismanSlots || 0),
+  },
+  {
+    key: 'talismanPower',
+    statNameKey: 'talismanPower',
+    fallbackLabel: 'Talisman Power',
+    format: 'percent',
+    getValue: (player) => Number(player?.combatDetails?.combatStats?.talismanPower || 0),
   },
   {
     key: 'criticalRate',
@@ -696,11 +732,12 @@ function buildSimulationPlayerFromConfig(playerConfig) {
 
   for (let i = 0; i < 5; i++) {
     const ability = playerConfig.abilities?.[i] ?? { abilityHrid: '', level: 1 };
-    const abilityHrid = ability.abilityHrid || '';
+    const abilityHrid = String(ability.abilityHrid || '').trim();
     const abilityLevel = Number(ability.level ?? 1);
 
     if (
       abilityHrid &&
+      !isMonsterOnlyAbility(abilityHrid) &&
       Number.isFinite(abilityLevel) &&
       abilityLevel > 0 &&
       simulationPlayer.intelligenceLevel >= abilitySlotsLevelRequirementList[i + 1]
@@ -817,6 +854,9 @@ const COMBAT_PREVIEW_OFFICIAL_STAT_KEY_ALIASES = Object.freeze({
 });
 
 function getCombatPreviewOfficialLabelKey(statNameKey) {
+  if (statNameKey === 'dragonbreathResistance') {
+    return 'translation:buffTypeNames./buff_types/dragonbreath_resistance';
+  }
   if (statNameKey === 'evasion') {
     return 'translation:buffTypeNames./buff_types/evasion';
   }
@@ -1211,6 +1251,7 @@ function processAttackForCombatPreview(source, target, abilityEffect = null) {
   const hitChance =
     Math.pow(sourceAccuracyRating, 1.4) / (Math.pow(sourceAccuracyRating, 1.4) + Math.pow(targetEvasionRating, 1.4));
 
+  sourceDamageMultiplier *= CombatUtilities.getFinisherMultiplier(source, target);
   let baseDamageFlat = abilityEffect ? abilityEffect.damageFlat : 0;
   let baseDamageRatio = abilityEffect ? abilityEffect.damageRatio : 1;
   let armorDamageRatioFlat = abilityEffect ? abilityEffect.armorDamageRatio * source.combatDetails.totalArmor : 0;

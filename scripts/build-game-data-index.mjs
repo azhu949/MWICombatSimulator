@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMonsterOnlyAbility } from '../src/shared/playerAbilities.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -389,6 +390,10 @@ function createAbilityIndex(abilityDetailMap) {
 
     abilityDetailIndex[hrid] = summary;
     abilityNameByHrid[hrid] = summary.name;
+
+    if (isMonsterOnlyAbility(hrid)) {
+      continue;
+    }
 
     if (summary.isSpecialAbility) {
       specialAbilityOptions.push({

@@ -57,11 +57,10 @@ const ARTISAN_BUFF_TYPE_HRID = '/buff_types/artisan';
 const GUZZLING_POUCH_HRID = '/items/guzzling_pouch';
 const MAX_ENHANCEMENT_LEVEL = 20;
 
-// 精炼箱掉率公式常数：四地牢 rewardDropTable 第二条同值（-0.3 / +0.6/档），
-// 由测试的数据不变量逐地牢锁定；resolveRefinementChestRate 无地牢参数，故取模块常量。
+// 未指定地牢时，使用当前各地牢共有的精炼箱掉率参数。
 const REFINEMENT_CHEST_BASE_DROP_RATE = -0.3;
 const REFINEMENT_CHEST_DROP_RATE_PER_TIER = 0.6;
-// 宝箱钥匙开箱回收锚点：四主箱开箱表内 own chest_key 0.02×[1,1]。
+// 宝箱钥匙开箱回收锚点：主箱开箱表内 own chest_key 0.02×[1,1]。
 // 目录构建时按数据现值重算（chestKeyRecoveryPerChest），本常量仅作缺省兜底。
 const CHEST_KEY_RECOVERY_PER_MAIN_CHEST = 0.02;
 const DEFAULT_PARTY_SIZE = 5;
@@ -89,8 +88,11 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function expectedDropCount(drop) {
-  const dropRate = Math.max(0, toFiniteNumber(drop?.dropRate, 0));
+function dungeonRewardRate(base, perTier, tier) {
+  return clamp((base + perTier * tier) * (1 + 0.2 * tier), 0, 1);
+}
+
+function expectedDropCount(drop, dropRate = Math.max(0, toFiniteNumber(drop?.dropRate, 0))) {
   const minCount = Math.max(0, toFiniteNumber(drop?.minCount, 0));
   const maxCount = Math.max(0, toFiniteNumber(drop?.maxCount, 0));
   return (dropRate * (minCount + maxCount)) / 2;
@@ -116,7 +118,7 @@ function addToTotals(totals, order, itemHrid, qty) {
 }
 
 // 钥匙自制配方索引：outputItems[0].itemHrid（= 钥匙 hrid）→ 配方材料与制作等级。
-// 扫描 crafting/dungeon_keys 类别（8 条：4 门票 + 4 宝箱钥匙），不在服务层硬编码配方。
+// 扫描 crafting/dungeon_keys 类别，不在服务层硬编码配方。
 const keyCraftRecipeByOutputHrid = buildKeyCraftRecipeIndex();
 
 function buildKeyCraftRecipeIndex() {
@@ -163,6 +165,7 @@ function buildKeyCraftRecipeIndex() {
  * @property {number} refinementChestDropRate 精炼箱基础掉率（-0.3）
  * @property {number} refinementChestDropRatePerTier 每档增量（0.6）
  * @property {number} mainChestDropRate 主箱掉率（恒 1）
+ * @property {Object[]} directRewards 通关直接获得的物品，不消耗开箱钥匙
  * @property {number} largeChestMaxCount 主箱内 large_treasure_chest 的 maxCount（5/6/7/8）
  * @property {number} maxWaves
  * @property {number} maxDifficulty 恒 2
@@ -192,10 +195,11 @@ function buildDungeonCatalogInternal() {
       continue;
     }
 
-    const mainChestDrop =
-      rewardDrops.find((drop) => !String(drop?.itemHrid || '').includes(REFINEMENT_CHEST_MARKER)) || null;
     const refinementDrop =
       rewardDrops.find((drop) => String(drop?.itemHrid || '').includes(REFINEMENT_CHEST_MARKER)) || null;
+    const mainChestDrop = rewardDrops.find(
+      (drop) => drop !== refinementDrop && itemDetailMap[drop?.itemHrid]?.openKeyItemHrid,
+    );
     const chestHrid = String(mainChestDrop?.itemHrid || '');
     if (!chestHrid) {
       continue;
@@ -224,6 +228,7 @@ function buildDungeonCatalogInternal() {
         REFINEMENT_CHEST_DROP_RATE_PER_TIER,
       ),
       mainChestDropRate: toFiniteNumber(mainChestDrop?.dropRate, 1),
+      directRewards: rewardDrops.filter((drop) => drop !== mainChestDrop && drop !== refinementDrop),
       largeChestMaxCount: Math.max(0, toFiniteNumber(largeChestDrop?.maxCount, 0)),
       maxWaves,
       maxDifficulty: Math.max(0, toFiniteNumber(action?.maxDifficulty, 0)),
@@ -243,7 +248,7 @@ function buildDungeonCatalogInternal() {
 }
 
 /**
- * 扫描 actionDetailMap 构建 4 地牢静态档案数组（按 sortIndex 排序，结果记忆化）。
+ * 扫描 actionDetailMap 构建地牢静态档案数组（按 sortIndex 排序，结果记忆化）。
  * @returns {DungeonCatalogEntry[]} 只读数组，调用方不得修改
  */
 export function buildDungeonCatalog() {
@@ -259,30 +264,22 @@ export function buildDungeonCatalog() {
 }
 
 /**
- * 精炼箱掉率：override 非空时优先取 override（标量含 0；或按档位对象 override[tier]，
- * 用于对齐脚本侧逐档精炼率），否则 max(0, dropRate + perTier × 档位)
- * 即 max(0, -0.3 + 0.6 × tier)（T0=0 / T1=0.3 / T2=0.9）。
+ * 精炼箱使用通关奖励难度倍率（T0=0 / T1=0.36 / T2=1），显式覆盖值为最终掉率。
  * @param {number} difficultyTier 0|1|2（超出 0-2 由公式自然外推）
  * @param {number|{[tier: number]: number}|null|undefined|''} override 覆盖值：
  *   number = 全档位统一覆盖；对象 = 按难度档位覆盖；null/undefined/'' = 官方公式
+ * @param {DungeonCatalogEntry} [entry] 指定地牢的掉率参数
  * @returns {number} 精炼箱掉率，钳制到 [0, 1]
  */
-export function resolveRefinementChestRate(difficultyTier, override) {
+export function resolveRefinementChestRate(difficultyTier, override, entry) {
   const tier = toFiniteNumber(difficultyTier, 0);
-  if (override != null && typeof override === 'object') {
-    const perTier = toFiniteNumberOrNull(override[tier]);
-    if (perTier != null) {
-      return clamp(perTier, 0, 1);
-    }
-    // 对象缺档 / 非有限值：回落官方公式（不再走标量路径）。
-    return clamp(REFINEMENT_CHEST_BASE_DROP_RATE + REFINEMENT_CHEST_DROP_RATE_PER_TIER * tier, 0, 1);
-  }
-  const normalizedOverride = toFiniteNumberOrNull(override);
-  const rate =
-    normalizedOverride != null
-      ? normalizedOverride
-      : REFINEMENT_CHEST_BASE_DROP_RATE + REFINEMENT_CHEST_DROP_RATE_PER_TIER * tier;
-  return clamp(rate, 0, 1);
+  const rate = toFiniteNumberOrNull(override != null && typeof override === 'object' ? override[tier] : override);
+  if (rate != null) return clamp(rate, 0, 1);
+  return dungeonRewardRate(
+    entry?.refinementChestDropRate ?? REFINEMENT_CHEST_BASE_DROP_RATE,
+    entry?.refinementChestDropRatePerTier ?? REFINEMENT_CHEST_DROP_RATE_PER_TIER,
+    tier,
+  );
 }
 
 /**
@@ -605,7 +602,7 @@ export function computeDungeonRunProfit(params = {}) {
   const buyMode = normalizePriceMode(params.buyMode, PRICE_MODE_ASK);
   const sellMode = normalizePriceMode(params.sellMode, PRICE_MODE_BID);
   const difficultyTier = clamp(Math.floor(toFiniteNumber(params.difficultyTier, 0)), 0, entry.maxDifficulty);
-  const refinementRate = resolveRefinementChestRate(difficultyTier, params.refinementRateOverride);
+  const refinementRate = resolveRefinementChestRate(difficultyTier, params.refinementRateOverride, entry);
   // 宝箱钥匙回收落点（默认 'cost' = 现状净消耗口径）：
   // - 'cost'：成本侧按回收折减（resolveChestKeyCost 净额），收入侧剔除返还钥匙行；
   // - 'income'：成本侧取毛额（无折减），返还钥匙行计入收入（下方循环按 sellMode 市场净价定价）。
@@ -621,7 +618,8 @@ export function computeDungeonRunProfit(params = {}) {
   // 5 人满编时人数因子为 1，与旧口径逐位一致）；
   // 开箱内容物按「单箱期望 × 箱数」累入，单箱期望恒传 1（不再单独乘 buff，防双重放大）。
   const partySizeFactor = MAX_PARTY_SIZE / partySize;
-  const mainChestCount = Math.max(0, entry.mainChestDropRate) * partySizeFactor * buffMultiplier;
+  const mainChestCount =
+    dungeonRewardRate(entry.mainChestDropRate, 0, difficultyTier) * partySizeFactor * buffMultiplier;
   const refinementChestCount = refinementRate * partySizeFactor * buffMultiplier;
   const totals = new Map();
   const order = [];
@@ -643,6 +641,16 @@ export function computeDungeonRunProfit(params = {}) {
       }
       addToTotals(totals, order, expectation.itemHrid, expectation.expectedQty * plan.count);
     }
+  }
+
+  // 直接掉落与箱子共用通关奖励数量倍率，只计入物品收入，不参与开箱与钥匙回收。
+  for (const drop of entry.directRewards) {
+    const rate = dungeonRewardRate(
+      toFiniteNumber(drop.dropRate),
+      toFiniteNumber(drop.dropRatePerDifficultyTier),
+      difficultyTier,
+    );
+    addToTotals(totals, order, drop.itemHrid, expectedDropCount(drop, rate) * partySizeFactor * buffMultiplier);
   }
 
   const tokenUnitValueCache = new Map();
@@ -923,14 +931,14 @@ function resolveRowConsumablesCostOverride(baseParams, entry, tier) {
 }
 
 /**
- * 批量对比 4 地牢 × T0/T1/T2（共 12 行），按 sortBy 降序；同值时按目录顺序 + 档位升序稳定排序。
+ * 批量对比 5 地牢 × T0/T1/T2（共 15 行），按 sortBy 降序；同值时按目录顺序 + 档位升序稳定排序。
  * 每行每轮分钟的解析优先级：runMinutesByDungeonTier[hrid][tier]（行级覆盖，有限正数才生效）
  * > baseParams.runMinutes（统一覆盖，同样仅有限正数生效）> 该行的 defaultRunMinutes；
  * 两级覆盖的非法值（负数 / 0 / 非有限数）均跳过该级、回落下一级，口径与行级覆盖一致。
  * @param {Omit<DungeonProfitParams, 'dungeonHrid'|'difficultyTier'> & {
  *   runMinutesByDungeonTier?: Record<string, Record<string, number>>,
  *   consumablesCostPerRunByDungeonTier?: Record<string, Record<string, number>>,
- * }} [baseParams] 批量公共参数（runMinutesByDungeonTier = 4 地牢 × T0/T1/T2 的行级覆盖；
+ * }} [baseParams] 批量公共参数（runMinutesByDungeonTier = 5 地牢 × T0/T1/T2 的行级覆盖；
  *   consumablesCostPerRunByDungeonTier = 同形状的模拟实测消耗品花费行级覆盖）
  * @param {'perRunProfit'|'perMemberDaily'|'teamDaily'} [sortBy='perRunProfit']
  * @returns {Array<{dungeonHrid: string, dungeonName: string, difficultyTier: number, refinementRate: number,

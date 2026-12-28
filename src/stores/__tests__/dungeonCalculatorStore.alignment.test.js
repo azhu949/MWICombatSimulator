@@ -1,7 +1,7 @@
 // 地下城计算器 store 配置模型与口径开关测试（两项「默认关、可选开」开关）：
 // 覆盖默认配置、持久化迁移/收敛、各 setter 的互斥语义、buildParams 到引擎的映射，
 // 以及 effectivePriceTable 的两段管线（口径变换 → 页面手动改价最高优先）。
-// 精炼率已固定为脚本共识逐档常量（2026-10-11 用户裁决：无切换控件），故不再覆盖 mode/override 字段。
+// 精炼率已固定为通关掉率公式（2026-10-11 用户裁决：无切换控件），故不再覆盖 mode/override 字段。
 // 两个开关为「披风不计算收益」与「牛铃不计算收益」（2026-10-12 用户裁决，替换原「按镜价计税」/「按卖出侧取袋价」）。
 // 不触网 / 不触 worker：价格表由用例直接写入 simulator.pricing.priceTable。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -75,7 +75,7 @@ describe('dungeonCalculatorStore 配置模型（对齐口径）', () => {
     it('字段与默认值：精炼率字段已移除 / 两开关 false / 回收 income / buff 20', () => {
       const config = createDefaultDungeonCalculatorConfig();
 
-      // 精炼率固定为脚本共识逐档常量：config 不再携带 mode / override 字段（2026-10-11 用户裁决）。
+      // 精炼率固定为通关掉率公式：config 不再携带 mode / override 字段（2026-10-11 用户裁决）。
       expect('refinementRateMode' in config).toBe(false);
       expect('refinementRateOverride' in config).toBe(false);
       expect(config.excludeCapeValue).toBe(false);
@@ -92,8 +92,8 @@ describe('dungeonCalculatorStore 配置模型（对齐口径）', () => {
       expect('chestKeyRecovery' in config).toBe(false);
     });
 
-    it('脚本逐档精炼率常量与钥匙来源白名单冻结且取值域一致', () => {
-      expect(SCRIPT_REFINEMENT_RATE_BY_TIER).toEqual({ 0: 0, 1: 0.33, 2: 1.0 });
+    it('逐档精炼率常量与钥匙来源白名单冻结且取值域一致', () => {
+      expect(SCRIPT_REFINEMENT_RATE_BY_TIER).toEqual({ 0: 0, 1: 0.36, 2: 1.0 });
       expect(Object.isFrozen(SCRIPT_REFINEMENT_RATE_BY_TIER)).toBe(true);
       // 钥匙来源只保留 market / craft（hybrid 已移除，2026-10-12 用户裁决）。
       expect(DUNGEON_KEY_SOURCES).toEqual(['market', 'craft']);
@@ -130,7 +130,7 @@ describe('dungeonCalculatorStore 配置模型（对齐口径）', () => {
       expect(missing.config.chestKeyRecoveryMode).toBe('income');
     });
 
-    it('legacy 精炼率字段（mode/override）一律丢弃：旧数据统一迁到固定脚本共识', () => {
+    it('legacy 精炼率字段（mode/override）一律丢弃：旧数据统一迁到按通关掉率公式计算', () => {
       const migrated = normalizeDungeonCalculatorPersistedState({ config: { refinementRateOverride: 0.5 } });
       expect('refinementRateMode' in migrated.config).toBe(false);
       expect('refinementRateOverride' in migrated.config).toBe(false);
@@ -364,15 +364,15 @@ describe('dungeonCalculatorStore 配置模型（对齐口径）', () => {
   });
 
   describe('buildParams 映射（经 result 回显）', () => {
-    it('精炼率固定脚本共识：T0/T1/T2 = 0 / 0.33 / 1（config 无相关字段）', () => {
+    it('精炼率按通关掉率公式计算：T0/T1/T2 = 0 / 0.36 / 1（config 无相关字段）', () => {
       const { calculator } = createStores();
-      // 口径固定：config 不再携带 mode/override，引擎按 SCRIPT_REFINEMENT_RATE_BY_TIER 逐档取值。
+      // 口径固定：config 不再携带 mode/override，引擎直接使用通关掉率公式。
       expect('refinementRateMode' in calculator.config).toBe(false);
       expect('refinementRateOverride' in calculator.config).toBe(false);
 
       for (const [tier, expected] of [
         [0, 0],
-        [1, 0.33],
+        [1, 0.36],
         [2, 1],
       ]) {
         expect(calculator.setDifficultyTier(tier)).toBe(true);

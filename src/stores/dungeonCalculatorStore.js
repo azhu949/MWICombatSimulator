@@ -9,7 +9,7 @@
 // - 行情刷新复用 simulatorPricingActions.ensureMarketPricesLoaded（内部含并发去重、
 //   快照新鲜度判定与错误记录，勿新造并发控制）；
 // - 「模拟每轮时长」用导入队伍（simulatorStore 勾选玩家）跑真实战斗模拟（专用 scope 批运行，
-//   一次覆盖全部 4 地牢 × T0/T1/T2 共 12 个组合），按各组合「Σ 模拟时长 ÷ Σ 通关次数」分别
+//   一次覆盖全部 5 地牢 × T0/T1/T2 共 15 个组合），按各组合「Σ 模拟时长 ÷ Σ 通关次数」分别
 //   写回每轮分钟（含团灭与重开间隔；某组合零通关时保留该组合原值、只记录失败摘要）。
 // - 每轮分钟按「地牢 × 档位」独立存储于 config.runMinutesByDungeonTier（{ [hrid]: { [tier]: 分钟 } }），
 //   未设置的组合回落各地牢目录默认值（maxWaves × 15s / 60）。
@@ -26,6 +26,7 @@ import {
   compareDungeons,
   computeConsumablesCost,
   computeDungeonRunProfit,
+  resolveRefinementChestRate,
 } from '../services/dungeonProfitCalculator.js';
 import { buildMultiRoundPayloads } from '../services/homeMultiRoundSimulation.js';
 import { PLAYER_IDS } from '../services/profitEstimator.js';
@@ -54,9 +55,10 @@ export const DUNGEON_KEY_SOURCES = Object.freeze(['market', 'craft']);
 export const DUNGEON_BUY_MODES = Object.freeze(['ask', 'bid']);
 export const DUNGEON_SELL_MODES = Object.freeze(['bid', 'ask']);
 
-// 精炼箱掉率固定口径 = 脚本共识逐档常量（T0 = 0 / T1 = 0.33 / T2 = 1.0，2026-10-11 用户裁决：
-// 不再提供口径切换 / 自定义覆盖控件，恒以对象型 override 线程化给引擎）。
-export const SCRIPT_REFINEMENT_RATE_BY_TIER = Object.freeze({ 0: 0, 1: 0.33, 2: 1.0 });
+// 兼容已有调用方。实际收益由服务层按地牢通关表计算，页面不再覆盖掉率。
+export const SCRIPT_REFINEMENT_RATE_BY_TIER = Object.freeze(
+  Object.fromEntries([0, 1, 2].map((tier) => [tier, resolveRefinementChestRate(tier)])),
+);
 // 宝箱钥匙 2% 回收固定按「收入侧计入」（2026-10-15 用户裁决：不再提供配置控件，口径恒为 income；
 // 引擎仍支持 cost / income / off 三态，本产品固定 income）。
 
@@ -69,7 +71,7 @@ export const DUNGEON_CALCULATOR_SIMULATION_MAX_ROUNDS = 10;
 // 固定基种子：相同输入配置 + 相同轮数必然复现同一组逐轮种子（语义同 HOME_MULTI_ROUND_SEED_BASE，
 // 非数据迁移不要改）。
 export const DUNGEON_CALCULATOR_SIMULATION_SEED_BASE = 20261010;
-// 模拟目标（地牢 × 档位）之间的种子基错位步长：12 个组合各用「基种子 + 组合序号 × 步长」派生
+// 模拟目标（地牢 × 档位）之间的种子基错位步长：15 个组合各用「基种子 + 组合序号 × 步长」派生
 // 逐轮种子，跨组合互不重复；步长远大于轮数上限（10），各组合的轮次种子区间互不交叠。
 export const DUNGEON_CALCULATOR_SIMULATION_TARGET_SEED_STRIDE = 1000;
 
@@ -166,7 +168,7 @@ export function createDefaultDungeonCalculatorConfig() {
   };
 }
 
-// 「地牢 × 档位」数值映射的公共规范化：仅保留 4 地牢白名单 + tier∈[0,2] + 有限数值；
+// 「地牢 × 档位」数值映射的公共规范化：仅保留 5 地牢白名单 + tier∈[0,2] + 有限数值；
 // allowZero=false 要求严格正数（每轮分钟），true 允许 0（模拟实测每轮消耗品花费，0 为合法值）。
 // 非法键/值静默丢弃（与 priceOverrides 同款容错口径：损坏持久化数据不炸、回落默认口径）。
 function normalizeDungeonTierNumericMap(rawMap, catalogHrids, { allowZero = false } = {}) {
@@ -484,7 +486,7 @@ export const useDungeonCalculatorStore = defineStore('dungeonCalculator', () => 
     getConsumablesCostPerRunOverride(config.dungeonHrid, config.difficultyTier),
   );
 
-  // 「每轮分钟」总表（4 地牢 × T0/T1/T2 共 12 行）：覆盖值 / 有效值 / 每日轮数，供页面一览表消费。
+  // 「每轮分钟」总表（5 地牢 × T0/T1/T2 共 15 行）：覆盖值 / 有效值 / 每日轮数，供页面一览表消费。
   const runMinutesTargetRows = computed(() => {
     const rows = [];
     for (const entry of catalog) {
@@ -506,7 +508,7 @@ export const useDungeonCalculatorStore = defineStore('dungeonCalculator', () => 
     return rows;
   });
 
-  // 模拟目标 = 全部 4 地牢 × T0/T1/T2（按目录顺序 + 档位升序，与 runMinutesTargetRows 同序）。
+  // 模拟目标 = 全部 5 地牢 × T0/T1/T2（按目录顺序 + 档位升序，与 runMinutesTargetRows 同序）。
   function buildSimulationTargets() {
     const targets = [];
     for (const entry of catalog) {
@@ -560,8 +562,6 @@ export const useDungeonCalculatorStore = defineStore('dungeonCalculator', () => 
       artisanTea: config.artisanTea === true,
       guzzlingPouch: config.guzzlingPouch === true,
       guzzlingLevel: clamp(integer(config.guzzlingLevel, 0), 0, MAX_GUZZLING_LEVEL),
-      // 精炼箱掉率：固定脚本共识逐档对象（引擎按档取值；2026-10-11 用户裁决，不再提供切换控件）。
-      refinementRateOverride: SCRIPT_REFINEMENT_RATE_BY_TIER,
       // 回收落点：透传 config（2026-10-15 用户裁决：不再提供配置）——normalize 层恒归一为 'income'，
       // normalizeDungeonCalculatorPersistedState 写入的 config 即唯一来源；
       // 引擎只认 'cost' | 'income'，回收恒开。
@@ -728,7 +728,7 @@ export const useDungeonCalculatorStore = defineStore('dungeonCalculator', () => 
     return true;
   }
 
-  // 用导入的队伍（simulatorStore 勾选玩家）跑真实战斗模拟（一次覆盖全部 4 地牢 × T0/T1/T2）：
+  // 用导入的队伍（simulatorStore 勾选玩家）跑真实战斗模拟（一次覆盖全部 5 地牢 × T0/T1/T2）：
   // 每个组合每轮一个 24h 播种窗口、默认 3 轮，按组合以「Σ 模拟时长 ÷ Σ 通关次数」写回各自的
   // 每轮分钟（含团灭重开与重开间隔，与 runsPerDay / 日收益公式自洽）；某组合零通关时只记录
   // 失败摘要、保留该组合原值。options 仅测试注入：loadPlayerMapperModule / workerClient / WorkerClientCtor。
@@ -815,7 +815,7 @@ export const useDungeonCalculatorStore = defineStore('dungeonCalculator', () => 
         comDrop: Number(simulator.simulationSettings?.comDrop || 20),
         combatScrollsEnabled: Boolean(simulator.simulationSettings?.combatScrollsEnabled),
       };
-      // 12 个组合共 12 × rounds 个播种轮收进同一次批运行（一个专用 realm，省 realm 重建）：
+      // 15 个组合共 15 × rounds 个播种轮收进同一次批运行（一个专用 realm，省 realm 重建）：
       // 每个组合用独立的种子基（基种子 + 组合序号 × 步长），跨组合随机流不重复、可复现。
       const batchPayloads = [];
       for (let targetIndex = 0; targetIndex < targets.length; targetIndex += 1) {

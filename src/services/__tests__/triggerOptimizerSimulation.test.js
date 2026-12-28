@@ -244,12 +244,19 @@ describe('triggerOptimizerSimulation', () => {
       // 近似目标血量的毛病（对 500 血小怪写出 439 的斩杀线 ≈ 恒真）。
       // waveSize = 一波怪的**上限**人数（maxSpawnCount），2026-09-20 起随尺度一起给出：
       // 「已死怪数」类候选的阈值合法区间由它决定（≥ waveSize 恒假、≤ waveSize−1 恒真）。
-      expect(resolveEnemyHpScale(zonePayload(0))).toEqual({ min: 500, max: 4400, group: 3200, waveSize: 4 });
+      expect(resolveEnemyHpScale(zonePayload(0))).toEqual({
+        min: 500,
+        max: 4400,
+        group: 3200,
+        waveSize: 4,
+        hasBoss: true,
+        hasCharging: false,
+      });
     });
 
     it('难度会缩放血量：同一区域 tier4 的尺度必须按同难度重算（不能沿用 tier0）', () => {
       const hard = resolveEnemyHpScale(zonePayload(4));
-      expect(hard).toEqual({ min: 3700, max: 15400, group: 18400, waveSize: 4 });
+      expect(hard).toEqual({ min: 3700, max: 15400, group: 18400, waveSize: 4, hasBoss: true, hasCharging: false });
       const base = resolveEnemyHpScale(zonePayload(0));
       expect(hard.min).toBeGreaterThan(base.min);
       expect(hard.group).toBeGreaterThan(base.group);
@@ -279,7 +286,14 @@ describe('triggerOptimizerSimulation', () => {
 
       expect(Number.isFinite(resources.maxHp)).toBe(true);
       expect(Number.isFinite(resources.maxMp)).toBe(true);
-      expect(resources.enemyHp).toEqual({ min: 500, max: 4400, group: 3200, waveSize: 4 });
+      expect(resources.enemyHp).toEqual({
+        min: 500,
+        max: 4400,
+        group: 3200,
+        waveSize: 4,
+        hasBoss: true,
+        hasCharging: false,
+      });
     });
 
     it('读不到战斗属性时返回 null（候选生成器据此只保留非数值锚点）', () => {

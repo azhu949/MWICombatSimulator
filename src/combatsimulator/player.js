@@ -78,6 +78,7 @@ const EQUIPMENT_COMBAT_STATS = [
   'rangedExperience',
   'magicExperience',
   'retaliation',
+  'finisher',
   'dragonbreathResistance',
   'talismanSlots',
   'talismanPower',

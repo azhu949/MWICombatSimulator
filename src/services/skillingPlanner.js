@@ -120,7 +120,8 @@ function buffExpirationAt(buff) {
 
 function addBuff(totals, buff, skillHrid, multiplier = 1) {
   const typeHrid = normalizeHrid(buff?.typeHrid);
-  const value = finiteNumber(buff?.flatBoost, 0) * multiplier;
+  const boost = typeHrid === '/buff_types/action_experience' ? buff?.ratioBoost : buff?.flatBoost;
+  const value = finiteNumber(boost, 0) * multiplier;
   if (!typeHrid || !Number.isFinite(value) || Math.abs(value) <= EPSILON) {
     return false;
   }

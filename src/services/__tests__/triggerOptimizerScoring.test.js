@@ -469,6 +469,8 @@ describe('triggerOptimizerScoring', () => {
       // 敌方血量类（阈值换算自区域真实怪物血量，与玩家 maxHp 无关）。
       enemyGroupHp: 'common:triggerOptimizer.candidate.enemyGroupHp',
       enemyTargetHp: 'common:triggerOptimizer.candidate.enemyTargetHp',
+      targetCharging: 'common:triggerOptimizer.candidate.targetCharging',
+      targetBoss: 'common:triggerOptimizer.candidate.targetBoss',
       missingHp: 'common:triggerOptimizer.candidate.missingHp',
       lowMp: 'common:triggerOptimizer.candidate.lowMp',
       enoughMp: 'common:triggerOptimizer.candidate.enoughMp',

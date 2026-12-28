@@ -55,6 +55,7 @@ const COMBAT_STAT_SECTION_DEFINITIONS = [
       'magicMaxDamage',
       'criticalRate',
       'criticalDamage',
+      'finisher',
       'armorPenetration',
       'physicalAmplify',
       'waterAmplify',
@@ -86,6 +87,8 @@ const COMBAT_STAT_SECTION_DEFINITIONS = [
       'totalWaterResistance',
       'totalNatureResistance',
       'totalFireResistance',
+      'totalOverallResistance',
+      'dragonbreathResistance',
       'physicalThorns',
       'elementalThorns',
       'retaliation',
@@ -116,6 +119,8 @@ const COMBAT_STAT_SECTION_DEFINITIONS = [
       'blaze',
       'drinkConcentration',
       'foodHaste',
+      'talismanSlots',
+      'talismanPower',
     ],
   },
   {
@@ -222,7 +227,7 @@ export function useHomeCombatPreview() {
   const breakdowns = computed(() => data.value.statBreakdowns || {});
 
   // stat 标签仅依赖语言、与玩家数据无关：按 语言:key 记忆化，
-  // 避免 rows 在每次数据变化重算时重复执行 76 次 i18n 查表。
+  // 避免 rows 在每次数据变化重算时重复执行 i18n 查表。
   const statNameCache = new Map();
   function statName(key, fallback) {
     const normalizedKey = String(key || '');
@@ -404,6 +409,11 @@ export function useHomeCombatPreview() {
         value: formatPercent(stats.criticalRate, 2),
       },
       {
+        key: 'finisher',
+        label: statName('finisher', 'Finisher'),
+        value: formatPercent(stats.finisher, 2),
+      },
+      {
         key: 'armorPenetration',
         label: statName('armorPenetration', 'Armor Penetration'),
         value: formatPercent(stats.armorPenetration, 2),
@@ -447,6 +457,16 @@ export function useHomeCombatPreview() {
         key: 'totalFireResistance',
         label: statName('fireResistance', 'Fire Resistance'),
         value: formatInt(details.totalFireResistance),
+      },
+      {
+        key: 'totalOverallResistance',
+        label: statName('overallResistance', 'Overall Resistance'),
+        value: formatInt(details.totalOverallResistance),
+      },
+      {
+        key: 'dragonbreathResistance',
+        label: getBuffTypeName('/buff_types/dragonbreath_resistance', 'Dragonbreath Resistance'),
+        value: formatInt(details.dragonbreathResistance),
       },
       {
         key: 'physicalAmplify',
@@ -563,6 +583,16 @@ export function useHomeCombatPreview() {
         value: formatPercent(stats.drinkConcentration, 2),
       },
       { key: 'foodHaste', label: statName('foodHaste', 'Food Haste'), value: formatPercent(stats.foodHaste, 2) },
+      {
+        key: 'talismanSlots',
+        label: statName('talismanSlots', 'Talisman Slots'),
+        value: formatInt(stats.talismanSlots),
+      },
+      {
+        key: 'talismanPower',
+        label: statName('talismanPower', 'Talisman Power'),
+        value: formatPercent(stats.talismanPower, 2),
+      },
       {
         key: 'combatDropRate',
         label: statName('combatDropRate', 'Combat Drop Rate'),

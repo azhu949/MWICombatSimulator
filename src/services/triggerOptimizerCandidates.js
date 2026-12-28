@@ -19,6 +19,7 @@
 import combatTriggerConditionDetailMap from '../combatsimulator/data/combatTriggerConditionDetailMap.json';
 import abilitySlotsLevelRequirementList from '../combatsimulator/data/abilitySlotsLevelRequirementList.json';
 import { resolveAbilityDefinition } from '../combatsimulator/abilityDefinitionResolver.js';
+import { isMonsterOnlyAbility } from '../shared/playerAbilities.mjs';
 import {
   getDefaultTriggerDtosForHrid,
   getTriggerComparatorsForCondition,
@@ -39,6 +40,8 @@ const DEPENDENCY_TARGETED_ENEMY = '/combat_trigger_dependencies/targeted_enemy';
 const DEPENDENCY_ALL_ENEMIES = '/combat_trigger_dependencies/all_enemies';
 const DEPENDENCY_ALL_ALLIES = '/combat_trigger_dependencies/all_allies';
 const CONDITION_CURRENT_HP = '/combat_trigger_conditions/current_hp';
+const CONDITION_CHARGING = '/combat_trigger_conditions/charging_status';
+const CONDITION_BOSS = '/combat_trigger_conditions/boss_status';
 const CONDITION_CURRENT_MP = '/combat_trigger_conditions/current_mp';
 const CONDITION_MISSING_HP = '/combat_trigger_conditions/missing_hp';
 const CONDITION_MISSING_MP = '/combat_trigger_conditions/missing_mp';
@@ -88,6 +91,8 @@ export const TRIGGER_OPTIMIZER_CANDIDATE_LABEL_KEYS = {
   // enemyTargetHp = 单体「目标血量够高才放」（防过量伤害）。
   enemyGroupHp: 'common:triggerOptimizer.candidate.enemyGroupHp',
   enemyTargetHp: 'common:triggerOptimizer.candidate.enemyTargetHp',
+  targetCharging: 'common:triggerOptimizer.candidate.targetCharging',
+  targetBoss: 'common:triggerOptimizer.candidate.targetBoss',
   lowMp: 'common:triggerOptimizer.candidate.lowMp',
   enoughMp: 'common:triggerOptimizer.candidate.enoughMp',
   missingMp: 'common:triggerOptimizer.candidate.missingMp',
@@ -221,8 +226,8 @@ function resolveCandidateSettings(settings = {}) {
 // 候选生成器同步跳过——否则候选永远等价于基线，白费 worker。
 export function isAbilitySlotActive(player, slotIndex) {
   const ability = player?.abilities?.[slotIndex];
-  const abilityHrid = String(ability?.abilityHrid || '');
-  if (!abilityHrid) return false;
+  const abilityHrid = String(ability?.abilityHrid || '').trim();
+  if (!abilityHrid || isMonsterOnlyAbility(abilityHrid)) return false;
   const level = Number(ability.level ?? 1);
   const intelligence = Number(player?.levels?.intelligence ?? 0);
   const requirement = abilitySlotsLevelRequirementList[slotIndex + 1];
@@ -232,7 +237,7 @@ export function isAbilitySlotActive(player, slotIndex) {
 }
 
 // 角色分类：按 effectType / targetType / buffs 分桶。
-// 优先级：治疗 > 光环（全队增益）> Debuff（给敌人挂的 buff）> 自身增益 > 伤害 > 未知。
+// 伤害兼自身增益的技能（盾击）以伤害为主，同时生成自身增益和防御候选。
 export function classifyAbilityRole(abilityHrid) {
   const definition = resolveAbilityDefinition(abilityHrid);
   if (!definition) return TRIGGER_OPTIMIZER_ROLE_UNKNOWN;
@@ -262,7 +267,7 @@ function classifyAbilityDefinition(definition) {
   if (hasHeal) return TRIGGER_OPTIMIZER_ROLE_HEALING;
   if (hasAllyBuff) return TRIGGER_OPTIMIZER_ROLE_AURA;
   if (hasEnemyBuff) return TRIGGER_OPTIMIZER_ROLE_DEBUFF;
-  if (hasSelfBuff) return TRIGGER_OPTIMIZER_ROLE_BUFF;
+  if (hasSelfBuff && !hasDamage) return TRIGGER_OPTIMIZER_ROLE_BUFF;
   if (hasHpDrain && !hasDamage) return TRIGGER_OPTIMIZER_ROLE_DEFENSE;
   if (hasDamage || hasHpDrain) return TRIGGER_OPTIMIZER_ROLE_DAMAGE;
   return TRIGGER_OPTIMIZER_ROLE_UNKNOWN;
@@ -1121,7 +1126,7 @@ export function generateAbilityCandidatesDetailed(player, slotIndex, settings = 
   }
 
   const resolved = resolveCandidateSettings(settings);
-  const role = classifyAbilityRole(abilityHrid);
+  const role = classifyAbilityDefinition(definition);
   const currentList = player?.triggerMap?.[abilityHrid];
   const ctx = {
     slotIndex,
@@ -1155,7 +1160,28 @@ export function generateAbilityCandidatesDetailed(player, slotIndex, settings = 
     distance: DISTANCE_ALWAYS,
   });
   const builder = ROLE_CANDIDATE_BUILDERS[role] || ROLE_CANDIDATE_BUILDERS[TRIGGER_OPTIMIZER_ROLE_UNKNOWN];
-  const roleSingles = builder(ctx).map((descriptor) => ({ ...descriptor, distance: DISTANCE_CUSTOM }));
+  const effects = definition.abilityEffects || [];
+  const singles = [];
+  const addTargetStatus = (condition, labelKey) => {
+    const trigger = buildTriggerDto(DEPENDENCY_TARGETED_ENEMY, condition, COMPARATOR_IS_ACTIVE);
+    if (trigger) singles.push({ triggers: [trigger], labelKey });
+  };
+  // 仅眩晕和沉默能打断蓄力。区域信息缺失时仍允许搜索，已知无法触发时跳过。
+  const canInterrupt = effects.some((effect) => effect.stunChance > 0 || effect.silenceChance > 0);
+  if (canInterrupt && ctx.enemyHp?.hasCharging !== false) {
+    addTargetStatus(CONDITION_CHARGING, TRIGGER_OPTIMIZER_CANDIDATE_LABEL_KEYS.targetCharging);
+  }
+  const hasDefensiveBuff =
+    role === TRIGGER_OPTIMIZER_ROLE_DAMAGE &&
+    effects.some((effect) => effect.targetType === 'self' && effect.buffs?.length);
+  const targetsEnemies = role === TRIGGER_OPTIMIZER_ROLE_DAMAGE || role === TRIGGER_OPTIMIZER_ROLE_DEBUFF;
+  if (targetsEnemies && (ctx.enemyHp?.hasBoss ?? (canInterrupt || hasDefensiveBuff))) {
+    addTargetStatus(CONDITION_BOSS, TRIGGER_OPTIMIZER_CANDIDATE_LABEL_KEYS.targetBoss);
+  }
+  if (hasDefensiveBuff) singles.push(...buffCandidates(ctx));
+  singles.push(...builder(ctx));
+  if (hasDefensiveBuff) singles.push(...defenseCandidates(ctx));
+  const roleSingles = singles.map((descriptor) => ({ ...descriptor, distance: DISTANCE_CUSTOM }));
   const roleComposites = compositeCandidates(ctx).map((descriptor) => ({
     ...descriptor,
     distance: DISTANCE_COMPOSITE,

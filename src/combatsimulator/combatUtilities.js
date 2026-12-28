@@ -46,6 +46,17 @@ class CombatUtilities {
     }
   }
 
+  static getFinisherMultiplier(source, target) {
+    return target.combatDetails.currentHitpoints < target.combatDetails.maxHitpoints * 0.5
+      ? 1 + (source.combatDetails.combatStats.finisher ?? 0)
+      : 1;
+  }
+
+  static rollCriticalDamage(max, stats) {
+    const damage = max * (1 + stats.criticalDamage);
+    return CombatUtilities.randomInt(damage, damage);
+  }
+
   static processAttack(source, target, abilityEffect = null) {
     let combatStyle = abilityEffect ? abilityEffect.combatStyleHrid : source.combatDetails.combatStats.combatStyleHrid;
     let damageType = abilityEffect ? abilityEffect.damageType : source.combatDetails.combatStats.damageType;
@@ -149,6 +160,7 @@ class CombatUtilities {
         throw new Error('Unknown damage type: ' + damageType);
     }
 
+    sourceDamageMultiplier *= CombatUtilities.getFinisherMultiplier(source, target);
     let hitChance = 1;
     let critChance = 0;
     let isCrit = false;
@@ -262,17 +274,16 @@ class CombatUtilities {
           thornAmplify = 0;
           break;
       }
-      let thornsMaxDamage =
+      const thornsMaxDamage =
         targetDamageMultiplier *
         target.combatDetails.defensiveMaxDamage *
         (1.0 + targetResistance / 100.0) *
         targetThornPower *
         (1.0 + thornAmplify);
-      if (Math.random() < target.combatDetails.combatStats.criticalRate) {
-        thornsMaxDamage *= 1 + target.combatDetails.combatStats.criticalDamage;
-      }
-
-      let thornsDamageRoll = CombatUtilities.randomInt(1, thornsMaxDamage);
+      const thornsDamageRoll =
+        Math.random() < target.combatDetails.combatStats.criticalRate
+          ? CombatUtilities.rollCriticalDamage(thornsMaxDamage, target.combatDetails.combatStats)
+          : CombatUtilities.randomInt(1, thornsMaxDamage);
 
       let mitigatedThornsDamage = Math.ceil(sourceDamageTakenRatio * thornsDamageRoll);
 
@@ -316,9 +327,13 @@ class CombatUtilities {
           target.combatDetails.combatStats.retaliation *
           (target.combatDetails.defensiveMaxDamage + premitigatedDamage);
 
+        // 与 Rust 保持一致，保留未暴击时的随机数顺序。
         let retaliationDamageRoll = CombatUtilities.randomInt(retaliationMinDamage, retaliationMaxDamage);
         if (Math.random() < target.combatDetails.combatStats.criticalRate) {
-          retaliationDamageRoll *= 1 + target.combatDetails.combatStats.criticalDamage;
+          retaliationDamageRoll = CombatUtilities.rollCriticalDamage(
+            retaliationMaxDamage,
+            target.combatDetails.combatStats,
+          );
         }
         let mitigatedRetaliationDamage = Math.ceil(sourceDamageTakenRatio * retaliationDamageRoll);
         retaliationDamageDone = Math.min(mitigatedRetaliationDamage, source.combatDetails.currentHitpoints);

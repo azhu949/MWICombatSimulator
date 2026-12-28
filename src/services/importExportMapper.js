@@ -15,6 +15,7 @@ import {
   normalizeHouseRoomLevels,
   normalizePlayerLoadouts,
 } from '../shared/playerConfig.js';
+import { isMonsterOnlyAbility } from '../shared/playerAbilities.mjs';
 import { LABYRINTH_ROOM_LEVEL_DEFAULT, LABYRINTH_ROOM_LEVEL_MIN } from '../shared/labyrinthConfig.js';
 import { combatGuildBuffDetails, getGuildBuffMaxLevel, normalizeGuildBuffLevels } from '../shared/guildBuffs.js';
 import { sanitizeTriggerList, sanitizeTriggerMap } from './triggerMapper.js';
@@ -71,9 +72,14 @@ function buildExportPlayer(player) {
   return normalized;
 }
 
-function normalizeAbilityHrid(abilityHrid) {
-  const raw = String(abilityHrid || '');
+function resolveAbilityAlias(abilityHrid) {
+  const raw = String(abilityHrid || '').trim();
   return LEGACY_ABILITY_ALIAS_MAP[raw] || raw;
+}
+
+function normalizeAbilityHrid(abilityHrid) {
+  const hrid = resolveAbilityAlias(abilityHrid);
+  return isMonsterOnlyAbility(hrid) ? '' : hrid;
 }
 
 // 游戏强化等级上限 20（与 enhancementSimulator normalizeEnhancementConfig 的
@@ -530,8 +536,10 @@ function readSnapshotAbilities(snapshot, profile) {
     ...extractShareableAbilityLevels(profile),
   };
   return Object.entries(snapshot.abilityMap).map(([slot, abilityHrid]) => {
-    const hrid = String(abilityHrid || '');
-    if (hrid && !levels[hrid]) throw new Error(`导入配置不完整：缺少技能 ${hrid} 的等级，请重新获取角色资料。`);
+    const hrid = String(abilityHrid || '').trim();
+    if (hrid && !isMonsterOnlyAbility(hrid) && !levels[hrid]) {
+      throw new Error(`导入配置不完整：缺少技能 ${hrid} 的等级，请重新获取角色资料。`);
+    }
     return { slot: Number(slot), abilityHrid: hrid, level: levels[hrid] || 1 };
   });
 }
@@ -703,7 +711,8 @@ function buildNormalizedCombatAbilityEntry(rawAbility) {
     return null;
   }
 
-  const abilityHrid = normalizeAbilityHrid(
+  // 怪物技能也保留占位，避免丢失起始槽号或让顺序排列的后续技能前移。
+  const abilityHrid = resolveAbilityAlias(
     rawAbility?.abilityHrid || rawAbility?.ability?.abilityHrid || rawAbility?.ability || '',
   );
   if (!abilityHrid) {
@@ -847,7 +856,7 @@ function normalizeCombatAbilities(rawAbilities) {
     nextSequentialNormalSlotIndex += 1;
   }
 
-  return normalized;
+  return normalized.map((entry) => (isMonsterOnlyAbility(entry.abilityHrid) ? { abilityHrid: '', level: 1 } : entry));
 }
 
 function resolveCurrentCharacterItemEntry(rawEntry) {

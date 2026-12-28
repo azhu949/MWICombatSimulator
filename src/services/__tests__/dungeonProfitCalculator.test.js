@@ -195,12 +195,12 @@ describe('buildDungeonCatalog 地牢目录', () => {
 });
 
 describe('resolveRefinementChestRate 精炼箱掉率', () => {
-  it('T0/T1/T2 = 0 / 0.3 / 0.9（官方公式 -0.3 + 0.6 × 档）', () => {
+  it('T0/T1/T2 = 0 / 0.36 / 1（包含难度倍率和上限）', () => {
     expect(resolveRefinementChestRate(0, null)).toBe(0);
-    expect(resolveRefinementChestRate(1, null)).toBeCloseTo(0.3, 12);
-    expect(resolveRefinementChestRate(2, null)).toBeCloseTo(0.9, 12);
+    expect(resolveRefinementChestRate(1, null)).toBeCloseTo(0.36, 12);
+    expect(resolveRefinementChestRate(2, null)).toBeCloseTo(1, 12);
     expect(resolveRefinementChestRate(0, undefined)).toBe(0);
-    expect(resolveRefinementChestRate(1, '')).toBeCloseTo(0.3, 12);
+    expect(resolveRefinementChestRate(1, '')).toBeCloseTo(0.36, 12);
   });
 
   it('override 非空（含 0）时优先，越界值钳制到 [0, 1]', () => {
@@ -218,12 +218,12 @@ describe('resolveRefinementChestRate 精炼箱掉率', () => {
     expect(resolveRefinementChestRate(1, perTier)).toBeCloseTo(0.33, 12);
     expect(resolveRefinementChestRate(2, perTier)).toBe(1);
 
-    // 缺档（对象只给了 tier 1）→ 其余档位回落官方公式 -0.3 + 0.6 × tier。
-    expect(resolveRefinementChestRate(2, { 1: 0.33 })).toBeCloseTo(0.9, 12);
+    // 缺档（对象只给了 tier 1）→ 其余档位回落通关掉率公式。
+    expect(resolveRefinementChestRate(2, { 1: 0.33 })).toBeCloseTo(1, 12);
     expect(resolveRefinementChestRate(0, { 1: 0.33 })).toBe(0);
     // 非法对象值（非有限 / null）同样回落公式，不落入标量路径。
-    expect(resolveRefinementChestRate(1, { 1: 'abc' })).toBeCloseTo(0.3, 12);
-    expect(resolveRefinementChestRate(2, { 2: null })).toBeCloseTo(0.9, 12);
+    expect(resolveRefinementChestRate(1, { 1: 'abc' })).toBeCloseTo(0.36, 12);
+    expect(resolveRefinementChestRate(2, { 2: null })).toBeCloseTo(1, 12);
     // 对象值同样钳制到 [0, 1]。
     expect(resolveRefinementChestRate(1, { 1: 1.5 })).toBe(1);
     expect(resolveRefinementChestRate(2, { 2: -2 })).toBe(0);
@@ -233,8 +233,8 @@ describe('resolveRefinementChestRate 精炼箱掉率', () => {
     expect(resolveRefinementChestRate(2, 0)).toBe(0);
     expect(resolveRefinementChestRate(0, 0.33)).toBeCloseTo(0.33, 12);
     expect(resolveRefinementChestRate(2, 1.5)).toBe(1);
-    expect(resolveRefinementChestRate(1, null)).toBeCloseTo(0.3, 12);
-    expect(resolveRefinementChestRate(1, '')).toBeCloseTo(0.3, 12);
+    expect(resolveRefinementChestRate(1, null)).toBeCloseTo(0.36, 12);
+    expect(resolveRefinementChestRate(1, '')).toBeCloseTo(0.36, 12);
   });
 });
 
@@ -581,7 +581,7 @@ describe('resolveChestKeyCost 宝箱钥匙成本', () => {
     expect(result.recoveryRate).toBe(1);
   });
 
-  it('T2 多把钥匙（主箱 1 + 精炼箱 0.9）：净额 = gross − 回收钥匙价值', () => {
+  it('自定义掉率下的多把钥匙（主箱 1 + 精炼箱 0.9）：净额 = gross − 回收钥匙价值', () => {
     const result = resolveChestKeyCost({
       priceTable: fixtureTable,
       keyHrid: '/items/chimerical_chest_key',
@@ -623,22 +623,22 @@ describe('computeDungeonRunProfit 端到端', () => {
     partySize: 5,
   };
 
-  it('T2 手算锚点：毛收入 6,285,600 / 门票 30,000 / 宝箱钥匙 770,800 / 净利 5,484,800', () => {
+  it('T2 手算锚点：毛收入 6,350,400 / 门票 30,000 / 宝箱钥匙 811,800 / 净利 5,508,600', () => {
     const result = computeDungeonRunProfit(baseParams);
 
     // 精华 750×4608 = 3,456,000；代币 487.5×4608 = 2,246,400；
-    // 精炼碎片 1.875×0.9 = 1.6875 ×345,600 = 583,200（其余物品价格为 0）。
+    // 精炼碎片 1.875 × 345,600 = 648,000（其余物品价格为 0）。
     // 开箱返还的宝箱钥匙不计入收入（净消耗口径：回收只体现为成本侧折减）。
-    expect(result.grossIncome).toBeCloseTo(6285600, 6);
+    expect(result.grossIncome).toBeCloseTo(6350400, 6);
     expect(result.entryKeyCost).toBe(30000);
-    expect(result.chestKeyGrossCost).toBe(779000); // 1.9 × 410,000
-    expect(result.chestKeyCost).toBeCloseTo(770800, 6); // 779,000 − 0.02×410,000
-    expect(result.totalCost).toBeCloseTo(800800, 6);
-    expect(result.perRunProfit).toBeCloseTo(5484800, 6);
-    expect(result.refinementRate).toBeCloseTo(0.9, 12);
+    expect(result.chestKeyGrossCost).toBe(820000); // 2 × 410,000
+    expect(result.chestKeyCost).toBeCloseTo(811800, 6); // 820,000 − 0.02×410,000
+    expect(result.totalCost).toBeCloseTo(841800, 6);
+    expect(result.perRunProfit).toBeCloseTo(5508600, 6);
+    expect(result.refinementRate).toBeCloseTo(1, 12);
     expect(result.buffMultiplier).toBe(1);
     expect(result.mainChestCount).toBe(1);
-    expect(result.refinementChestCount).toBeCloseTo(0.9, 12);
+    expect(result.refinementChestCount).toBeCloseTo(1, 12);
     expect(result.runMinutes).toBeCloseTo(12.5, 12);
     expect(result.partySize).toBe(5);
   });
@@ -693,7 +693,7 @@ describe('computeDungeonRunProfit 端到端', () => {
     expect(mainChest.isChest).toBe(true);
     expect(mainChest.unitPrice).toBe(0);
     const refinementChest = findItemRow(result, '/items/chimerical_refinement_chest');
-    expect(refinementChest.qty).toBeCloseTo(0.9, 12);
+    expect(refinementChest.qty).toBeCloseTo(1, 12);
     expect(refinementChest.unitPrice).toBe(0);
 
     // 毛收入 = 逐行小计之和。
@@ -714,10 +714,10 @@ describe('computeDungeonRunProfit 端到端', () => {
 
   it('4 买卖组合逐组合净利：bid 买 + ask 卖最优，ask 买 + bid 卖最差', () => {
     const combos = [
-      { buyMode: 'ask', sellMode: 'bid', expected: 5484800, label: 'ask/bid' },
-      { buyMode: 'bid', sellMode: 'bid', expected: 5505600, label: 'bid/bid' },
-      { buyMode: 'ask', sellMode: 'ask', expected: 5754800, label: 'ask/ask' },
-      { buyMode: 'bid', sellMode: 'ask', expected: 5775600, label: 'bid/ask' },
+      { buyMode: 'ask', sellMode: 'bid', expected: 5508600, label: 'ask/bid' },
+      { buyMode: 'bid', sellMode: 'bid', expected: 5530400, label: 'bid/bid' },
+      { buyMode: 'ask', sellMode: 'ask', expected: 5782200, label: 'ask/ask' },
+      { buyMode: 'bid', sellMode: 'ask', expected: 5804000, label: 'bid/ask' },
     ];
     const results = combos.map((combo) => ({
       ...combo,
@@ -741,7 +741,7 @@ describe('computeDungeonRunProfit 端到端', () => {
 
     expect(off.buffMultiplier).toBe(1);
     expect(on.buffMultiplier).toBeCloseTo(1.295, 12);
-    // 产出与成本同乘 1.295：箱数放大后钥匙数同步放大（1.9 → 2.4605），毛收入比 = 1.295。
+    // 产出与成本同乘 1.295：箱数放大后钥匙数同步放大（2 → 2.59），毛收入比 = 1.295。
     expect(on.grossIncome / off.grossIncome).toBeCloseTo(1.295, 12);
     expect(on.chestKeyGrossCost / off.chestKeyGrossCost).toBeCloseTo(1.295, 12);
     // 门票 = 普通宝箱数（2026-10-15 裁决）：buff 放大箱数后门票同步（1 → 1.295 张）。
@@ -753,19 +753,19 @@ describe('computeDungeonRunProfit 端到端', () => {
     const off = computeDungeonRunProfit(baseParams);
     const on = computeDungeonRunProfit({ ...baseParams, communityBuffLevel: 20 });
 
-    // 箱数放大：L20 = 1.295 → 主箱 1.295、精炼箱 0.9 × 1.295 = 1.1655。
+    // 箱数放大：L20 = 1.295 → 主箱 1.295、精炼箱 1.295。
     expect(off.mainChestCount).toBe(1);
-    expect(off.refinementChestCount).toBeCloseTo(0.9, 12);
+    expect(off.refinementChestCount).toBeCloseTo(1, 12);
     expect(on.mainChestCount).toBeCloseTo(1.295, 12);
-    expect(on.refinementChestCount).toBeCloseTo(1.1655, 12);
+    expect(on.refinementChestCount).toBeCloseTo(1.295, 12);
 
     // 单箱期望不受 buff 影响：逐产物数量比 = 箱数比（1.295），而非 1.295²。
     for (const itemHrid of ['/items/chimerical_essence', '/items/chimerical_token']) {
       expect(findItemRow(on, itemHrid).qty / findItemRow(off, itemHrid).qty).toBeCloseTo(1.295, 12);
     }
 
-    // 成本侧随箱数同步放大：宝箱钥匙 = (1.295 + 1.1655) × 单价；回收量按主箱数放大（0.02 × 1.295）。
-    expect(on.chestKeyCostDetail.keysPerRun).toBeCloseTo(2.4605, 12);
+    // 成本侧随箱数同步放大：宝箱钥匙 = (1.295 + 1.295) × 单价；回收量按主箱数放大（0.02 × 1.295）。
+    expect(on.chestKeyCostDetail.keysPerRun).toBeCloseTo(2.59, 12);
     expect(on.chestKeyCostDetail.recoveredKeysPerRun).toBeCloseTo(0.0259, 12);
     // 门票随箱数同步放大（1 → 1.295 张；精炼箱不消耗门票）。
     expect(on.entryKeyCost).toBeCloseTo(off.entryKeyCost * 1.295, 6);
@@ -776,13 +776,13 @@ describe('computeDungeonRunProfit 端到端', () => {
 
     expect(legacy.buffMultiplier).toBe(1);
     expect(legacy.mainChestCount).toBe(1);
-    expect(legacy.refinementChestCount).toBeCloseTo(0.9, 12);
-    expect(legacy.chestKeyCostDetail.keysPerRun).toBeCloseTo(1.9, 12);
+    expect(legacy.refinementChestCount).toBeCloseTo(1, 12);
+    expect(legacy.chestKeyCostDetail.keysPerRun).toBeCloseTo(2, 12);
     expect(legacy.chestKeyCostDetail.recoveredKeysPerRun).toBeCloseTo(0.02, 12);
     // 5 人满编：人数因子 1，门票 = 1 张（30,000）——与旧口径逐位一致。
     expect(legacy.entryKeyCostDetail.keysPerRun).toBeCloseTo(1, 12);
     expect(legacy.entryKeyCost).toBe(30000);
-    expect(legacy.perRunProfit).toBeCloseTo(5484800, 6);
+    expect(legacy.perRunProfit).toBeCloseTo(5508600, 6);
   });
 
   it('队伍人数平分箱数（官方公式 5 ÷ 人数）：1 人 = 5 倍箱数，门票 = 普通箱数', () => {
@@ -792,7 +792,7 @@ describe('computeDungeonRunProfit 端到端', () => {
 
     expect(five.mainChestCount).toBe(1);
     expect(one.mainChestCount).toBeCloseTo(5, 12);
-    expect(one.refinementChestCount).toBeCloseTo(4.5, 12);
+    expect(one.refinementChestCount).toBeCloseTo(5, 12);
     // 所有产物按箱数线性放大：毛收入 ×5。
     expect(one.grossIncome).toBeCloseTo(five.grossIncome * 5, 6);
 
@@ -801,8 +801,8 @@ describe('computeDungeonRunProfit 端到端', () => {
     expect(one.entryKeyCostDetail.keysPerRun).toBeCloseTo(5, 12);
     expect(one.entryKeyCost).toBeCloseTo(150000, 6);
 
-    // 宝箱钥匙 = 主箱 5 + 精炼箱 4.5 = 9.5 把；回收按主箱 0.02 × 5 = 0.1 把折减。
-    expect(one.chestKeyCostDetail.keysPerRun).toBeCloseTo(9.5, 12);
+    // 宝箱钥匙 = 主箱 5 + 精炼箱 5 = 10 把；回收按主箱 0.02 × 5 = 0.1 把折减。
+    expect(one.chestKeyCostDetail.keysPerRun).toBeCloseTo(10, 12);
     expect(one.chestKeyCostDetail.recoveredKeysPerRun).toBeCloseTo(0.1, 12);
 
     // 3 人：人数因子 5/3。
@@ -995,7 +995,7 @@ describe('compareDungeons 批量对比', () => {
     expect(top.difficultyTier).toBe(2);
     expect(top.runMinutes).toBeCloseTo(12.5, 12); // 缺省用各自地牢的默认每轮分钟数
     expect(top.teamDaily).toBeCloseTo(top.perMemberDaily * 5, 6);
-    expect(top.refinementRate).toBeCloseTo(0.9, 12);
+    expect(top.refinementRate).toBeCloseTo(1, 12);
     expect(top.totalCost).toBeCloseTo(top.grossIncome - top.perRunProfit, 6);
     // 每日成本随行透传（= 每轮总成本 × 该行每日轮数），批量对比的「每日成本」列直接读它。
     expect(top.dailyCost).toBeCloseTo(top.totalCost * (1440 / top.runMinutes), 6);
@@ -1149,11 +1149,11 @@ describe('compareDungeons 批量对比', () => {
       expect(row.totalCost).toBeCloseTo(row.grossIncome - row.perRunProfit, 6);
     }
 
-    // chimerical T2 精确锚点：门票 30,000（ask）+ 宝箱钥匙 770,800（净）+ 消耗品 96,000。
+    // chimerical T2 精确锚点：门票 30,000（ask）+ 宝箱钥匙 811,800（净）+ 消耗品 96,000。
     const chimericalT2 = rows.find((row) => row.dungeonHrid === DUNGEON_HRIDS.chimerical && row.difficultyTier === 2);
     expect(chimericalT2.entryKeyCost).toBe(30000);
-    expect(chimericalT2.chestKeyCost).toBeCloseTo(770800, 6);
-    expect(chimericalT2.totalCost).toBeCloseTo(896800, 6);
+    expect(chimericalT2.chestKeyCost).toBeCloseTo(811800, 6);
+    expect(chimericalT2.totalCost).toBeCloseTo(937800, 6);
   });
 
   it('consumablesCostPerRunByDungeonTier 按行覆盖模拟实测消耗品花费（0 为合法实测值）', () => {

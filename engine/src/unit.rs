@@ -168,6 +168,7 @@ pub struct CombatStats {
     pub talisman_slots: f64,
     /// 2026-12-24 更新：符石威力（腰带装备提供）。
     pub talisman_power: f64,
+    pub finisher: f64,
     /// 忠实复刻 JS 怪癖：`combatStats` 初始对象**没有** tenacity 键（面板有），
     /// 结算 `undefined + x` 得 NaN；数据驱动的怪物可能带上数值。
     /// `None` = JS 的 undefined（序列化为缺失键），`Some(NaN)` = 结算后的 NaN（序列化为 null）。
@@ -265,6 +266,7 @@ impl Default for CombatStats {
             dragonbreath_resistance: 0.0,
             talisman_slots: 0.0,
             talisman_power: 0.0,
+            finisher: 0.0,
             tenacity: None,
             ability_haste: None,
             max_hitpoints_ratio: 0.0,
@@ -374,6 +376,7 @@ combat_stats_numeric_fields! {
     dragonbreath_resistance => "dragonbreathResistance",
     talisman_slots => "talismanSlots",
     talisman_power => "talismanPower",
+    finisher => "finisher",
     max_hitpoints_ratio => "maxHitpointsRatio",
     max_manapoints_ratio => "maxManapointsRatio",
 }

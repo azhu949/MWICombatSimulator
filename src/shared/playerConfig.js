@@ -1,5 +1,6 @@
 import { EQUIPMENT_SLOT_KEYS, LEVEL_KEYS, houseRoomHrids, isKnownNonCombatDrink } from './gameDataIndex.js';
 import { combatGuildBuffHrids, normalizeGuildBuffLevels } from './guildBuffs.js';
+import { isMonsterOnlyAbility } from './playerAbilities.mjs';
 
 export { EQUIPMENT_SLOT_KEYS, LEVEL_KEYS };
 
@@ -31,7 +32,7 @@ export function normalizeAbilityLevels(raw) {
   const result = {};
   for (const [abilityHrid, rawLevel] of Object.entries(source)) {
     const hrid = String(abilityHrid || '').trim();
-    if (!hrid) {
+    if (!hrid || isMonsterOnlyAbility(hrid)) {
       continue;
     }
     const level = Math.floor(Number(rawLevel));
@@ -127,8 +128,9 @@ export function normalizePlayerLoadouts(rawLoadouts) {
       abilities: Array.from({ length: LOADOUT_ABILITY_SLOT_COUNT }, (unused, index) => {
         const entry = rawEntry.abilities?.[index];
         const level = Math.floor(Number(entry?.level));
+        const hrid = String(entry?.abilityHrid || '').trim();
         return {
-          abilityHrid: String(entry?.abilityHrid || ''),
+          abilityHrid: isMonsterOnlyAbility(hrid) ? '' : hrid,
           level: Number.isFinite(level) ? Math.max(1, level) : 1,
         };
       }),

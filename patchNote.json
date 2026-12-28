@@ -1,4 +1,42 @@
 {
+  "2026年12月28日（v3.3.2）": {
+    "label": {
+      "zh": "2026年12月28日（v3.3.2）",
+      "en": "December 28, 2026 (v3.3.2)"
+    },
+    "newFeatures": {
+      "zh": [
+        "角色属性面板新增终结、综合抗性、龙息抗性与符石槽位、符石威力。",
+        "触发器优化器新增「目标正在蓄力」「目标是首领」候选，盾击等伤害兼增益技能同时生成增益与防御候选。"
+      ],
+      "en": [
+        "The character stat panels now show Finisher, Overall Resistance, Dragonbreath Resistance, Talisman Slots and Talisman Power.",
+        "The trigger optimizer adds Target is charging and Target is a boss candidates; damage abilities that also buff, such as Shield Bash, now generate self-buff and defense candidates too."
+      ]
+    },
+    "improvements": {
+      "zh": [
+        "地牢收益按通关难度倍率计算宝箱数量与新增的通关直接奖励，精炼箱掉率 T0/T1/T2 为 0/0.36/1。",
+        "地牢批量对比与一键模拟覆盖全部 5 个地牢 × T0/T1/T2 共 15 个组合。",
+        "荆棘与报复的暴击伤害改为上下限同时提升，并保留原有随机数顺序。",
+        "触发器优化器的敌人血量估算支持地牢波次，并判断区域内的首领与蓄力怪。",
+        "生活技能的行动经验类增益改为按比例增益计算。"
+      ],
+      "en": [
+        "Dungeon profit now scales chest counts with the difficulty multiplier and includes the new direct clear rewards; refinement chest drop rates are 0/0.36/1 at T0/T1/T2.",
+        "Dungeon batch comparison and one-click simulation now cover all 5 dungeons x T0/T1/T2, 15 combinations in total.",
+        "Thorns and retaliation critical hits now raise both the minimum and maximum damage while keeping the existing roll order.",
+        "The trigger optimizer's enemy HP estimate now handles dungeon waves and detects bosses and charging monsters in the zone.",
+        "Action experience buffs in the skilling planner are now calculated as ratio boosts."
+      ]
+    },
+    "bugFixes": {
+      "zh": ["怪物专用技能（龙息、流星雨）不再出现在技能列表与触发器优化器中，导入也不再因缺少其等级而报错。"],
+      "en": [
+        "Monster-only abilities (Dragonbreath, Meteor Shower) no longer appear in ability lists or the trigger optimizer, and imports no longer fail because their levels are missing."
+      ]
+    }
+  },
   "2026年12月24日（v3.3.1）": {
     "label": {
       "zh": "2026年12月24日（v3.3.1）",

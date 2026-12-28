@@ -17,8 +17,8 @@
 //! - 反伤只要 `targetThornPower > 0 && targetResistance > -99` 就判定（与是否命中无关），
 //!   报复只要 `retaliation > 0` 就先消费一次命中判定，命中后再掷报复伤害；
 //! - 2026-12-24 更新：荆棘 / 报复伤害可以暴击（取持有者暴击率 / 暴击伤害）并受持有者
-//!   增幅加成（荆棘按来袭伤害类型取对应增幅，报复为钝击取物理增幅）；两者都在伤害
-//!   掷骰之外各多消费一次暴击判定抽样；
+//!   增幅加成（荆棘按来袭伤害类型取对应增幅，报复为钝击取物理增幅）。
+//!   荆棘先判暴击，报复保留先掷伤害的顺序，仅暴击时额外抽样取整；
 //! - `isWeakened` / `weakenPercentage` 在 JS 中从未被赋值（恒 undefined ⇒ 恒假），
 //!   命中惩罚分支保留形状，生产路径不触发；
 //! - `processHeal` / `processRevive` 的非魔法风格报错复用同一句文案
@@ -250,7 +250,13 @@ pub fn process_attack_with_modifiers(
     }
 
     // 2026-12-24 更新：对最后一个敌人的自动攻击修正（暴乱伤害 / 穿透护甲穿透）。
-    let source_damage_multiplier = source_damage_multiplier * modifiers.damage_multiplier;
+    // 终结按本次命中前的血量判断，正好半血不触发。
+    let finisher = if target.combat_details.current_hitpoints < target.combat_details.max_hitpoints * 0.5 {
+        source.combat_details.combat_stats.finisher
+    } else {
+        0.0
+    };
+    let source_damage_multiplier = source_damage_multiplier * modifiers.damage_multiplier * (1.0 + finisher);
     let source_penetration = if damage_type == Hrid::DAMAGE_TYPE_PHYSICAL {
         source_penetration + modifiers.bonus_armor_penetration
     } else {
@@ -366,16 +372,18 @@ pub fn process_attack_with_modifiers(
             };
             (amplify, target_stats.critical_rate, target_stats.critical_damage)
         };
-        let mut thorns_max_damage = target_damage_multiplier
+        let thorns_max_damage = target_damage_multiplier
             * target.combat_details.defensive_max_damage
             * (1.0 + target_resistance / 100.0)
             * target_thorn_power
             * (1.0 + thorn_amplify);
-        if rng.next_f64() < thorn_crit_rate {
-            thorns_max_damage *= 1.0 + thorn_crit_damage;
-        }
-
-        let thorns_damage_roll = random_int(1.0, thorns_max_damage, rng);
+        // 与普通暴击一样，暴击时上下限同时提升至暴击伤害。
+        let thorns_damage_roll = if rng.next_f64() < thorn_crit_rate {
+            let damage = thorns_max_damage * (1.0 + thorn_crit_damage);
+            random_int(damage, damage, rng)
+        } else {
+            random_int(1.0, thorns_max_damage, rng)
+        };
 
         let mitigated_thorns_damage = (source_damage_taken_ratio * thorns_damage_roll).ceil();
 
@@ -421,9 +429,11 @@ pub fn process_attack_with_modifiers(
                 * target.combat_details.combat_stats.retaliation
                 * (target.combat_details.defensive_max_damage + premitigated_damage);
 
+            // 保留未暴击时的种子序列。暴击覆盖普通伤害，按上限随机取整。
             let mut retaliation_damage_roll = random_int(retaliation_min_damage, retaliation_max_damage, rng);
             if rng.next_f64() < retaliation_crit_rate {
-                retaliation_damage_roll *= 1.0 + retaliation_crit_damage;
+                let damage = retaliation_max_damage * (1.0 + retaliation_crit_damage);
+                retaliation_damage_roll = random_int(damage, damage, rng);
             }
             let mitigated_retaliation_damage = (source_damage_taken_ratio * retaliation_damage_roll).ceil();
             retaliation_damage_done = mitigated_retaliation_damage.min(source.combat_details.current_hitpoints);
