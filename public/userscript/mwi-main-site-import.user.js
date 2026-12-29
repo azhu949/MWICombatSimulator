@@ -3,7 +3,7 @@
 // @name:zh      MWI Combat Simulator 主站一键导入
 // @name:zh-CN   MWI Combat Simulator 主站一键导入
 // @namespace    https://azhu949.github.io/MWICombatSimulator
-// @version      0.1.59
+// @version      0.1.60
 // @license      ISC
 // @description  Import the current Milky Way Idle character or cached team into the combat simulator, enhancement simulator, or skilling planner.
 // @description:zh      将 Milky Way Idle 主站当前角色或缓存队伍导入战斗模拟器、强化模拟器或生活技能规划器。
@@ -1244,10 +1244,11 @@
       return;
     }
 
+    // 更新只替换或移除整条记录，避免每次行动完成都深拷贝整个背包。
     const existingEntries = Array.isArray(snapshot[field])
-      ? snapshot[field].map((entry) => clonePlainObject(entry))
+      ? snapshot[field].slice()
       : snapshot[field] && typeof snapshot[field] === 'object'
-        ? Object.values(snapshot[field]).map((entry) => clonePlainObject(entry))
+        ? Object.values(snapshot[field])
         : [];
 
     for (const rawUpdate of updates) {
@@ -1308,14 +1309,15 @@
       return;
     }
 
-    if (type === 'items_updated') {
+    // 强化完成也会直接在 action_completed 里下发物品变化。
+    if (type === 'items_updated' || type === 'action_completed') {
       mergeCurrentCharacterSnapshotEntries(
         'characterItems',
         message.endCharacterItems,
         ['hash', 'id'],
         (entry) => Number(entry.count) === 0,
       );
-      return;
+      if (type === 'items_updated') return;
     }
 
     if (type === 'house_rooms_updated') {

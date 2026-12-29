@@ -581,6 +581,32 @@ function parseShareableLoadoutWearableHash(wearableHash) {
   return { itemHrid, enhancementLevel };
 }
 
+// 主站的「使用最高强化等级」对应 !useExactEnhancement。哈希记录的是保存时的等级，
+// 只用它确定物品和槽位。当前有同款时按实际持有量解析，缺少物品数据时保留原值。
+function extractLoadoutEquipment(loadout, gear) {
+  const equipment = Object.fromEntries(
+    IMPORTABLE_EQUIPMENT_SLOTS.map((slot) => [slot, { itemHrid: '', enhancementLevel: 0 }]),
+  );
+  if (!isCombatMap(loadout.wearableMap)) return equipment;
+
+  for (const [location, hash] of Object.entries(loadout.wearableMap)) {
+    const slot = resolveEquipmentSlotFromItemLocationHrid(location);
+    const wearable = parseShareableLoadoutWearableHash(hash);
+    if (!slot || !wearable) continue;
+
+    if (!loadout.useExactEnhancement) {
+      const worn = gear.equipped[slot];
+      const highest = Math.max(
+        worn?.itemHrid === wearable.itemHrid ? worn.enhancementLevel : -1,
+        gear.inventory.get(wearable.itemHrid) ?? -1,
+      );
+      if (highest >= 0) wearable.enhancementLevel = highest;
+    }
+    equipment[slot] = wearable;
+  }
+  return equipment;
+}
+
 // 游戏内配装（characterLoadoutMap，init_character_data 与共享档案 profile 均携带）
 // → 玩家 loadouts 快照列表。abilityMap 是「槽位数字串 → 技能 hrid」映射，经
 // normalizeCombatAbilities 统一槽位策略（0/1 起始、特殊技能槽识别），与共享档案
@@ -588,7 +614,7 @@ function parseShareableLoadoutWearableHash(wearableHash) {
 // 按技能 hrid 从玩家当前配置取等级。
 // 未携带配装字段时返回 undefined（调用方保留现有配置）；携带但为空（玩家未建
 // 配装）返回 [] 整包覆盖。
-function extractShareableLoadouts(loadoutSource, owner) {
+function extractShareableLoadouts(loadoutSource, owner, gear) {
   const loadoutMap =
     loadoutSource && typeof loadoutSource === 'object' && !Array.isArray(loadoutSource) ? loadoutSource : null;
   if (!loadoutMap || Object.keys(loadoutMap).length === 0) {
@@ -604,25 +630,6 @@ function extractShareableLoadouts(loadoutSource, owner) {
     const name = String(rawLoadout.name || '').trim();
     if (!name) {
       continue;
-    }
-
-    const equipment = Object.fromEntries(
-      IMPORTABLE_EQUIPMENT_SLOTS.map((slot) => [slot, { itemHrid: '', enhancementLevel: 0 }]),
-    );
-    const wearableMap =
-      rawLoadout.wearableMap && typeof rawLoadout.wearableMap === 'object' && !Array.isArray(rawLoadout.wearableMap)
-        ? rawLoadout.wearableMap
-        : {};
-    for (const [locationHrid, wearableHash] of Object.entries(wearableMap)) {
-      const parsedWearable = parseShareableLoadoutWearableHash(wearableHash);
-      if (!parsedWearable) {
-        continue;
-      }
-
-      const slot = resolveEquipmentSlotFromItemLocationHrid(locationHrid);
-      if (slot) {
-        equipment[slot] = parsedWearable;
-      }
     }
 
     const abilityMap =
@@ -657,7 +664,7 @@ function extractShareableLoadouts(loadoutSource, owner) {
       actionTypeHrid: String(rawLoadout.actionTypeHrid || ''),
       isDefault: rawLoadout.isDefault === true,
       ordinal: Math.floor(toFiniteNumber(rawLoadout.ordinal, 0)),
-      equipment,
+      equipment: extractLoadoutEquipment(rawLoadout, gear),
       talismans: readSlottedTalismans(rawLoadout, owner),
       food: [0, 1, 2].map((index) => String(rawLoadout.foodItemHrids?.[index] || '')),
       drinks: [0, 1, 2].map((index) => normalizeDrinkSlotValue(rawLoadout.drinkItemHrids?.[index])),
@@ -945,17 +952,17 @@ function sanitizeCraftingTeaSlots(raw) {
   return result;
 }
 
-function extractCurrentCharacterEquipment(parsed, fallbackPlayer) {
-  const equipment = deepClone(fallbackPlayer?.equipment || {});
-  for (const slot of IMPORTABLE_EQUIPMENT_SLOTS) {
-    equipment[slot] = {
-      itemHrid: '',
-      enhancementLevel: 0,
-    };
-  }
+function readCharacterGear(parsed) {
+  const equipped = {};
+  const inventory = new Map();
+  const ownerId = parsed.character?.id ?? parsed.sharableCharacter?.id;
 
   for (const rawEntry of toObjectValueList(parsed?.characterItems)) {
     const entry = resolveCurrentCharacterItemEntry(rawEntry);
+    if (!entry || Number(entry.count ?? rawEntry.count ?? 1) <= 0) continue;
+    const characterId = entry.characterID ?? entry.characterId ?? rawEntry.characterID ?? rawEntry.characterId;
+    if (ownerId != null && characterId != null && String(ownerId) !== String(characterId)) continue;
+
     const location = String(entry?.itemLocationHrid || rawEntry?.itemLocationHrid || '').trim();
     const itemHrid = String(entry?.itemHrid || entry?.hrid || '').trim();
     const enhancementLevel = clampEnhancementLevel(entry?.enhancementLevel ?? rawEntry?.enhancementLevel);
@@ -964,13 +971,18 @@ function extractCurrentCharacterEquipment(parsed, fallbackPlayer) {
       continue;
     }
 
+    if (location === '/item_locations/inventory') {
+      inventory.set(itemHrid, Math.max(inventory.get(itemHrid) ?? 0, enhancementLevel));
+      continue;
+    }
+
     const slot = resolveEquipmentSlotFromItemLocationHrid(location);
     if (slot) {
-      equipment[slot] = { itemHrid, enhancementLevel };
+      equipped[slot] = { itemHrid, enhancementLevel };
     }
   }
 
-  return equipment;
+  return { equipped, inventory };
 }
 
 function extractCurrentCharacterAbilities(parsed) {
@@ -1400,6 +1412,7 @@ function importShareableProfile(parsed, existingPlayer, existingSimulationSettin
     rawPlayer.skillExperience[levelKey] = normalizeSkillExperience(skill?.experience);
   }
 
+  const gear = readCharacterGear(profile);
   const wearableEntries =
     snapshot?.wearableItemMap && typeof snapshot.wearableItemMap === 'object'
       ? Object.values(snapshot.wearableItemMap)
@@ -1421,12 +1434,7 @@ function importShareableProfile(parsed, existingPlayer, existingSimulationSettin
   }
 
   if (!isCombatMap(snapshot.wearableItemMap)) {
-    // Hash-based loadouts must supply all equipment from the selected object.
-    for (const [location, hash] of Object.entries(snapshot.wearableMap)) {
-      const slot = resolveEquipmentSlotFromItemLocationHrid(location);
-      const wearable = parseShareableLoadoutWearableHash(hash);
-      if (slot && wearable) rawPlayer.equipment[slot] = wearable;
-    }
+    rawPlayer.equipment = extractLoadoutEquipment(snapshot, gear);
   }
   rawPlayer.abilities = normalizeCombatAbilities(snapshotAbilities);
   // 全量已学技能等级：共享档案 equippedAbilities 可能含超出当前 5 槽的「已学但未装备」
@@ -1438,9 +1446,8 @@ function importShareableProfile(parsed, existingPlayer, existingSimulationSettin
 
   // 配装快照：共享档案 profile.characterLoadoutMap（主站脚本整包透传）。
   // 字段缺失（旧载荷）时保留 undefined 语义，交由 sanitizePlayerConfig 回退现有配置。
-  const loadouts = extractShareableLoadouts(profile?.characterLoadoutMap, profile);
   if (profile && Object.prototype.hasOwnProperty.call(profile, 'characterLoadoutMap')) {
-    rawPlayer.loadouts = loadouts;
+    rawPlayer.loadouts = extractShareableLoadouts(profile.characterLoadoutMap, profile, gear);
   }
 
   const houseRooms = extractShareableHouseRooms(profile, fallbackPlayer);
@@ -1595,14 +1602,14 @@ function importMainSiteCurrentCharacter(parsed, existingPlayer, existingSimulati
         ).player
       : null;
   if (!combatPlayer) requireCompleteCombatSnapshot(parsed, 'current-character', true);
+  const gear = combatPlayer ? null : readCharacterGear(parsed);
   const fallbackPlayer = deepClone(existingPlayer || createEmptyPlayerConfig(1));
   const rawPlayer = {
     id: String(fallbackPlayer.id || '1'),
     name: String(parsed?.character?.name || fallbackPlayer.name || `Player ${fallbackPlayer.id}`),
     levels: Object.fromEntries(LEVEL_KEYS.map((key) => [key, 1])),
     skillExperience: createEmptySkillExperienceMap(),
-    equipment:
-      combatPlayer?.equipment ?? extractCurrentCharacterEquipment(parsed, createEmptyPlayerConfig(fallbackPlayer.id)),
+    equipment: combatPlayer?.equipment ?? gear.equipped,
     talismans: combatPlayer?.talismans ?? readSlottedTalismans(parsed),
     food: combatPlayer?.food ?? extractCurrentCharacterConsumableHrids(parsed?.actionTypeFoodSlotsMap),
     drinks: combatPlayer?.drinks ?? extractCurrentCharacterConsumableHrids(parsed?.actionTypeDrinkSlotsMap),
@@ -1628,7 +1635,7 @@ function importMainSiteCurrentCharacter(parsed, existingPlayer, existingSimulati
   // 配装快照：单人快照路径经白名单携带 characterLoadoutMap（官方 init_character_data
   // 内嵌该字段）。旧版脚本载荷缺失该字段时保留现有配置。
   if (Object.prototype.hasOwnProperty.call(parsed || {}, 'characterLoadoutMap')) {
-    rawPlayer.loadouts = extractShareableLoadouts(parsed.characterLoadoutMap, parsed);
+    rawPlayer.loadouts = combatPlayer?.loadouts ?? extractShareableLoadouts(parsed.characterLoadoutMap, parsed, gear);
   }
 
   const houseRooms = extractShareableHouseRooms(parsed, fallbackPlayer);
