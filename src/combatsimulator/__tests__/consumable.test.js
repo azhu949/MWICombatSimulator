@@ -47,56 +47,43 @@ function createTrigger({
 }
 
 describe.each(RESOURCE_CASES)('Consumable $condition comparisons', ({ condition, maximum, current, hrid }) => {
-  it.each([
-    { max: 100.75, now: 50.5, threshold: 50, expected: true },
-    { max: 100.75, now: 50.5, threshold: 50.25, expected: true },
-    { max: 100.75, now: 50.5, threshold: 50.5, expected: false },
-    { max: 100, now: 0, threshold: 100, expected: true },
-    { max: 100, now: 100, threshold: 1, expected: false },
-    { max: 100, now: 100, threshold: 0, expected: true },
-    { max: 100, now: 105, threshold: 0, expected: false },
-  ])('matches native Trigger for max=$max, current=$now, threshold=$threshold', ({ max, now, threshold, expected }) => {
+  it('matches native Trigger at boundaries and after resource cap changes', () => {
     const source = createSource();
-    source.combatDetails[maximum] = max;
-    source.combatDetails[current] = now;
-    const trigger = createTrigger({ condition, value: threshold });
+    const trigger = createTrigger({ condition });
     const consumable = new Consumable(hrid, [trigger]);
-
-    // Exercise the native dependency/condition dispatcher as the reference.
-    const nativeResult = trigger.isActive(source, null, [source], [], 0);
-    expect(nativeResult).toBe(expected);
-    expect(consumable.shouldTrigger(0, source, null, [source], [])).toBe(nativeResult);
-  });
-
-  it('uses the current resource cap after buffs change it', () => {
-    const source = createSource();
-    source.combatDetails[current] = 60.5;
-    const trigger = createTrigger({ condition, value: 50.25 });
-    const consumable = new Consumable(hrid, [trigger]);
-
-    for (const [max, expected] of [
-      [100.75, false],
-      [110.75, true],
-      [90.75, false],
+    for (const [max, now, threshold, expected] of [
+      [100.75, 50.5, 50, true],
+      [100.75, 50.5, 50.25, true],
+      [100.75, 50.5, 50.5, false],
+      [100.75, 60.5, 50.25, false],
+      [110.75, 60.5, 50.25, true],
+      [90.75, 60.5, 50.25, false],
+      [100, 0, 100, true],
+      [100, 100, 1, false],
+      [100, 100, 0, true],
+      [100, 105, 0, false],
     ]) {
       source.combatDetails[maximum] = max;
+      source.combatDetails[current] = now;
+      trigger.value = threshold;
+      const label = [max, now, threshold].join(' / ');
       const nativeResult = trigger.isActive(source, null, [source], [], 0);
-      expect(nativeResult).toBe(expected);
-      expect(consumable.shouldTrigger(0, source, null, [source], [])).toBe(nativeResult);
+      expect(nativeResult, label).toBe(expected);
+      expect(consumable.shouldTrigger(0, source, null, [source], []), label).toBe(nativeResult);
     }
   });
 
-  it('passes the unrounded deficit through a compareValue observer on every check', () => {
+  it('passes unrounded deficits to the observer only while not stunned', () => {
     const source = createSource();
     source.combatDetails[maximum] = 100.75;
     source.combatDetails[current] = 50.5;
     const trigger = createTrigger({ condition, value: 50.5 });
     const consumable = new Consumable(hrid, [trigger]);
-    const nativeCompare = trigger.compareValue;
-    // The optimizer wraps this method to observe both failed and successful comparisons.
-    trigger.compareValue = vi.fn(function (value) {
-      return nativeCompare.call(this, value);
-    });
+    const compare = vi.spyOn(trigger, 'compareValue');
+    source.isStunned = true;
+    expect(consumable.shouldTrigger(0, source, null, [source], [])).toBe(false);
+    expect(compare).not.toHaveBeenCalled();
+    source.isStunned = false;
 
     expect(consumable.shouldTrigger(0, source, null, [source], [])).toBe(false);
     source.combatDetails[current] = 50.25;
@@ -104,21 +91,7 @@ describe.each(RESOURCE_CASES)('Consumable $condition comparisons', ({ condition,
     trigger.value = 51;
     expect(consumable.shouldTrigger(0, source, null, [source], [])).toBe(false);
 
-    expect(trigger.compareValue.mock.calls).toEqual([[50.25], [50.5], [50.5]]);
-  });
-
-  it('does not compare or consume while stunned', () => {
-    const source = createSource();
-    const trigger = createTrigger({ condition, value: 1 });
-    const consumable = new Consumable(hrid, [trigger]);
-    const compare = vi.spyOn(trigger, 'compareValue');
-    source.isStunned = true;
-
-    expect(consumable.shouldTrigger(0, source, null, [source], [])).toBe(false);
-    expect(compare).not.toHaveBeenCalled();
-    source.isStunned = false;
-    expect(consumable.shouldTrigger(0, source, null, [source], [])).toBe(true);
-    expect(compare).toHaveBeenCalledOnce();
+    expect(compare.mock.calls).toEqual([[50.25], [50.5], [50.5]]);
   });
 });
 

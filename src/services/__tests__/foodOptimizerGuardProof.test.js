@@ -11,10 +11,8 @@ import { expect, it, vi } from 'vitest';
 // reads the frozen fields in a different order.
 const reimportWithComparator = async (compareFoodSlots) => {
   vi.resetModules();
-  vi.doMock('../foodOptimizerDomain.js', async (importOriginal) => {
-    const actual = await importOriginal();
-    return { ...actual, compareFoodSlots };
-  });
+  // The import-time guard needs only the comparator, not the full game data.
+  vi.doMock('../foodOptimizerDomain.js', () => ({ compareFoodSlots }));
   return import('../foodOptimizerPruning.js');
 };
 

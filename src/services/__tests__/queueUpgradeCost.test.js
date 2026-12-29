@@ -2128,100 +2128,60 @@ describe('resolveEquipmentTransitionPricing 出售抵扣 saleSide 口径', () =>
       },
     });
 
-  it('saleSide=bid 且 bid 有价 → 按 bid 抵扣（实际卖出价，保守口径）', () => {
+  it('covers the transition pricing saleSide quote matrix', () => {
     expect(itemHrid).toBeTruthy();
-    const pricing = resolveEquipmentTransitionPricing(
-      itemHrid,
-      1,
-      itemHrid,
-      2,
-      buildQuotesForLevel1({ ask: 2000, bid: 900 }),
-      [],
+    for (const { saleSide, quote, expected } of [
       {
         saleSide: 'bid',
+        quote: { ask: 2000, bid: 900 },
+        expected: {
+          baselineSaleValue: 864, // 900 × (1 − 4% 市场税)
+          baselineSaleSource: 'bid',
+          baselineSaleZero: false,
+        },
       },
-    );
-    expect(pricing).toMatchObject({
-      baselineSaleValue: 864, // 900 × (1 − 4% 市场税)
-      baselineSaleSource: 'bid',
-      baselineSaleZero: false,
-    });
-  });
-
-  it('saleSide=bid 且 bid 缺价 → 回退 ask', () => {
-    const pricing = resolveEquipmentTransitionPricing(
-      itemHrid,
-      1,
-      itemHrid,
-      2,
-      buildQuotesForLevel1({ ask: 2000, bid: -1 }),
-      [],
       {
         saleSide: 'bid',
+        quote: { ask: 2000, bid: -1 },
+        expected: {
+          baselineSaleValue: 1920, // 2000 × 0.96
+          baselineSaleSource: 'ask',
+          baselineSaleZero: false,
+        },
       },
-    );
-    expect(pricing).toMatchObject({
-      baselineSaleValue: 1920, // 2000 × 0.96
-      baselineSaleSource: 'ask',
-      baselineSaleZero: false,
-    });
-  });
-
-  it('saleSide=ask 且 ask 有价 → 按 ask 抵扣（即使 bid 也有价）', () => {
-    const pricing = resolveEquipmentTransitionPricing(
-      itemHrid,
-      1,
-      itemHrid,
-      2,
-      buildQuotesForLevel1({ ask: 2000, bid: 900 }),
-      [],
       {
         saleSide: 'ask',
+        quote: { ask: 2000, bid: 900 },
+        expected: {
+          baselineSaleValue: 1920,
+          baselineSaleSource: 'ask',
+          baselineSaleZero: false,
+        },
       },
-    );
-    expect(pricing).toMatchObject({
-      baselineSaleValue: 1920,
-      baselineSaleSource: 'ask',
-      baselineSaleZero: false,
-    });
-  });
-
-  it('saleSide=ask 且 ask 缺价但 bid 有价 → 抵扣按 0（刻意不回退 bid，与文案声明一致）', () => {
-    const pricing = resolveEquipmentTransitionPricing(
-      itemHrid,
-      1,
-      itemHrid,
-      2,
-      buildQuotesForLevel1({ ask: -1, bid: 900 }),
-      [],
       {
         saleSide: 'ask',
+        quote: { ask: -1, bid: 900 },
+        expected: {
+          baselineSaleValue: 0,
+          baselineSaleSource: 'zero',
+          baselineSaleZero: true,
+        },
       },
-    );
-    expect(pricing).toMatchObject({
-      baselineSaleValue: 0,
-      baselineSaleSource: 'zero',
-      baselineSaleZero: true,
-    });
-  });
-
-  it('saleSide=bid 且 bid/ask 双缺价 → 抵扣按 0', () => {
-    const pricing = resolveEquipmentTransitionPricing(
-      itemHrid,
-      1,
-      itemHrid,
-      2,
-      buildQuotesForLevel1({ ask: -1, bid: -1 }),
-      [],
       {
         saleSide: 'bid',
+        quote: { ask: -1, bid: -1 },
+        expected: {
+          baselineSaleValue: 0,
+          baselineSaleSource: 'zero',
+          baselineSaleZero: true,
+        },
       },
-    );
-    expect(pricing).toMatchObject({
-      baselineSaleValue: 0,
-      baselineSaleSource: 'zero',
-      baselineSaleZero: true,
-    });
+    ]) {
+      const pricing = resolveEquipmentTransitionPricing(itemHrid, 1, itemHrid, 2, buildQuotesForLevel1(quote), [], {
+        saleSide,
+      });
+      expect(pricing).toMatchObject(expected);
+    }
   });
 });
 
@@ -2237,39 +2197,16 @@ describe('resolveBaselineSaleQuote 出售抵扣 saleSide 口径（弹窗预览�
       },
     });
 
-  it('saleSide=bid 且 bid 有价 → bid 报价', () => {
+  it('covers the baseline sale quote saleSide matrix', () => {
     expect(itemHrid).toBeTruthy();
-    expect(resolveBaselineSaleQuote(itemHrid, 1, buildQuotesForLevel1({ ask: 2000, bid: 900 }), 'bid')).toEqual({
-      price: 900,
-      source: 'bid',
-    });
-  });
-
-  it('saleSide=bid 且 bid 缺价 → 回退 ask 报价', () => {
-    expect(resolveBaselineSaleQuote(itemHrid, 1, buildQuotesForLevel1({ ask: 2000, bid: -1 }), 'bid')).toEqual({
-      price: 2000,
-      source: 'ask',
-    });
-  });
-
-  it('saleSide=ask 且 ask 有价 → ask 报价', () => {
-    expect(resolveBaselineSaleQuote(itemHrid, 1, buildQuotesForLevel1({ ask: 2000, bid: 900 }), 'ask')).toEqual({
-      price: 2000,
-      source: 'ask',
-    });
-  });
-
-  it('saleSide=ask 且 ask 缺价但 bid 有价 → price 0（刻意不回退 bid）', () => {
-    expect(resolveBaselineSaleQuote(itemHrid, 1, buildQuotesForLevel1({ ask: -1, bid: 900 }), 'ask')).toEqual({
-      price: 0,
-      source: 'zero',
-    });
-  });
-
-  it('saleSide=bid 且 bid/ask 双缺价 → price 0', () => {
-    expect(resolveBaselineSaleQuote(itemHrid, 1, buildQuotesForLevel1({ ask: -1, bid: -1 }), 'bid')).toEqual({
-      price: 0,
-      source: 'zero',
-    });
+    for (const { saleSide, quote, expected } of [
+      { saleSide: 'bid', quote: { ask: 2000, bid: 900 }, expected: { price: 900, source: 'bid' } },
+      { saleSide: 'bid', quote: { ask: 2000, bid: -1 }, expected: { price: 2000, source: 'ask' } },
+      { saleSide: 'ask', quote: { ask: 2000, bid: 900 }, expected: { price: 2000, source: 'ask' } },
+      { saleSide: 'ask', quote: { ask: -1, bid: 900 }, expected: { price: 0, source: 'zero' } },
+      { saleSide: 'bid', quote: { ask: -1, bid: -1 }, expected: { price: 0, source: 'zero' } },
+    ]) {
+      expect(resolveBaselineSaleQuote(itemHrid, 1, buildQuotesForLevel1(quote), saleSide)).toEqual(expected);
+    }
   });
 });

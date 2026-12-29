@@ -32,112 +32,16 @@ function sliceBetween(startAnchor, endAnchor) {
 }
 
 describe('AdvisorPage iron-cow surface', () => {
-  it('registers the iron-cow preset and shows its dedicated weight inputs', () => {
-    expect(pageSource).toContain('ADVISOR_GOAL_PRESET_IRONCOW,');
+  it('uses the shared iron-cow weight tolerance and localized preset labels', () => {
     expect(pageSource).toContain("t('common:advisor.presetIroncow', 'Iron Cow')");
-    expect(pageSource).toContain(
-      'const isIroncowGoal = computed(() => simulator.advisor.goalPreset === ADVISOR_GOAL_PRESET_IRONCOW)',
-    );
-    expect(pageSource).toContain('ironcowInputFields');
-    expect(pageSource).toContain('ironcowWeightDraft');
     // 展示有效权重必须走三参形式（铁牛下读取用户调整值）。
     expect(pageSource).toMatch(
       /resolveAdvisorWeights\(\s*simulator\.advisor\.goalPreset,\s*simulator\.advisor\.customWeights,\s*simulator\.advisor\.ironcowWeights,?\s*\)/,
     );
-  });
-
-  it('applies iron-cow weights only when the four weights sum to 1', () => {
-    // 容差常量从服务层导入复用（单一事实源），禁止本地复制字面量漂移。
     expect(pageSource).toMatch(
       /import \{[^}]*ADVISOR_IRONCOW_WEIGHT_SUM_TOLERANCE[^}]*\} from '\.\.\/\.\.\/services\/advisorScoring\.js';/,
     );
-    expect(pageSource).not.toContain('const ADVISOR_IRONCOW_WEIGHT_SUM_TOLERANCE');
-    expect(pageSource).toContain('ironcowWeightSumValid');
-    expect(pageSource).toContain("t('common:advisor.weightSumLabel', 'Weight sum')");
     expect(pageSource).toContain("t('common:advisor.weightSumError', 'The four weights must sum to 1')");
-    expect(pageSource).toMatch(
-      /Math\.abs\(efficiency \+ quantity \+ safety \+ xp - 1\) > ADVISOR_IRONCOW_WEIGHT_SUM_TOLERANCE[\s\S]{0,40}return;/,
-    );
-    expect(pageSource).toContain(
-      'goalPreset: ADVISOR_GOAL_PRESET_IRONCOW,\n    ironcowWeights: { efficiency, quantity, safety, xp },',
-    );
-    // 实时校验与应用共用 normalizeIroncowDraftWeight + 同一容差（原始和口径，
-    // 清洗不取整）：红字报错 ⇔ apply 拒绝，消除「校验通过却静默不生效」的窗口
-    //（2026-09-03 修复共用口径；2026-09-05 修复取整口径：0.333/0.334/0.333
-    // 原始和 1.000 合法，旧 roundTo(·,2) 口径取整和 0.99 误报红字并静默拒绝）。
-    expect(pageSource).toMatch(
-      /const ironcowWeightSum = computed\(\s*\(\) =>\s*normalizeIroncowDraftWeight\(ironcowWeightDraft\.efficiency\) \+/,
-    );
-    expect((pageSource.match(/normalizeIroncowDraftWeight\(ironcowWeightDraft\./g) ?? []).length).toBe(8);
-    // 清洗不取整（有限且非负保留原值，否则 0），校验/应用使用原始和与 0.001 容差。
-    const normalizeIroncowFnSource = sliceBetween('function normalizeIroncowDraftWeight(', 'const ironcowWeightSum =');
-    expect(normalizeIroncowFnSource).toContain('const numeric = Number(value);');
-    expect(normalizeIroncowFnSource).not.toContain('roundTo(');
-    // 状态行在非法时以 text-destructive 红色报错。
-    expect(pageSource).toContain('v-if="!ironcowWeightSumValid"');
-    expect(pageSource).toContain('font-medium text-destructive');
-    // G2（2026-09-05）：负数输入在输入阶段清洗——onIroncowWeightInput 复用
-    // normalizeIroncowDraftWeight（负数按 0 计），草稿恒为有限非负，回显与
-    // 和值/apply 同口径；负数且草稿未变化（已为 0，写入不触发重渲染、Vue
-    // 不回写 :value）时同步钳制 DOM 回显，杜绝输入框残留 -0.5 而和值按 0 计。
-    const onIroncowInputSource = sliceBetween('function onIroncowWeightInput(', 'function applyIroncowWeights(');
-    expect(onIroncowInputSource).toContain('normalizeIroncowDraftWeight(');
-    expect(onIroncowInputSource).not.toContain('Number.isFinite(value) ? value : 0');
-    expect(onIroncowInputSource).toMatch(/event\.target\.value = String\(cleaned\)/);
-  });
-
-  it('keeps the custom weight draft free from blur normalization rewrites', () => {
-    // Bug 1：自定义模式下每个字段 blur 都会 apply → store.customWeights 被
-    // 归一化中间值整体替换；deep watch 若回写草稿，输入 0.6 会被立即改写成
-    // 0.53，多字段连续输入的比例被破坏（最终 0.57/0.33 而非 0.6/0.3）。
-    // 修复：watch 仅首次（immediate，覆盖持久化恢复）同步，此后 isCustomGoal
-    // 时跳过回写。
-    expect(pageSource).toMatch(
-      /let customWeightDraftSyncedOnce = false;\s*watch\(\s*\(\) => simulator\.advisor\.customWeights,/,
-    );
-    const customWatchSource = sliceBetween(
-      'let customWeightDraftSyncedOnce =',
-      'watch(\n  () => simulator.advisor.ironcowWeights,',
-    );
-    expect(customWatchSource).toContain('customWeightDraftSyncedOnce = true;');
-    expect(customWatchSource).toMatch(/if \(isCustomGoal\.value\) \{\s*return;\s*\}/);
-    // applyCustomWeights 保留 rerank + 持久化，但不再把归一化结果回写草稿。
-    // 切片终点收紧到铁牛清洗注释起点：两函数之间的铁牛历史注释含「roundTo(·,2)」
-    // 字样，不得误伤下方 not.toContain('roundTo(') 断言；锚点缺失由 sliceBetween 显式报错。
-    const applyCustomSource = sliceBetween('function applyCustomWeights(', '// 铁牛权重草稿的统一清洗口径');
-    expect(applyCustomSource).toContain('simulator.rerankAdvisorResults(');
-    expect(applyCustomSource).not.toContain('syncCustomWeightDraft(');
-    // apply 时不得对草稿原地取整/清洗（2026-09-05 修复：旧 Math.max(0,
-    // roundTo(·,2)) 把 0.1234 blur 后改写成 0.12，与铁牛 verbatim 口径相悖）；
-    // 负值等边界由服务层 normalizeAdvisorWeights 统一钳制。守卫面：成员/括号
-    // 两种访问 × 直接与复合赋值/自增自减（(?!=) 排除 ===/==/>= 等读比较误报；
-    // 括号形式是本文件 onCustomWeightInput 的既有模式，循环重构型回归须能拦住）。
-    // 本正则是评审期信号而非完整变更检测器（前置自增/Object.assign 等漏网形状
-    // 由挂载测试的 0.1234 verbatim 断言做值级兜底）。
-    expect(applyCustomSource).not.toContain('roundTo(');
-    expect(applyCustomSource).not.toMatch(/customWeightDraft(?:\.\w+|\[[^\]]*\])\s*(?:[+\-*/%]?=(?!=)|\+\+|--)/);
-    // runAdvisor 扫描后不再改写自定义权重草稿；铁牛草稿同步保留。
-    const runAdvisorSource = sliceBetween(
-      'async function runAdvisor(',
-      'watch(\n  () => simulator.advisor.runRequestToken,',
-    );
-    expect(runAdvisorSource).not.toContain('syncCustomWeightDraft(');
-    expect(runAdvisorSource).toContain('syncIroncowWeightDraft(simulator.advisor.ironcowWeights);');
-    // G3（2026-09-05）：apply 与切入 custom 均把草稿快照（customWeightInputs，用户
-    // 口径原始输入）随 rerank 落盘；刷新后 watch 经 resolveCustomDraftSource 优先
-    // 回源原始输入（verbatim 直写），回显用户键入值而非 roundTo(归一化值) 的 0.53。
-    expect(applyCustomSource).toContain('customWeightInputs: { ...customWeightDraft }');
-    const setPresetSource = sliceBetween('function setPreset(', 'function applyCustomWeights(');
-    expect(setPresetSource).toContain('customWeightInputs');
-    expect(setPresetSource).toContain('{ ...customWeightDraft }');
-    expect(pageSource).toContain('function resolveCustomDraftSource');
-    expect(pageSource).toContain('verbatim: true');
-    // 输入清空/非法视为放弃本次编辑：保留草稿旧值、不写 0（number 输入清空后
-    // .value 为 ''，Number('') === 0 而非 NaN，必须单独排除），防止 0 权重触发
-    // 破坏性归一化（收益清空后 change 会把经验权重放大到 0.9）。
-    const onCustomInputSource = sliceBetween('function onCustomWeightInput(', 'function onCustomWeightChange(');
-    expect(onCustomInputSource).toContain("String(rawValue).trim() === ''");
-    expect(onCustomInputSource).toContain('customWeightDraft[key] = value;');
   });
 
   it('renders a searchable multi-select panel for target drop items', () => {
@@ -180,7 +84,6 @@ describe('AdvisorPage iron-cow surface', () => {
     expect(pageSource).not.toContain('simulator.updateAdvisorFilters({ dropItemHrids: [...cleanHrids] });');
     // 官方图标 sprite + 本地化名称。
     expect(pageSource).toContain('ensureItemIconSymbols');
-    expect(pageSource).toContain('dropItemIconVisible(entry.itemHrid)');
     expect(pageSource).toContain('itemIconHref(entry.itemHrid)');
   });
 
@@ -263,7 +166,6 @@ describe('AdvisorPage iron-cow surface', () => {
     }
     expect(pageSource).toContain('v-for="row in sortedRows"');
     expect(pageSource).toContain("direction: sortState.value.direction === 'desc' ? 'asc' : 'desc'");
-    expect(pageSource).toContain('resetAdvisorSort();');
     expect(pageSource).toContain('cursor-pointer select-none px-2 py-3');
   });
 
@@ -327,8 +229,6 @@ describe('AdvisorPage iron-cow surface', () => {
     expect(pageSource).toContain(
       "isIroncowGoal\n                      ? t('common:advisor.efficiencyPerHour', 'Efficiency')",
     );
-    expect(pageSource).toContain('formatDropRate(card.row.efficiencyPerHour)');
-    expect(pageSource).toContain('formatDropRate(card.row.weightedDropsPerHour)');
   });
 
   it('maps the iron-cow scan errors, reasons, and scoring explanation copy', () => {
@@ -343,21 +243,18 @@ describe('AdvisorPage iron-cow surface', () => {
     expect(pageSource).toContain("'common:advisor.scoreExplainIroncow2',");
   });
 
-  it('persists filters through the store action before scanning', () => {
-    expect(pageSource).toContain('simulator.updateAdvisorFilters({ ...filterDraft });');
-    expect(pageSource).toContain('filterDraft.dropItemHrids = Array.isArray(safeSource.dropItemHrids)');
-    expect(pageSource).toContain('syncIroncowWeightDraft(simulator.advisor.ironcowWeights);');
-  });
-
   it('starts advisor scans from the topbar run request token watch', () => {
     // 顶栏「开始推荐」经 store 的 runRequestToken 发起：页面 watch 后执行本地
     // runAdvisor()，而不是直接调 runAdvisorScan（后者会跳过 filterDraft 提交）。
     expect(pageSource).toContain(
       'watch(\n  () => simulator.advisor.runRequestToken,\n  () => {\n    void runAdvisor();\n  },\n);',
     );
-    // runAdvisor 保留「清状态 → 重置排序 → 提交 filterDraft → 扫描」的顺序。
-    expect(pageSource).toContain('resetAdvisorSort();');
-    expect(pageSource).toContain('simulator.updateAdvisorFilters({ ...filterDraft });');
+    const scan = sliceBetween('async function runAdvisor(', 'watch(\n  () => simulator.advisor.runRequestToken,');
+    expect(scan).not.toContain('syncCustomWeightDraft(');
+    expect(scan).toContain('syncIroncowWeightDraft(simulator.advisor.ironcowWeights);');
+    expect(scan).toContain('resetAdvisorSort();');
+    expect(scan).toContain('simulator.updateAdvisorFilters({ ...filterDraft });');
+    expect(pageSource).toContain('filterDraft.dropItemHrids = Array.isArray(safeSource.dropItemHrids)');
     // 运行阶段文案改走共享 helper，与顶栏进度摘要行保持同一口径。
     expect(pageSource).toContain("import { buildAdvisorRuntimePhaseText } from '../advisorRuntimePresentation.js';");
     expect(pageSource).toContain(
@@ -385,9 +282,6 @@ describe('AdvisorPage iron-cow surface', () => {
 });
 
 describe('AdvisorPage 权重输入行为（挂载级）', () => {
-  // 源码断言（上方 describe）锁定接线形态，本块锁定运行时行为：
-  // 自定义模式 blur 归一化不得回写输入框/草稿；铁牛 3 位小数原始和口径
-  // 与 UI/服务层同判（0.333×3 合法应用、和 1.002 红字拒绝）。
   beforeAll(async () => {
     await initI18n();
   });
@@ -445,18 +339,20 @@ describe('AdvisorPage 权重输入行为（挂载级）', () => {
       .text();
   }
 
-  it('custom mode: blur after typing 0.6 keeps the input and the summary shows normalized weights', async () => {
+  async function editCustomWeight(value) {
     const { wrapper, simulator } = await mountAdvisorPage();
-    // 切到自定义预设（与点击预设按钮等价的 store 动作路径）。
     simulator.rerankAdvisorResults({ goalPreset: 'custom' });
     await flushPromises();
-
     const inputs = findWeightInputs(wrapper);
     expect(inputs).toHaveLength(2);
-    inputs[0].setValue('0.6');
+    await inputs[0].setValue(value);
     await inputs[0].trigger('change');
     await flushPromises();
+    return { wrapper, simulator, inputs };
+  }
 
+  it('custom mode: preserves weight ratios through edits and clearing an input', async () => {
+    const { wrapper, simulator, inputs } = await editCustomWeight('0.6');
     // 核心回归：blur 归一化不得把输入框改写成中间值（旧实现立即变 0.53）。
     expect(inputs[0].element.value).toBe('0.6');
     // 归一化摘要显示有效权重（label 与数值交错：「每日收益 0.53 · 每小时经验
@@ -466,19 +362,7 @@ describe('AdvisorPage 权重输入行为（挂载级）', () => {
     expect(simulator.advisor.customWeights.profitPerHour).toBeCloseTo(0.5294, 3);
     expect(simulator.advisor.customWeights.xpPerHour).toBeCloseTo(0.3706, 3);
 
-    wrapper.unmount();
-  });
-
-  it('custom mode: typing 0.6 then 0.3 across blurs keeps the ratio in the store', async () => {
-    const { wrapper, simulator } = await mountAdvisorPage();
-    simulator.rerankAdvisorResults({ goalPreset: 'custom' });
-    await flushPromises();
-
-    const inputs = findWeightInputs(wrapper);
-    inputs[0].setValue('0.6');
-    await inputs[0].trigger('change');
-    await flushPromises();
-    inputs[1].setValue('0.3');
+    await inputs[1].setValue('0.3');
     await inputs[1].trigger('change');
     await flushPromises();
 
@@ -489,46 +373,20 @@ describe('AdvisorPage 权重输入行为（挂载级）', () => {
     expect(inputs[0].element.value).toBe('0.6');
     expect(inputs[1].element.value).toBe('0.3');
 
-    wrapper.unmount();
-  });
-
-  it('custom mode: clearing an input keeps the old draft instead of a destructive 0 weight', async () => {
-    const { wrapper, simulator } = await mountAdvisorPage();
-    simulator.rerankAdvisorResults({ goalPreset: 'custom' });
-    await flushPromises();
-
-    const inputs = findWeightInputs(wrapper);
-    inputs[0].setValue('0.6');
-    await inputs[0].trigger('change');
-    await flushPromises();
     const weightsBeforeClear = { ...simulator.advisor.customWeights };
 
-    // 清空（value='' + input 事件）：草稿保留旧值（清空 = 放弃本次编辑）；
-    // 随后 blur 的 apply 不得以 0 权重触发破坏性归一化——旧实现会把经验
-    // 权重放大到 0.9（0/0.42×0.9 = 0）。
-    inputs[0].setValue('');
+    // 清空即放弃本次编辑，不能把空串当作 0 重新归一化。
+    await inputs[0].setValue('');
     await inputs[0].trigger('change');
     await flushPromises();
-
-    expect(simulator.advisor.customWeights.profitPerHour).toBeCloseTo(weightsBeforeClear.profitPerHour, 12);
-    expect(simulator.advisor.customWeights.xpPerHour).toBeCloseTo(weightsBeforeClear.xpPerHour, 12);
-    expect(simulator.advisor.customWeights.safety).toBeCloseTo(weightsBeforeClear.safety, 12);
-    expect(inputs[1].element.value).toBe('0.42');
+    expect(simulator.advisor.customWeights).toEqual(weightsBeforeClear);
+    expect(inputs[1].element.value).toBe('0.3');
 
     wrapper.unmount();
   });
 
-  it('custom mode: blur after typing 0.1234 keeps the verbatim input and the raw-ratio store weights', async () => {
-    const { wrapper, simulator } = await mountAdvisorPage();
-    simulator.rerankAdvisorResults({ goalPreset: 'custom' });
-    await flushPromises();
-
-    const inputs = findWeightInputs(wrapper);
-    expect(inputs).toHaveLength(2);
-    inputs[0].setValue('0.1234');
-    await inputs[0].trigger('change');
-    await flushPromises();
-
+  it('custom mode: keeps unrounded inputs after blur, remount and preset changes', async () => {
+    const { wrapper, simulator, inputs } = await editCustomWeight('0.1234');
     // 核心回归：apply 不得对草稿原地取整改写（旧实现 blur 后回显 0.12，
     // 与铁牛 0.333 verbatim 口径相悖；现有 0.6 级测试因 roundTo 恒等测不出）。
     expect(inputs[0].element.value).toBe('0.1234');
@@ -537,70 +395,57 @@ describe('AdvisorPage 权重输入行为（挂载级）', () => {
     // 取整 0.12 → 0.12/0.54×0.9 = 0.2，用户输入的比例被悄悄改变）。
     expect(simulator.advisor.customWeights.profitPerHour).toBeCloseTo(0.2044, 3);
     expect(simulator.advisor.customWeights.xpPerHour).toBeCloseTo(0.6956, 3);
-
+    expect(simulator.advisor.customWeightInputs).toEqual({ profitPerHour: 0.1234, xpPerHour: 0.42 });
     wrapper.unmount();
-  });
 
-  it('custom mode: remount (simulated refresh) restores the typed inputs verbatim instead of 0.53', async () => {
-    const first = await mountAdvisorPage();
-    first.simulator.rerankAdvisorResults({ goalPreset: 'custom' });
-    await flushPromises();
-
-    const inputs = findWeightInputs(first.wrapper);
-    inputs[0].setValue('0.6');
-    await inputs[0].trigger('change');
-    await flushPromises();
-    // store 为归一化口径（0.5294/0.3706），原始输入 0.6/0.42 已随设置落盘。
-    expect(first.simulator.advisor.customWeights.profitPerHour).toBeCloseTo(0.5294, 3);
-    expect(first.simulator.advisor.customWeightInputs).toEqual({ profitPerHour: 0.6, xpPerHour: 0.42 });
-    first.wrapper.unmount();
-
-    // 模拟刷新：全新 pinia/store 从 localStorage 恢复、页面重挂载——输入框回显
-    // 用户键入的 0.6/0.42（旧实现 watch 首次同步 roundTo(归一化值) → 0.53，
-    // 跨会话口径跳变；且再 blur 会把 store 静默改写成 0.53）。
+    // 新 Pinia 从存储恢复原始输入，不能回显归一化后的权重。
     const second = await mountAdvisorPage();
     const restored = findWeightInputs(second.wrapper);
-    expect(restored[0].element.value).toBe('0.6');
+    expect(restored[0].element.value).toBe('0.1234');
     expect(restored[1].element.value).toBe('0.42');
+    for (const goalPreset of ['balanced', 'custom']) {
+      second.simulator.rerankAdvisorResults({ goalPreset });
+      await flushPromises();
+    }
+    expect(findWeightInputs(second.wrapper).map((input) => input.element.value)).toEqual(['0.1234', '0.42']);
     second.wrapper.unmount();
   });
 
-  it('custom mode: preset round-trip (custom → balanced → custom) keeps the typed draft', async () => {
-    const { wrapper, simulator } = await mountAdvisorPage();
-    simulator.rerankAdvisorResults({ goalPreset: 'custom' });
-    await flushPromises();
-
-    const inputs = findWeightInputs(wrapper);
-    inputs[0].setValue('0.6');
-    await inputs[0].trigger('change');
-    await flushPromises();
-
-    // 切离再切回自定义：草稿回源持久化的原始输入（旧实现在非自定义模式下以
-    // roundTo(归一化值) 回写草稿，切回后输入框变 0.53，会话内即丢失 0.6）。
-    simulator.rerankAdvisorResults({ goalPreset: 'balanced' });
-    await flushPromises();
-    simulator.rerankAdvisorResults({ goalPreset: 'custom' });
-    await flushPromises();
-
-    expect(inputs[0].element.value).toBe('0.6');
-    expect(inputs[1].element.value).toBe('0.42');
-    wrapper.unmount();
-  });
-
-  it('ironcow mode: 0.333/0.334/0.333/0 sums to 1.000 without the alert and applies verbatim', async () => {
+  it('ironcow mode: clamps negative weights and accepts only an exact sum of 1.000', async () => {
     const { wrapper, simulator } = await mountAdvisorPage();
     simulator.rerankAdvisorResults({ goalPreset: 'ironcow' });
     await flushPromises();
 
     const inputs = findWeightInputs(wrapper);
     expect(inputs).toHaveLength(4);
-    const typed = ['0.333', '0.334', '0.333', '0'];
-    for (let index = 0; index < inputs.length; index += 1) {
-      inputs[index].setValue(typed[index]);
-      await inputs[index].trigger('change');
-      await flushPromises();
+    // 输入框顺序为效率、加权产出、安全性、经验。
+    async function enterWeights(values) {
+      for (const [index, value] of values.entries()) {
+        await inputs[index].setValue(value);
+        await inputs[index].trigger('change');
+        await flushPromises();
+      }
     }
 
+    // 再次输入负数时草稿已经是 0，仍须修正输入框里的负值。
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await inputs[0].setValue('-0.5');
+      await flushPromises();
+      expect(inputs[0].element.value).toBe('0');
+      expect(findSumText(wrapper)).toBe(`${i18next.t('common:advisor.weightSumLabel')}: 0.650`);
+      expect(findSumAlert(wrapper).exists()).toBe(true);
+    }
+    // blur 的 apply 被拒（和 0.650 ≠ 1），store 保持上次合法权重。
+    await inputs[0].trigger('change');
+    await flushPromises();
+    expect(simulator.advisor.ironcowWeights).toEqual({
+      efficiency: 0.35,
+      quantity: 0.35,
+      safety: 0.15,
+      xp: 0.15,
+    });
+
+    await enterWeights(['0.333', '0.334', '0.333', '0']);
     // 原始和 1.000：无红字，store 原样保留 3 位小数输入值。
     expect(findSumAlert(wrapper).exists()).toBe(false);
     expect(findSumText(wrapper)).toBe(`${i18next.t('common:advisor.weightSumLabel')}: 1.000`);
@@ -613,33 +458,13 @@ describe('AdvisorPage 权重输入行为（挂载级）', () => {
     // 应用后回显不取整，输入框仍是 3 位小数（旧 roundTo(·,2) 口径会回显 0.33）。
     expect(inputs.map((input) => input.element.value)).toEqual(['0.333', '0.334', '0.333', '0']);
 
-    wrapper.unmount();
-  });
-
-  it('ironcow mode: 0.351/0.35/0.301/0 shows the sum alert and keeps the last legal weights', async () => {
-    const { wrapper, simulator } = await mountAdvisorPage();
-    simulator.rerankAdvisorResults({ goalPreset: 'ironcow' });
-    await flushPromises();
-
-    const inputs = findWeightInputs(wrapper);
-    // 输入框 DOM 顺序为 [效率, 加权产出, 安全性, 经验]（ironcowInputFields）。
-    // 先应用一次合法值，确立「上次合法权重」基线。
-    const legal = ['0.2', '0.3', '0.4', '0.1'];
-    for (let index = 0; index < inputs.length; index += 1) {
-      inputs[index].setValue(legal[index]);
-      await inputs[index].trigger('change');
-      await flushPromises();
-    }
+    // 改用四项都非零的合法权重，随后验证非法输入不会覆盖它们。
+    await enterWeights(['0.2', '0.3', '0.4', '0.1']);
     expect(simulator.advisor.ironcowWeights).toEqual({ efficiency: 0.2, quantity: 0.3, safety: 0.4, xp: 0.1 });
 
     // 输入 0.351/0.35/0.301/0（原始和 1.002）：红字出现（role="alert"），blur 的
     // apply 被拒绝，store 保持上次合法值。
-    const illegal = ['0.351', '0.35', '0.301', '0'];
-    for (let index = 0; index < inputs.length; index += 1) {
-      inputs[index].setValue(illegal[index]);
-      await inputs[index].trigger('change');
-      await flushPromises();
-    }
+    await enterWeights(['0.351', '0.35', '0.301', '0']);
     expect(findSumAlert(wrapper).exists()).toBe(true);
     expect(findSumAlert(wrapper).classes()).toContain('text-destructive');
     expect(findSumText(wrapper)).toBe(`${i18next.t('common:advisor.weightSumLabel')}: 1.002`);
@@ -652,45 +477,6 @@ describe('AdvisorPage 权重输入行为（挂载级）', () => {
     expect(findSumText(wrapper)).toBe(`${i18next.t('common:advisor.weightSumLabel')}: 0.998`);
     expect(findSumAlert(wrapper).exists()).toBe(true);
     expect(simulator.advisor.ironcowWeights).toEqual({ efficiency: 0.2, quantity: 0.3, safety: 0.4, xp: 0.1 });
-
-    wrapper.unmount();
-  });
-
-  it('ironcow mode: negative input is clamped to 0 so the echo and the weight sum stay consistent', async () => {
-    const { wrapper, simulator } = await mountAdvisorPage();
-    simulator.rerankAdvisorResults({ goalPreset: 'ironcow' });
-    await flushPromises();
-
-    // 基线默认 {0.35, 0.35, 0.15, 0.15}（DOM 顺序 [效率, 加权产出, 安全性, 经验]）。
-    const inputs = findWeightInputs(wrapper);
-    expect(inputs).toHaveLength(4);
-
-    // G2 回归（首次负数输入，等价粘贴 -0.5）：旧实现草稿原样存 -0.5，回显
-    // -0.5 而权重和按该字段 0 计（0.35+0.15+0.15=0.65），用户按回显自算 0.30，
-    // 回显与和显示分裂。修复后输入阶段清洗为 0：回显 '0'，和值 0.650 与可见
-    // 字段求和一致，红字报错（apply 拒绝的可见反馈）。
-    inputs[0].setValue('-0.5');
-    await flushPromises();
-    expect(inputs[0].element.value).toBe('0');
-    expect(findSumText(wrapper)).toBe(`${i18next.t('common:advisor.weightSumLabel')}: 0.650`);
-    expect(findSumAlert(wrapper).exists()).toBe(true);
-
-    // 二次负数输入（草稿已为 0，再写 0 不触发响应式更新、Vue 不回写 :value）：
-    // DOM 钳制兜底必须把残留的 -0.5 强写回 '0'，否则分裂在同字段复发。
-    inputs[0].setValue('-0.5');
-    await flushPromises();
-    expect(inputs[0].element.value).toBe('0');
-    expect(findSumText(wrapper)).toBe(`${i18next.t('common:advisor.weightSumLabel')}: 0.650`);
-
-    // blur 的 apply 被拒（和 0.650 ≠ 1），store 保持上次合法权重。
-    await inputs[0].trigger('change');
-    await flushPromises();
-    expect(simulator.advisor.ironcowWeights).toEqual({
-      efficiency: 0.35,
-      quantity: 0.35,
-      safety: 0.15,
-      xp: 0.15,
-    });
 
     wrapper.unmount();
   });

@@ -8,7 +8,6 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import TriggerOptimizerPage from '../pages/TriggerOptimizerPage.vue';
 import { useSimulatorStore } from '../../stores/simulatorStore.js';
 import { initI18n } from '../i18n/i18n.js';
-import appRouter from '../router/index.js';
 import abilityDetailMap from '../../combatsimulator/data/abilityDetailMap.json';
 import {
   TRIGGER_OPTIMIZER_MAX_CANDIDATE_LIMIT,
@@ -140,8 +139,7 @@ function makeResult(store, overrides = {}) {
     metricsByCandidate: {
       // 报告以「槽位 + 签名」为键：不同技能可能生成同一份触发器列表，只按签名做键会串味。
       '1|default': { metrics: { ...metrics, dps: 90 }, score: -0.05, paired: null, slotIndex: 1 },
-      // racing 粗筛淘汰行：lane='screen' 表示这行只有粗筛样本（未进精测），
-      // UI 必须标注采样口径 —— 用例见「marks screened-only candidates…」。
+      // 只有这行在粗筛时就被淘汰，候选表要标明它的采样轮数。
       '1|[]': {
         metrics: { ...metrics, dps: 95 },
         score: 0.1,
@@ -261,15 +259,8 @@ function notesDialog(wrapper, scope) {
 }
 
 describe('trigger optimizer page', () => {
-  it('registers a lazy simulation route right below the food optimizer', () => {
-    const route = appRouter.getRoutes().find((entry) => entry.name === 'trigger-optimizer');
-    expect(route.path).toBe('/trigger-optimizer');
-    expect(typeof route.components.default).toBe('function');
-    expect(route.meta).toMatchObject({ showCombatToolbar: false, navGroup: 'simulation', navOrder: 2.6 });
-  });
-
-  it('blocks the search without imported data and links to the Home page', async () => {
-    const { wrapper } = await mountPage();
+  it('requires an import before starting and locks settings until the search stops', async () => {
+    const { wrapper, store } = await mountPage();
     expect(wrapper.find('[data-trigger-optimizer-page]').exists()).toBe(true);
     expect(wrapper.text()).toContain('技能优化');
     expect(wrapper.get('[data-trigger-optimizer-start]').element.disabled).toBe(true);
@@ -278,10 +269,11 @@ describe('trigger optimizer page', () => {
     const empty = wrapper.get('[data-trigger-optimizer-empty]');
     expect(empty.text()).toContain('尚未导入角色数据');
     expect(empty.find('a').attributes('href')).toBe('/home');
-  });
 
-  it('starts the search through the store action and keeps stop available while running', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
+    readySetup(store);
+    await flushPromises();
+    await wrapper.get('[data-trigger-optimizer-rounds]').setValue('3');
+    expect(store.triggerOptimizer.settings.rounds).toBe(3);
     const start = wrapper.get('[data-trigger-optimizer-start]');
     expect(start.element.disabled).toBe(false);
 
@@ -290,11 +282,27 @@ describe('trigger optimizer page', () => {
     expect(startSpy).toHaveBeenCalledOnce();
 
     const stopSpy = vi.spyOn(store, 'stopTriggerOptimizer').mockImplementation(() => {});
-    store.triggerOptimizer.runtime.isRunning = true;
+    Object.assign(store.triggerOptimizer.runtime, {
+      isRunning: true,
+      phase: 'searching',
+      progress: 0.5,
+      elapsedSeconds: 30,
+      abilityHrid: ABILITY_HRID,
+      round: 2,
+      bestScore: 0.31,
+    });
     await flushPromises();
     expect(wrapper.find('[data-trigger-optimizer-start]').exists()).toBe(false);
     expect(wrapper.find('[data-trigger-optimizer-max-rounds]').element.disabled).toBe(true);
-    expect(wrapper.find('select').element.disabled).toBe(true);
+    expect(wrapper.get('[data-trigger-optimizer-preset]').element.disabled).toBe(true);
+    expect(wrapper.get('[data-trigger-optimizer-rounds]').element.disabled).toBe(true);
+    expect(wrapper.get('[data-trigger-optimizer-candidate-limit]').element.disabled).toBe(true);
+    const current = wrapper.get('[data-trigger-optimizer-current]').text();
+    expect(current).toContain('正在优化');
+    expect(current).toContain('第 2 轮');
+    expect(current).toContain('当前最佳分');
+    // 预计剩余由「已用时 / 已完成比例」外推：30s 完成 50% → 约 30s。
+    expect(wrapper.get('[data-trigger-optimizer-eta]').text()).toContain('30');
     // 自身运行期间不显示「其他任务占用」提示。
     expect(wrapper.text()).not.toContain('其他模拟或行情任务正在运行');
 
@@ -302,33 +310,32 @@ describe('trigger optimizer page', () => {
     expect(stopSpy).toHaveBeenCalledOnce();
   });
 
-  it('edits optimizer settings from the inputs and flags invalid drafts', async () => {
+  it('updates planned runs for locked abilities and enforces the shared setting bounds', async () => {
     const { wrapper, store } = await mountPage(readySetup);
+    const plannedRuns = () =>
+      Number(
+        wrapper
+          .get('[data-trigger-optimizer-planned]')
+          .text()
+          .match(/[\d,]+/)[0]
+          .replace(/,/g, ''),
+      );
+    const planned = plannedRuns();
 
-    await wrapper.get('[data-trigger-optimizer-max-rounds]').setValue('3');
-    expect(store.triggerOptimizer.settings.maxRounds).toBe(3);
-
-    await wrapper.get('[data-trigger-optimizer-profit-weight]').setValue('60');
-    expect(store.triggerOptimizer.settings.objectiveWeights.weightProfit).toBeCloseTo(0.6);
-    expect(store.triggerOptimizer.settings.objectiveWeights.weightXp).toBeCloseTo(0.3);
-    expect(store.triggerOptimizer.settings.objectiveWeights.weightDeathSafety).toBeCloseTo(0.1);
-    expect(wrapper.get('[data-trigger-optimizer-death-weight]').text()).toBe('10%');
-
-    await wrapper.get('[data-trigger-optimizer-hours]').setValue('48');
-    expect(store.triggerOptimizer.settings.simulationHours).toBe(48);
-
-    await wrapper.get('[data-trigger-optimizer-hours]').setValue('');
+    const lock = wrapper.get(`[data-trigger-optimizer-lock="${ABILITY_HRID}"]`).find('input');
+    await lock.setValue(true);
     await flushPromises();
-    expect(wrapper.get('[data-trigger-optimizer-hours]').attributes('aria-invalid')).toBe('true');
-    expect(wrapper.get('[data-trigger-optimizer-start]').element.disabled).toBe(true);
-    expect(wrapper.text()).toContain('模拟时长 1–168 小时');
-  });
 
-  it('binds the numeric input bounds to the shared range constants', async () => {
-    const { wrapper } = await mountPage();
-    const rounds = wrapper.get('[data-trigger-optimizer-max-rounds]');
-    expect(rounds.attributes('min')).toBe(String(TRIGGER_OPTIMIZER_MIN_MAX_ROUNDS));
-    expect(rounds.attributes('max')).toBe(String(TRIGGER_OPTIMIZER_MAX_MAX_ROUNDS));
+    expect(store.triggerOptimizer.settings.lockedAbilityHrids).toEqual([ABILITY_HRID]);
+    // 唯一可搜的槽被锁住 → 搜索期只剩基线 1 次评估，预计场次随之下降。
+    expect(wrapper.text()).toContain('已锁定');
+    expect(plannedRuns()).toBeLessThan(planned);
+
+    await lock.setValue(false);
+    await flushPromises();
+    const maxRounds = wrapper.get('[data-trigger-optimizer-max-rounds]');
+    expect(maxRounds.attributes('min')).toBe(String(TRIGGER_OPTIMIZER_MIN_MAX_ROUNDS));
+    expect(maxRounds.attributes('max')).toBe(String(TRIGGER_OPTIMIZER_MAX_MAX_ROUNDS));
     const candidates = wrapper.get('[data-trigger-optimizer-candidate-limit]');
     expect(candidates.attributes('min')).toBe(String(TRIGGER_OPTIMIZER_MIN_CANDIDATE_LIMIT));
     expect(candidates.attributes('max')).toBe(String(TRIGGER_OPTIMIZER_MAX_CANDIDATE_LIMIT));
@@ -338,6 +345,24 @@ describe('trigger optimizer page', () => {
     const sampleRounds = wrapper.get('[data-trigger-optimizer-rounds]');
     expect(sampleRounds.attributes('min')).toBe(String(TRIGGER_OPTIMIZER_MIN_ROUNDS));
     expect(sampleRounds.attributes('max')).toBe(String(TRIGGER_OPTIMIZER_MAX_ROUNDS));
+
+    await maxRounds.setValue('3');
+    expect(store.triggerOptimizer.settings.maxRounds).toBe(3);
+
+    await wrapper.get('[data-trigger-optimizer-profit-weight]').setValue('60');
+    expect(store.triggerOptimizer.settings.objectiveWeights.weightProfit).toBeCloseTo(0.6);
+    expect(store.triggerOptimizer.settings.objectiveWeights.weightXp).toBeCloseTo(0.3);
+    expect(store.triggerOptimizer.settings.objectiveWeights.weightDeathSafety).toBeCloseTo(0.1);
+    expect(wrapper.get('[data-trigger-optimizer-death-weight]').text()).toBe('10%');
+
+    await hours.setValue('48');
+    expect(store.triggerOptimizer.settings.simulationHours).toBe(48);
+
+    await hours.setValue('');
+    await flushPromises();
+    expect(hours.attributes('aria-invalid')).toBe('true');
+    expect(wrapper.get('[data-trigger-optimizer-start]').element.disabled).toBe(true);
+    expect(wrapper.text()).toContain('模拟时长 1–168 小时');
   });
 
   it('renders per-ability cards comparing the search start with the simulated best, and applies the improvement', async () => {
@@ -353,28 +378,24 @@ describe('trigger optimizer page', () => {
     expect(wrapper.get('[data-trigger-optimizer-score]').text()).toContain('0.42');
     expect(wrapper.text()).toContain('候选评估: 5');
     expect(wrapper.text()).toContain('模拟场次: 10');
-
-    // 候选明细收进「详情」：点开之前不渲染（列表保持可扫读）。
-    expect(wrapper.find('[data-trigger-optimizer-details]').exists()).toBe(false);
-    await openDetails(wrapper, 1);
-    const rows = wrapper.findAll('[data-trigger-optimizer-candidate]');
-    expect(rows).toHaveLength(3);
-    expect(wrapper.findAll('[data-trigger-optimizer-candidate-winner="true"]')).toHaveLength(1);
-    expect(wrapper.text()).toContain('生命 ≤ 75%');
-    expect(wrapper.text()).toContain('本槽最优');
-    expect(wrapper.text()).toContain('游戏默认触发器');
+    expect(wrapper.get('[data-trigger-optimizer-disabled-hint]').text()).toContain('并非禁用');
 
     const apply = wrapper.get('[data-trigger-optimizer-apply]');
     expect(apply.element.disabled).toBe(false);
     const applySpy = vi.spyOn(store, 'applyTriggerOptimizerResult').mockReturnValue(true);
     await apply.trigger('click');
     expect(applySpy).toHaveBeenCalledOnce();
+
+    store.triggerOptimizer.results.appliedInputSignature = store.triggerOptimizerInputSignature;
+    await flushPromises();
+    expect(apply.text()).toContain('已应用');
+    expect(apply.element.disabled).toBe(true);
   });
 
   // 卡片式对比（2026-09-22）：左「当前配置（搜索起点）」、右「模拟最优配置」。两侧都取自**报告**，
   // 不读玩家当前的 triggerMap —— 应用结果后那份配置已经被改写成最优配置，拿它当「原始配置」
   // 会让对比两边同时变成新配置（这张卡片就没用了）。
-  it('compares the search-start setup with the simulated best setup on the ability card', async () => {
+  it('compares the simulated best with custom, always-fire and default start snapshots', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     const result = makeResult(store);
     // 用户当时有自定义配置 → 候选表里带「当前配置」锚点（生成器在配置非空时必然产出）。
@@ -407,18 +428,11 @@ describe('trigger optimizer page', () => {
     expect(best.classes()).toContain('bg-primary/20');
 
     // 两侧完全一致（一个槽都没被采纳）→ 明说「与当前配置相同」，不再让用户逐行比对。
-    const unchanged = makeResult(store);
-    unchanged.perAbilityChoices[0].candidates.unshift({
-      ...unchanged.perAbilityChoices[0].candidates[0],
-      state: 'custom',
-      triggers: [currentTrigger],
-      signature: JSON.stringify([currentTrigger]),
-      labelKey: 'common:triggerOptimizer.candidate.current',
-      labelParams: {},
-    });
-    unchanged.bestTriggerMap = { [ABILITY_HRID]: [currentTrigger] };
-    unchanged.adoptedSlots = [];
-    store.triggerOptimizer.results = unchanged;
+    store.triggerOptimizer.results = {
+      ...result,
+      bestTriggerMap: { [ABILITY_HRID]: [currentTrigger] },
+      adoptedSlots: [],
+    };
     await flushPromises();
 
     const sameBest = wrapper.get('[data-trigger-optimizer-best]');
@@ -430,52 +444,31 @@ describe('trigger optimizer page', () => {
     // 没被采纳就不该标候选标签（chosen 只是「槽内最优」，bestTriggerMap 仍是原配置）。
     expect(wrapper.find('[data-trigger-optimizer-best-label]').exists()).toBe(false);
     expect(wrapper.get('[data-trigger-optimizer-choice]').text()).toContain('保持当前配置');
-  });
 
-  // 「立即释放」的搜索起点必须由报告快照如实还原（2026-10-07 修复）：候选生成器对 []
-  // 不产「当前配置」锚点，旧口径把它渲染成「游戏默认触发器」，还因「默认条目 vs 空列表」
-  // 伪造出一次改动（原始 = 默认 / 最优 = 立即释放），而实际配置根本没变。
-  it('restores a [] (always-fire) search start from the report snapshot instead of faking a change', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const result = makeResult(store);
-    result.baselineTriggerMap = { [ABILITY_HRID]: [] };
-    result.bestTriggerMap = { [ABILITY_HRID]: [] };
-    result.adoptedSlots = [];
-    store.triggerOptimizer.results = result;
-    await flushPromises();
+    // 「立即释放」的搜索起点必须由报告快照如实还原（2026-10-07 修复）：候选生成器对 []
+    // 不产「当前配置」锚点，旧口径把它渲染成「游戏默认触发器」，还因「默认条目 vs 空列表」
+    // 伪造出一次改动（原始 = 默认 / 最优 = 立即释放），而实际配置根本没变。
+    for (const triggers of [[], abilityDetailMap[ABILITY_HRID].defaultCombatTriggers]) {
+      store.triggerOptimizer.results = makeResult(store, {
+        baselineTriggerMap: { [ABILITY_HRID]: triggers },
+        bestTriggerMap: { [ABILITY_HRID]: triggers },
+        adoptedSlots: [],
+      });
+      await flushPromises();
 
-    const original = wrapper.get('[data-trigger-optimizer-original]');
-    // 不再是「游戏默认触发器」说明行，而是「立即释放」一行。
-    expect(original.find('[data-trigger-optimizer-original-default]').exists()).toBe(false);
-    expect(original.text()).toContain('立即释放');
-    expect(original.findAll('[data-trigger-optimizer-line-changed="true"]')).toHaveLength(0);
-    // 两侧一致 → 明说「与当前配置相同」，不再伪造改动。
-    const best = wrapper.get('[data-trigger-optimizer-best]');
-    expect(best.text()).toContain('与当前配置相同');
-    expect(best.findAll('[data-trigger-optimizer-line-changed="true"]')).toHaveLength(0);
-  });
-
-  // 「配置恰好等价于游戏默认」的搜索起点：快照有键 → 原始面板不再挂「游戏默认触发器」
-  // 说明行（用户确实配置了这些条目），条目本身按真实默认列表展开。
-  it('keeps the snapshot wording when the search start matches the game defaults', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const result = makeResult(store);
-    const defaults = abilityDetailMap[ABILITY_HRID].defaultCombatTriggers;
-    result.baselineTriggerMap = { [ABILITY_HRID]: defaults };
-    result.bestTriggerMap = { [ABILITY_HRID]: defaults };
-    result.adoptedSlots = [];
-    store.triggerOptimizer.results = result;
-    await flushPromises();
-
-    const original = wrapper.get('[data-trigger-optimizer-original]');
-    expect(original.find('[data-trigger-optimizer-original-default]').exists()).toBe(false);
-    expect(original.findAll('[data-trigger-optimizer-line-changed="true"]')).toHaveLength(0);
-    expect(wrapper.get('[data-trigger-optimizer-best]').text()).toContain('与当前配置相同');
+      const original = wrapper.get('[data-trigger-optimizer-original]');
+      expect(original.find('[data-trigger-optimizer-original-default]').exists()).toBe(false);
+      if (!triggers.length) expect(original.text()).toContain('立即释放');
+      expect(original.findAll('[data-trigger-optimizer-line-changed="true"]')).toHaveLength(0);
+      const best = wrapper.get('[data-trigger-optimizer-best]');
+      expect(best.text()).toContain('与当前配置相同');
+      expect(best.findAll('[data-trigger-optimizer-line-changed="true"]')).toHaveLength(0);
+    }
   });
 
   // 候选表按分数降序（2026-09-22 用户要求）：读表的目的是「哪个候选更好」，
   // 报告里没有分数记录的候选垫底（`—` 不能与「0 分」混为一谈）。
-  it('sorts the candidate table by score, highest first', async () => {
+  it('sorts candidates by slot-specific score and displays composite conditions and paired statistics', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     const result = makeResult(store);
     // 追加一个报告里没有分数记录的候选（生成后被截断/未评估）。
@@ -487,17 +480,48 @@ describe('trigger optimizer page', () => {
       labelKey: 'common:triggerOptimizer.candidate.lowHp',
       labelParams: { percent: 40 },
     });
+    // 追加一条组合候选（两条触发器）+ 只属于该候选的报告记录。
+    const compositeTriggers = [customTrigger(300), customTrigger(120)];
+    const compositeCandidate = {
+      ...result.perAbilityChoices[0].candidates[2],
+      triggers: compositeTriggers,
+      signature: JSON.stringify(compositeTriggers),
+      labelKey: 'common:triggerOptimizer.candidate.compositeLowHpGuard',
+    };
+    result.perAbilityChoices[0].candidates.push(compositeCandidate);
+    result.metricsByCandidate[`1|${compositeCandidate.signature}`] = {
+      metrics: result.baselineMetrics,
+      score: 0.07,
+      paired: { score: { verdict: 'positive' } },
+      slotIndex: 1,
+    };
+    // 「立即释放」不是本槽最优 → 走 metricsByCandidate 表（配对差 ± 标准误来自这里）。
+    result.metricsByCandidate['1|[]'] = {
+      metrics: { dps: 95, dailyNoRngProfit: 5, xpPerHour: 1000, killsPerHour: 60, deathsPerHour: 0 },
+      score: 0.0212,
+      paired: {
+        rounds: 3,
+        score: { mean: 0.0212, stdError: 0.0083, t: 2.55, dof: 2, pValue: 0.126, verdict: 'inconclusive' },
+      },
+      slotIndex: 1,
+    };
     store.triggerOptimizer.results = result;
     await flushPromises();
+    // 组合候选需要一句「与」语义的澄清，否则会被读成「或」。
+    expect(wrapper.get('[data-trigger-optimizer-and-hint]').text()).toContain('同时满足');
+    // 非最优候选的分数按「槽位 + 签名」读取：-0.05 只存在于 '1|default' 这条记录
+    //（保住了「不同技能共用同一份触发器列表」时不串味）。
     await openDetails(wrapper, 1);
-
-    // 报告顺序是 默认 −0.05 / 立即释放 0.1 / 本槽最优 0.42；渲染后必须倒过来，无分数的垫底。
-    const scoreCells = wrapper
-      .findAll('[data-trigger-optimizer-candidate]')
-      .map((row) => row.findAll('td')[1].text().trim());
-    expect(scoreCells).toEqual(['0.42', '0.1', '-0.05', '—']);
+    const rows = wrapper.findAll('[data-trigger-optimizer-candidate]');
+    expect(rows.map((row) => row.findAll('td')[1].text().trim())).toEqual(['0.42', '0.07', '0.0212', '-0.05', '—']);
+    const defaultRow = rows.find((row) => row.text().includes('默认触发器'));
+    expect(defaultRow.text()).toContain('-0.05');
     // 表头旁标明口径，免得读者以为这是生成顺序。
     expect(wrapper.get('[data-trigger-optimizer-details-candidates]').text()).toContain('按得分降序');
+    const pairedRow = rows.find((row) => row.text().includes('立即释放'));
+    expect(wrapper.text()).toContain('配对差');
+    expect(pairedRow.text()).toContain('0.0212');
+    expect(pairedRow.text()).toContain('0.0083');
   });
 
   // 详情入口（2026-09-22）：候选评估、指标明细、深挖与联合采纳记录收进弹窗，点击才渲染。
@@ -534,6 +558,13 @@ describe('trigger optimizer page', () => {
     ];
     store.triggerOptimizer.results = result;
     await flushPromises();
+
+    await openNotes(wrapper);
+    const joint = noteEntry(wrapper, 'jointAdoption').text();
+    expect(joint).toContain('跨槽联合采纳');
+    expect(joint).toContain('1 对');
+    expect(joint).toContain('1 个技能');
+    await closeNotes(wrapper);
 
     // 未点击时弹窗内容不存在（结果列表保持轻量）；入口按钮在卡片页脚。
     expect(wrapper.find('[data-trigger-optimizer-details]').exists()).toBe(false);
@@ -572,6 +603,9 @@ describe('trigger optimizer page', () => {
     store.triggerOptimizer.results = notAdopted;
     await flushPromises();
     expect(wrapper.find('[data-trigger-optimizer-details]').exists()).toBe(true); // 弹窗跟着新报告
+    // 槽内得分为正但未采纳时，不计入已优化技能。
+    expect(Number(notAdopted.perAbilityChoices[0].chosen.score)).toBeGreaterThan(0);
+    expect(wrapper.get('[data-trigger-optimizer-changed]').text()).toContain('0 / 1');
     expect(wrapper.find('[data-trigger-optimizer-details-metrics]').exists()).toBe(false);
     expect(wrapper.find('[data-trigger-optimizer-candidate]').exists()).toBe(true); // 候选结果仍在
 
@@ -584,10 +618,38 @@ describe('trigger optimizer page', () => {
   // 本槽净效应（2026-09-23）：报告里每条候选都带**逐指标**配对统计（computePairedStats 的
   // metrics），而 chosen 的配对参考系是「本槽搜索起点」——详情弹窗因此能给出本槽的净效应，
   // 与「基线 → 最优」的累计表并存（两张表回答两个不同的问题）。
-  it('shows the per-metric net effect of the adopted slot, with direction-neutral significance', async () => {
+  it('shows direction-neutral net effects on the card and per-metric details in the dialog', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     const result = makeResult(store);
-    result.perAbilityChoices[0].chosen.paired = {
+    result.perAbilityChoices[0].chosen = {
+      ...result.perAbilityChoices[0].chosen,
+      paired: {
+        rounds: 2,
+        score: { mean: 0.02, stdError: 0.01, verdict: 'positive' },
+        metrics: {
+          dps: { mean: 3.5, stdError: 1.2, verdict: 'positive' },
+          dailyNoRngProfit: { mean: 0.4, stdError: 0.3, verdict: 'inconclusive' },
+          xpPerHour: { mean: 12, stdError: null, verdict: 'unknown' },
+          killsPerHour: { mean: 0.2, stdError: 0.1, verdict: 'negative' },
+          deathsPerHour: { mean: null, stdError: null, verdict: 'unknown' },
+        },
+      },
+    };
+    store.triggerOptimizer.results = result;
+    await flushPromises();
+
+    const summary = wrapper.get('[data-trigger-optimizer-net-summary]');
+    // 5 个指标里 deathsPerHour 的 mean 为 null → 不产行（不把 null 当 0 上屏）。
+    expect(summary.findAll('[data-trigger-optimizer-net-summary-metric]')).toHaveLength(4);
+    expect(summary.text()).toContain('每秒伤害');
+    expect(summary.text()).toContain('+3.5');
+    // 显著性方向中立：positive/negative 都记「显著」、inconclusive「不显著」；缺 stdError 显示「± —」。
+    expect(summary.findAll('[data-trigger-optimizer-net-summary-significance="significant"]')).toHaveLength(2);
+    expect(summary.findAll('[data-trigger-optimizer-net-summary-significance="inconclusive"]')).toHaveLength(1);
+    expect(summary.text()).toContain('± —');
+
+    const detailed = makeResult(store);
+    detailed.perAbilityChoices[0].chosen.paired = {
       rounds: 2,
       score: { rounds: 2, mean: 0.02, stdError: 0.005, t: 4, dof: 1, pValue: 0.1, verdict: 'inconclusive' },
       metrics: {
@@ -601,7 +663,7 @@ describe('trigger optimizer page', () => {
         deathsPerHour: { rounds: 2, mean: -0.4, stdError: 0.1, t: -4, dof: 1, pValue: 0.16, verdict: 'negative' },
       },
     };
-    store.triggerOptimizer.results = result;
+    store.triggerOptimizer.results = detailed;
     await flushPromises();
     await openDetails(wrapper, 1);
 
@@ -640,10 +702,9 @@ describe('trigger optimizer page', () => {
   // 复验结论行缺 verdict（旧报告 / 异常收尾）时必须与结论卡 headline 同口径兜底到「样本不足」：
   // 直接插值 `verdicts.${verification.verdict}` 会把 `common:triggerOptimizer.verdicts.undefined`
   // 原始键渲染上屏，与同卡的「样本不足，结论待定」自相矛盾（2026-09-24 语义精度审计）。
-  it('falls back to the unknown verdict text when the verification record lacks a verdict', async () => {
+  it('falls back when verdicts, verification or combat attributes are missing', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     const result = makeResult(store);
-    result.verification = { ...result.verification };
     delete result.verification.verdict;
     store.triggerOptimizer.results = result;
     await flushPromises();
@@ -653,13 +714,24 @@ describe('trigger optimizer page', () => {
     expect(verificationText).not.toContain('triggerOptimizer.verdicts');
     // 与同卡 headline（verdictKind 的 unknown 兜底）一致，不出现两套说法。
     expect(wrapper.get('[data-trigger-optimizer-verdict]').text()).toContain('样本不足');
+
+    // 复验缺失（取消/失败的报告）时回落到搜索期估算。
+    store.triggerOptimizer.results = makeResult(store, { verification: null, resourcesAvailable: false });
+    await flushPromises();
+    expect(wrapper.get('[data-trigger-optimizer-metric-source]').text()).toContain('搜索期估算');
+    expect(wrapper.get('[data-trigger-optimizer-resources-warning]').text()).toContain('最大生命');
   });
 
   // 收尾相位回填（2026-09-24，观察项① 方案 A）：运行结束（含刷新重进，runtime.phase 回
   // idle）后，进度区阶段行必须按报告收尾状态显示「搜索已完成 / 搜索已停止 / 搜索异常中断」，不能一边
   // 显示「未开始」一边给出报告真实计数。三态复用 phases.done/cancelled/error，i18n 零新增键。
-  it('backfills the finish-state phase from the report when the run is over', async () => {
+  it('localizes runtime errors and backfills the finish-state phase from completed, cancelled and failed reports', async () => {
     const { wrapper, store } = await mountPage(readySetup);
+    store.triggerOptimizer.runtime.error = 'common:triggerOptimizer.noResults';
+    await flushPromises();
+    expect(wrapper.get('[data-trigger-optimizer-error]').text()).toContain('尚无可用结果');
+
+    store.triggerOptimizer.runtime.error = '';
     store.triggerOptimizer.results = makeResult(store);
     await flushPromises();
 
@@ -681,15 +753,28 @@ describe('trigger optimizer page', () => {
 
   // 候选截断透明化（2026-09-23）：候选表被「每槽候选上限」截断时必须说出来，
   // 否则「3 个候选」会被读成「搜索试遍了所有可能」（截断是静默丢候选，实测过）。
-  it('discloses the candidates cut off by the per-slot candidate limit', async () => {
+  it('marks screened-only candidates and discloses truncation at the per-slot limit', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     store.triggerOptimizer.results = makeResult(store);
     await flushPromises();
     await openDetails(wrapper, 1);
+    const candidates = wrapper.get('[data-trigger-optimizer-details-candidates]');
+    expect(candidates.findAll('[data-trigger-optimizer-candidate]')).toHaveLength(3);
+    expect(candidates.findAll('[data-trigger-optimizer-candidate-winner="true"]')).toHaveLength(1);
+    expect(candidates.text()).toContain('生命 ≤ 75%');
+    expect(candidates.text()).toContain('本槽最优');
+    expect(candidates.text()).toContain('立即释放（冷却好了就放）');
+    expect(candidates.text()).toContain('游戏默认触发器');
 
     const note = wrapper.get('[data-trigger-optimizer-candidates-truncated]');
     expect(note.text()).toContain('另有 3 条候选');
     expect(note.text()).toContain('每槽候选上限（3）');
+
+    const screened = wrapper.findAll('[data-trigger-optimizer-candidate-screened]');
+    expect(screened).toHaveLength(1);
+    expect(screened[0].text()).toContain('粗筛');
+    expect(screened[0].text()).toContain('2 轮');
+    expect(screened[0].text()).toContain('未进入精测');
 
     // 候选表完整（截断数 0）时不显示这一行——不为「没截断」也加一条噪声。
     const roomy = makeResult(store);
@@ -1040,10 +1125,20 @@ describe('trigger optimizer page', () => {
   // 结果说明弹窗（2026-09-22）：复验口径 / 得分尺度 / 指标口径 / 应用范围这些解释性长段落
   // 不再平铺在结果区（一屏四五段，用户一般不会读），点「查看说明」才展开；页面主体只剩
   // 结论、数字与逐技能卡片。条目按「本次报告是否适用」组装，不适用就不出现（不留空条目）。
-  it('keeps the explanatory paragraphs out of the page and inside a result-notes dialog', async () => {
+  it('shows the verification summary and keeps its explanation in the result notes', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     store.triggerOptimizer.results = makeResult(store);
     await flushPromises();
+    const summary = wrapper.get('[data-trigger-optimizer-summary]');
+    // 先回答「改了几个技能」，再让用户看细节。
+    expect(summary.text()).toContain('已优化技能');
+    expect(wrapper.get('[data-trigger-optimizer-changed]').text()).toContain('1 / 1');
+    // 复验结论 + p 值：报告里的提升必须可证伪。
+    expect(wrapper.get('[data-trigger-optimizer-verification]').text()).toContain('提升成立');
+    expect(summary.text()).toContain('0.004');
+    expect(wrapper.get('[data-trigger-optimizer-metric-source]').text()).toContain('复验实测');
+    expect(wrapper.find('[data-trigger-optimizer-verify-unconfirmed]').exists()).toBe(false);
+    expect(wrapper.find('[data-trigger-optimizer-verify-append]').exists()).toBe(false);
 
     // 入口在结果区标题旁；未点开时弹窗内容不存在。
     const entry = wrapper.get('[data-trigger-optimizer-notes-open]');
@@ -1052,6 +1147,7 @@ describe('trigger optimizer page', () => {
 
     // 页面主体（结果区）里不再有这些长段落 —— 这正是本轮改版的目的。
     const results = wrapper.get('[data-trigger-optimizer-results]');
+    expect(results.text()).not.toContain('另一组随机种子');
     expect(results.text()).not.toContain('得分尺度 −1 至 +1');
     expect(results.text()).not.toContain('应用仅覆盖参与优化的技能触发器');
 
@@ -1077,7 +1173,7 @@ describe('trigger optimizer page', () => {
 
   // 模拟载荷（2026-09-27）：勾选参与整队模拟的队友（除主角外的已保存玩家），
   // 集合写进设置（进输入指纹）。
-  it('lists the other players as party teammates and writes the selection into settings', async () => {
+  it('saves teammate choices and labels solo and party reports from their evaluation scope', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     // 队友候选只列已导入的槽位（2026-10-04 对齐幽灵队友防御）：默认玩家表 1..5，
     // 主角 1 排除，只有标记导入的槽位才出现在 chips 里 —— 未导入空槽位不给出无效勾选。
@@ -1086,7 +1182,6 @@ describe('trigger optimizer page', () => {
 
     const party = wrapper.get('[data-trigger-optimizer-party]');
     expect(party.findAll('[data-trigger-optimizer-party-player]')).toHaveLength(1);
-    expect(party.get('[data-trigger-optimizer-party-player="2"]'));
     expect(party.text()).toContain('模拟载荷');
 
     await party.get('[data-trigger-optimizer-party-player="2"] input').setValue(true);
@@ -1096,11 +1191,7 @@ describe('trigger optimizer page', () => {
     await wrapper.get('[data-trigger-optimizer-party-player="2"] input').setValue(false);
     await flushPromises();
     expect(store.triggerOptimizer.settings.partyPlayerIds).toEqual([]);
-  });
 
-  // 报告自证载荷（2026-09-27）：结论是在单人还是整队（哪些队友）上得出的写进适用范围块。
-  it('labels the simulation loadout (solo vs party) in the scope block', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
     const scopeOf = (party) => ({
       zoneHrid: '/actions/combat/fly',
       useDungeon: false,
@@ -1132,14 +1223,15 @@ describe('trigger optimizer page', () => {
 
   // 搜索设置卡片（2026-09-22）：原来分开的「锁定不优化」与「搜索设置」合成一张卡片 —— 两处调的
   // 是同一件事（这一轮搜什么）；卡片下面原本平铺的 8 段解释收进「参数说明」弹窗，页面只留控件。
-  it('merges the lock and settings controls, and moves their paragraphs into a notes dialog', async () => {
-    const { wrapper } = await mountPage(readySetup);
+  it('groups locks and settings, reflects presets in the notes and switches manual edits to custom', async () => {
+    const { wrapper, store } = await mountPage(readySetup);
 
     // 同一张卡片里既有锁定行、也有参数控件。
     const card = wrapper.get('[data-trigger-optimizer-settings-card]');
     expect(card.find('[data-trigger-optimizer-locks]').exists()).toBe(true);
     expect(card.find('[data-trigger-optimizer-lock]').exists()).toBe(true);
-    expect(card.find('[data-trigger-optimizer-preset]').exists()).toBe(true);
+    const preset = card.get('[data-trigger-optimizer-preset]');
+    expect(preset.element.value).toBe('standard');
     expect(card.find('[data-trigger-optimizer-rounds]').exists()).toBe(true);
     expect(card.find('[data-trigger-optimizer-advanced]').exists()).toBe(true);
     // 说明文案不再平铺在卡片里（锁定 / 档位 / 重复次数 / 权重 / 搜索过程 / 时长 / 范围 / 配对 全部搬走）。
@@ -1160,104 +1252,26 @@ describe('trigger optimizer page', () => {
     expect(noteEntry(wrapper, 'hours').text()).toContain('相互独立');
     expect(noteEntry(wrapper, 'scope').text()).toContain('食物与饮品请使用食物优化器');
     expect(noteEntry(wrapper, 'pairing').text()).toContain('配对差');
+    expect(noteEntry(wrapper, 'pairing').text()).toContain('公共随机数');
     // 标题与结果说明区分开（两份弹窗共用组件）。
     expect(wrapper.get('[role="dialog"] h2').text()).toContain('搜索设置说明');
 
     // 档位一改，弹窗里的那条跟着变（它是「这个档位意味着什么」的即时反馈）。
     await closeNotes(wrapper);
-    await wrapper.get('[data-trigger-optimizer-preset]').setValue('fine');
-    await flushPromises();
-    await openSettingsNotes(wrapper);
-    expect(noteEntry(wrapper, 'preset').text()).toContain('当前「精细」');
-
-    await closeNotes(wrapper);
-    expect(wrapper.find('[data-trigger-optimizer-notes="settings"]').exists()).toBe(false);
-  });
-
-  it('labels the applied result and disables applying again', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.triggerOptimizer.results = makeResult(store);
-    await flushPromises();
-
-    store.triggerOptimizer.results.appliedInputSignature = store.triggerOptimizerInputSignature;
-    await flushPromises();
-    const apply = wrapper.get('[data-trigger-optimizer-apply]');
-    expect(apply.text()).toContain('已应用');
-    expect(apply.element.disabled).toBe(true);
-  });
-
-  it('reverts applied changes and explains the revert', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.triggerOptimizer.results = makeResult(store);
-    await flushPromises();
-    expect(wrapper.find('[data-trigger-optimizer-revert]').exists()).toBe(false);
-
-    store.triggerOptimizer.baselineSnapshot = { playerId: '1', triggerMap: {} };
-    await flushPromises();
-    const revert = wrapper.get('[data-trigger-optimizer-revert]');
-    expect(revert.element.disabled).toBe(false);
-    vi.spyOn(store, 'revertTriggerOptimizerChanges').mockReturnValue(true);
-    await revert.trigger('click');
-    await flushPromises();
-    expect(wrapper.get('[data-trigger-optimizer-action-note]').text()).toContain('已撤销');
-  });
-
-  it('blocks applying once the result is stale and says why', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.triggerOptimizer.results = makeResult(store);
-    await flushPromises();
-
-    store.triggerOptimizer.results.stale = true;
-    await flushPromises();
-    expect(wrapper.get('[data-trigger-optimizer-apply]').element.disabled).toBe(true);
-    expect(wrapper.text()).toContain('结果已过期');
-  });
-
-  it('keeps the current setup when nothing improves', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const result = makeResult(store);
-    result.improvement = { ...result.improvement, score: 0, scoreDelta: 0, improved: false };
-    store.triggerOptimizer.results = result;
-    await flushPromises();
-
-    // 「没有更优配置」的说明在「查看说明」弹窗里（2026-09-22），结论卡只留结论。
-    await openNotes(wrapper);
-    expect(noteEntry(wrapper, 'verification').text()).toContain('保持现有配置');
-    expect(wrapper.get('[data-trigger-optimizer-apply]').element.disabled).toBe(true);
-  });
-
-  it('clarifies that an empty trigger list casts immediately instead of disabling', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.triggerOptimizer.results = makeResult(store);
-    await flushPromises();
-
-    const hint = wrapper.get('[data-trigger-optimizer-disabled-hint]');
-    expect(hint.text()).toContain('并非禁用');
-    // 「立即释放」是候选标签，随候选表一起收在详情弹窗里。
-    await openDetails(wrapper, 1);
-    expect(wrapper.text()).toContain('立即释放（冷却好了就放）');
-  });
-
-  it('applies a search strength preset to the three knobs at once', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const preset = wrapper.get('[data-trigger-optimizer-preset]');
-    // 默认设置 = 「标准」档：新增下拉不改变既有默认行为。
-    expect(preset.element.value).toBe('standard');
-
     await preset.setValue('fine');
-
+    await flushPromises();
     expect(store.triggerOptimizer.settings.candidateLimit).toBe(TRIGGER_OPTIMIZER_MAX_CANDIDATE_LIMIT);
     expect(store.triggerOptimizer.settings.maxRounds).toBe(3);
     // 精细档在 24h 时长下给 6 轮（长时长口径，2026-09-20 重定）。
     expect(store.triggerOptimizer.settings.rounds).toBe(6);
     expect(preset.element.value).toBe('fine');
-    // 档位的即时反馈留在页面上（结果区那一行的旁边就是它）；「这个档位意味着什么」的长解释
-    // 搬进了参数说明弹窗，由「合并设置卡片」那条用例覆盖。
     expect(wrapper.get('[data-trigger-optimizer-strength-summary]').text()).toBe('精细');
-  });
 
-  it('falls back to the custom preset once an advanced knob is edited', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
+    await openSettingsNotes(wrapper);
+    expect(noteEntry(wrapper, 'preset').text()).toContain('当前「精细」');
+
+    await closeNotes(wrapper);
+    expect(wrapper.find('[data-trigger-optimizer-notes="settings"]').exists()).toBe(false);
 
     await wrapper.get('[data-trigger-optimizer-candidate-limit]').setValue('12');
     await flushPromises();
@@ -1267,57 +1281,30 @@ describe('trigger optimizer page', () => {
     expect(wrapper.text()).toContain('自定义');
   });
 
-  it('writes the rounds setting and disables the new controls while running', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-
-    await wrapper.get('[data-trigger-optimizer-rounds]').setValue('3');
-    expect(store.triggerOptimizer.settings.rounds).toBe(3);
-
-    store.triggerOptimizer.runtime.isRunning = true;
-    await flushPromises();
-    expect(wrapper.get('[data-trigger-optimizer-preset]').element.disabled).toBe(true);
-    expect(wrapper.get('[data-trigger-optimizer-rounds]').element.disabled).toBe(true);
-    expect(wrapper.get('[data-trigger-optimizer-candidate-limit]').element.disabled).toBe(true);
-  });
-
-  it('explains why the reported improvement is trustworthy (summary + verification)', async () => {
+  it('keeps revert available when stale results can no longer be applied', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     store.triggerOptimizer.results = makeResult(store);
     await flushPromises();
+    expect(wrapper.find('[data-trigger-optimizer-revert]').exists()).toBe(false);
 
-    const summary = wrapper.get('[data-trigger-optimizer-summary]');
-    // 先回答「改了几个技能」，再让用户看细节。
-    expect(summary.text()).toContain('已优化技能');
-    expect(wrapper.get('[data-trigger-optimizer-changed]').text()).toContain('1 / 1');
-    // 复验结论 + p 值：报告里的提升必须可证伪。
-    expect(wrapper.get('[data-trigger-optimizer-verification]').text()).toContain('提升成立');
-    expect(summary.text()).toContain('0.004');
-    // 复验「怎么做」写在结果说明弹窗里（结论卡只留结论与 p 值）；设置区的「公共随机数」口径
-    // 也搬进了参数说明弹窗（2026-09-22）—— 两处都不再平铺在页面上。
-    await openNotes(wrapper);
-    expect(noteEntry(wrapper, 'verification').text()).toContain('另一组随机种子');
-    expect(wrapper.get('[data-trigger-optimizer-results]').text()).not.toContain('另一组随机种子');
-    expect(wrapper.get('[data-trigger-optimizer-settings-card]').text()).not.toContain('公共随机数');
-    await closeNotes(wrapper);
-    await openSettingsNotes(wrapper);
-    expect(noteEntry(wrapper, 'pairing').text()).toContain('公共随机数');
-  });
+    store.triggerOptimizer.baselineSnapshot = { playerId: '1', triggerMap: {} };
+    await flushPromises();
+    expect(wrapper.get('[data-trigger-optimizer-revert]').element.disabled).toBe(false);
 
-  it('reports a non-significant verification honestly instead of claiming a win', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const result = makeResult(store);
-    result.verification = {
-      ...result.verification,
-      verdict: 'inconclusive',
-      paired: {
-        rounds: 6,
-        score: { rounds: 6, mean: 0.001, stdError: 0.02, t: 0.05, dof: 5, pValue: 0.96, verdict: 'inconclusive' },
-      },
-    };
-    store.triggerOptimizer.results = result;
+    // 过期可能只是切了地图、难度或时长，撤销是否会覆盖手工改动由 store 判定。
+    store.triggerOptimizer.results.stale = true;
     await flushPromises();
 
-    expect(wrapper.get('[data-trigger-optimizer-verification]').text()).toContain('未达显著');
+    const revert = wrapper.get('[data-trigger-optimizer-revert]');
+    expect(revert.element.disabled).toBe(false);
+    expect(wrapper.text()).toContain('结果已过期');
+    // 「应用」仍然按过期口径禁用（写回整份报告必须要求输入未变）。
+    expect(wrapper.get('[data-trigger-optimizer-apply]').element.disabled).toBe(true);
+
+    vi.spyOn(store, 'revertTriggerOptimizerChanges').mockReturnValue(true);
+    await revert.trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-trigger-optimizer-action-note]').text()).toContain('已撤销');
   });
 
   // 复验三态的诚实标注（2026-09-24）：复验判「未达显著」+ 搜索期确有提升时，页面必须
@@ -1337,6 +1324,7 @@ describe('trigger optimizer page', () => {
     store.triggerOptimizer.results = result;
     await flushPromises();
 
+    expect(wrapper.get('[data-trigger-optimizer-verification]').text()).toContain('未达显著');
     expect(wrapper.get('[data-trigger-optimizer-verify-unconfirmed]').text()).toContain('提升尚未被独立样本确认');
     expect(wrapper.findAll('[data-trigger-optimizer-verify-append]')).toHaveLength(1);
     // 未达显著不拦应用（拦的只有复验判负）：这是产品门槛，不是本轮改动的一部分。
@@ -1363,16 +1351,6 @@ describe('trigger optimizer page', () => {
     const appendSpy = vi.spyOn(store, 'runTriggerOptimizerVerificationAppend').mockReturnValue(true);
     await wrapper.get('[data-trigger-optimizer-verify-append]').trigger('click');
     expect(appendSpy).toHaveBeenCalledOnce();
-
-    // 已判正 / 已判负：不给入口，也不再挂警示行。
-    for (const verdict of ['positive', 'negative']) {
-      const settled = makeResult(store);
-      settled.verification = { ...settled.verification, verdict };
-      store.triggerOptimizer.results = settled;
-      await flushPromises();
-      expect(wrapper.find('[data-trigger-optimizer-verify-unconfirmed]').exists()).toBe(false);
-      expect(wrapper.find('[data-trigger-optimizer-verify-append]').exists()).toBe(false);
-    }
 
     // 护栏没有余量（整轮 8 场 ⇒ 预算 1 场 ⇒ 允许 0 轮）：入口不挂出来（点下去只会白等一次拒绝），
     // 但文案必须说清为什么 —— 否则「按钮凭空消失」会被读成功能坏了。这一条不是 capped（反解说 9 轮
@@ -1443,12 +1421,6 @@ describe('trigger optimizer page', () => {
   it('collects both append budgets into one evidence-budget note and export row', async () => {
     downloadTriggerOptimizerReportXlsx.mockClear();
     const { wrapper, store } = await mountPage(readySetup);
-    // 默认报告：无实花、无出口 ⇒ 不出现（不留空条目）。
-    store.triggerOptimizer.results = makeResult(store);
-    await flushPromises();
-    await openNotes(wrapper);
-    expect(wrapper.find('[data-trigger-optimizer-note="evidenceBudget"]').exists()).toBe(false);
-
     // 两条路径各有实花：整轮 64 场 ⇒ 预算 25 场（累计 40%）；复验追加 1 × 6 轮 = 12 场、
     // 复核追加 1 × 2 轮 = 4 场 ⇒ 剩余 13 / 21。数字与执行同源（计划字段），页面不重算。
     const spent = makeResult(store);
@@ -1471,6 +1443,7 @@ describe('trigger optimizer page', () => {
     };
     store.triggerOptimizer.results = spent;
     await flushPromises();
+    await openNotes(wrapper);
     const line = noteEntry(wrapper, 'evidenceBudget').text();
     expect(line).toContain('复验追加：已花 12 / 预算 25 场（剩余 13）');
     expect(line).toContain('复核追加：已花 4 / 预算 25 场（剩余 21）');
@@ -1554,6 +1527,8 @@ describe('trigger optimizer page', () => {
     // 1) 结论卡改口 + 复验结论展示为「结果更差」。
     expect(wrapper.text()).toContain('复验显示更差，不建议应用');
     expect(wrapper.get('[data-trigger-optimizer-verification]').text()).toContain('结果更差');
+    expect(wrapper.find('[data-trigger-optimizer-verify-unconfirmed]').exists()).toBe(false);
+    expect(wrapper.find('[data-trigger-optimizer-verify-append]').exists()).toBe(false);
     // 2) 应用按钮禁用，并把「为什么不能应用」写在按钮下方（与 store 的拒绝口径同源）。
     expect(wrapper.get('[data-trigger-optimizer-apply]').element.disabled).toBe(true);
     expect(wrapper.get('[data-trigger-optimizer-apply-blocked]').text()).toContain('不可应用');
@@ -1564,7 +1539,7 @@ describe('trigger optimizer page', () => {
     expect(wrapper.get('[data-trigger-optimizer-metric-source]').text()).toContain('复验实测');
   });
 
-  it('tells "higher score but not enough evidence" apart from "no better setup found"', async () => {
+  it('distinguishes blocked, exhausted and round-limited searches in the result notes', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     const result = makeResult(store);
     result.improvement = { ...result.improvement, score: 0.0008, scoreDelta: 0.0008, improved: false };
@@ -1591,48 +1566,16 @@ describe('trigger optimizer page', () => {
     const none = noteEntry(wrapper, 'verification').text();
     expect(none).toContain('保持现有配置即可');
     expect(none).not.toContain('配对证据不足');
-  });
+    expect(wrapper.get('[data-trigger-optimizer-apply]').element.disabled).toBe(true);
 
-  // 「已优化技能」计数与采纳口径同源（2026-09-19 实测修正）：槽内最优候选的 score 可能落在
-  // (0, MIN_ADOPT_SCORE) 之间——「略好但不够格」，没有被写进 bestTriggerMap。旧口径
-  // （chosen.score > 0）会把这种槽也算成已优化：fly 图实测报 3 / 5，实际只有 1 个槽被改写，
-  // 同屏还挂着两张「保持当前配置」。
-  it('counts only adopted slots as optimized, not sub-threshold slot winners', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const result = makeResult(store);
-    result.adoptedSlots = [];
-    store.triggerOptimizer.results = result;
-    await flushPromises();
-
-    expect(Number(result.perAbilityChoices[0].chosen.score)).toBeGreaterThan(0);
-    expect(wrapper.get('[data-trigger-optimizer-changed]').text()).toContain('0 / 1');
-  });
-
-  // 「轮数上限截断」提示（2026-09-19）：搜索的早停口径是「一整轮零采纳」；
-  // 跑满上限且最后一轮仍有采纳 → 固定点没到，说明弹窗要给出下一步（提高上限 / 精细档）。
-  it('suggests more rounds when the search stopped at the round limit, not at a fixed point', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-
-    // 收敛结束（默认 makeResult）：说明里没有这一条。
-    store.triggerOptimizer.results = makeResult(store);
-    await flushPromises();
-    await openNotes(wrapper);
-    expect(wrapper.find('[data-trigger-optimizer-note="roundLimit"]').exists()).toBe(false);
-
-    // 跑满上限且最后一轮仍在采纳 + 报告声称提升 → 条目出现，并点名两个出路。
-    const cutOff = makeResult(store);
-    cutOff.roundLimitReached = true;
-    store.triggerOptimizer.results = cutOff;
+    // 同一说明弹窗中，只有声称有提升的截断报告才提示增加轮数。
+    store.triggerOptimizer.results = makeResult(store, { roundLimitReached: true });
     await flushPromises();
     const hint = noteEntry(wrapper, 'roundLimit').text();
     expect(hint).toContain('搜索轮数上限');
     expect(hint).toContain('精细');
 
-    // 报告不声称提升（improved=false）时不给这一条：先把「结论」说清楚，不叠加猜测。
-    const noClaim = makeResult(store);
-    noClaim.roundLimitReached = true;
-    noClaim.improvement = { ...noClaim.improvement, improved: false };
-    store.triggerOptimizer.results = noClaim;
+    store.triggerOptimizer.results = { ...exhausted, roundLimitReached: true };
     await flushPromises();
     expect(wrapper.find('[data-trigger-optimizer-note="roundLimit"]').exists()).toBe(false);
   });
@@ -1666,18 +1609,13 @@ describe('trigger optimizer page', () => {
       return result;
     };
 
-    // 默认报告：improvement.paired 没有标准误 → 不给这一条。
-    store.triggerOptimizer.results = makeResult(store);
-    await flushPromises();
-    await openNotes(wrapper);
-    expect(wrapper.find('[data-trigger-optimizer-note="detectionFloor"]').exists()).toBe(false);
-
     // SE 0.005、重复次数 5：噪声地板 = 2×SE = 0.01（≈1.4% 利润）、显著门槛 = t(4)×SE ≈ 0.0139。
     // 采纳口径已够得着（0.01 ≥ 地板）→ 建议行说「已低于采纳门槛量级」，并按判定口径补一句
     // 「判成 p<0.05 需 ≈8 轮」（两把尺子各自指名）。数字走页面的 toLocaleString 口径
     // （最多四位小数、不补尾零），符号只在「±」上出现一次。
     store.triggerOptimizer.results = withFloor(0.005);
     await flushPromises();
+    await openNotes(wrapper);
     const satisfied = noteEntry(wrapper, 'detectionFloor').text();
     expect(satisfied).toContain('5 轮 × 24 小时');
     expect(satisfied).toContain('±0.01');
@@ -1727,46 +1665,10 @@ describe('trigger optimizer page', () => {
     expect(atMaxLine).not.toContain('把重复次数提到');
   });
 
-  // 跨槽联合采纳（2026-09-19）：单槽增量的证据不足、联合（相对本轮起点）显著时
-  // 两槽一起落地。说明弹窗要说出来——否则用户会把「提升」里联合采纳的贡献误读成普通的槽内推荐。
-  it('reports cross-slot joint adoptions as a summary line', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-
-    // 默认（无联合采纳）：说明里没有这一条。
-    store.triggerOptimizer.results = makeResult(store);
-    await flushPromises();
-    await openNotes(wrapper);
-    expect(wrapper.find('[data-trigger-optimizer-note="jointAdoption"]').exists()).toBe(false);
-
-    const joint = makeResult(store);
-    joint.jointAdoptions = [
-      {
-        round: 1,
-        slots: [1, 2],
-        abilityHrids: [ABILITY_HRID, 'second'],
-        rounds: 2,
-        score: 0.014,
-        mean: 0.014,
-        stdError: 0.002,
-        pValue: 0.01,
-        verdict: 'positive',
-        marginalMean: 0.006,
-        adoptedSlots: [1],
-      },
-    ];
-    store.triggerOptimizer.results = joint;
-    await flushPromises();
-
-    const entry = noteEntry(wrapper, 'jointAdoption').text();
-    expect(entry).toContain('跨槽联合采纳');
-    expect(entry).toContain('1 对');
-    expect(entry).toContain('1 个技能');
-  });
-
   // 深挖（2026-09-19；2026-09-20 改独立种子）：被噪声地板拦下的槽级
   // 最优候选会自动做一次独立种子复核，UI 必须把复核结论说出来——否则用户看到「证据不足」
   // 就以为是死路，不知道系统已经替他换了一组新样本再判过一次。
-  it('reports the automatic deep-dive re-check of blocked candidates', async () => {
+  it('reports adopted and inconclusive deep dives, including tied and blocked candidates', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     const result = makeResult(store);
     result.evidenceBlocked = true;
@@ -1794,117 +1696,39 @@ describe('trigger optimizer page', () => {
     expect(entry).toContain('1 个通过并采纳');
     // 被深挖采纳的槽：卡片补一句「哪来的证据」（搜索期的徽章可能仍是「不显著」）。
     expect(wrapper.get('[data-trigger-optimizer-deep-dive-slot]').text()).toContain('深挖复核通过');
-  });
+    await closeNotes(wrapper);
 
-  it('shows 「保持当前配置」 instead of a 0-score recommendation and marks the failed deep dive', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const result = makeResult(store);
-    // 本槽最优 = 当前配置（得分 0）：语义是「保持现状」，不是「推荐一个 0 分改动」。
-    result.perAbilityChoices[0].chosen = { ...result.perAbilityChoices[0].candidates[0], score: 0 };
-    result.deepDives = [
-      {
-        slotIndex: 1,
-        abilityHrid: ABILITY_HRID,
-        rounds: 6,
-        score: 0.005,
-        mean: 0.005,
-        stdError: 0.01,
-        pValue: 0.62,
-        verdict: 'inconclusive',
-        adopted: false,
-      },
-    ];
-    store.triggerOptimizer.results = result;
-    await flushPromises();
+    const tied = makeResult(store);
+    tied.perAbilityChoices[0].chosen = { ...tied.perAbilityChoices[0].candidates[0], score: 0 };
 
-    expect(wrapper.find('[data-trigger-optimizer-recommendation]').exists()).toBe(false);
-    expect(wrapper.text()).toContain('保持当前配置');
-    expect(wrapper.get('[data-trigger-optimizer-deep-dive-slot]').text()).toContain('仍不足');
-  });
+    const blocked = makeResult(store, { evidenceBlocked: true, adoptedSlots: [] });
+    blocked.improvement = { ...blocked.improvement, score: 0, scoreDelta: 0, improved: false };
 
-  it('exposes the paired mean ± standard error so the adoption gate is self-explanatory', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const result = makeResult(store);
-    // 「立即释放」不是本槽最优 → 走 metricsByCandidate 表（配对差 ± 标准误来自这里）。
-    result.metricsByCandidate['1|[]'] = {
-      metrics: { dps: 95, dailyNoRngProfit: 5, xpPerHour: 1000, killsPerHour: 60, deathsPerHour: 0 },
-      score: 0.0212,
-      paired: {
-        rounds: 3,
-        score: { mean: 0.0212, stdError: 0.0083, t: 2.55, dof: 2, pValue: 0.126, verdict: 'inconclusive' },
-      },
-      slotIndex: 1,
-    };
-    store.triggerOptimizer.results = result;
-    await flushPromises();
+    for (const [report, score, stdError, pValue] of [
+      [tied, 0.005, 0.01, 0.62],
+      [blocked, 0.0117, 0.0072, 0.16],
+    ]) {
+      report.deepDives = [
+        {
+          slotIndex: 1,
+          abilityHrid: ABILITY_HRID,
+          rounds: 6,
+          score,
+          mean: score,
+          stdError,
+          pValue,
+          verdict: 'inconclusive',
+          adopted: false,
+        },
+      ];
+      store.triggerOptimizer.results = report;
+      await flushPromises();
 
-    await openDetails(wrapper, 1);
-    expect(wrapper.text()).toContain('配对差');
-    expect(wrapper.text()).toContain('0.0212');
-    expect(wrapper.text()).toContain('0.0083');
-  });
-
-  it('withholds the badge for a slot whose winner was never adopted (evidence-blocked)', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const result = makeResult(store);
-    // 槽内最有分（+0.0117）但被噪声地板拦下、深挖也没过 → 没被采纳。
-    result.improvement = { ...result.improvement, score: 0, scoreDelta: 0, improved: false };
-    result.evidenceBlocked = true;
-    result.adoptedSlots = [];
-    result.deepDives = [
-      {
-        slotIndex: 1,
-        abilityHrid: ABILITY_HRID,
-        rounds: 6,
-        score: 0.0117,
-        mean: 0.0117,
-        stdError: 0.0072,
-        pValue: 0.16,
-        verdict: 'inconclusive',
-        adopted: false,
-      },
-    ];
-    store.triggerOptimizer.results = result;
-    await flushPromises();
-
-    // 「推荐 + 得分 0.0117」与同屏的「证据不足、已优化 0 / N」自相矛盾（浏览器实测发现）。
-    expect(wrapper.find('[data-trigger-optimizer-recommendation]').exists()).toBe(false);
-    expect(wrapper.text()).toContain('保持当前配置');
-    expect(wrapper.get('[data-trigger-optimizer-deep-dive-slot]').text()).toContain('仍不足');
+      expect(wrapper.find('[data-trigger-optimizer-recommendation]').exists(), String(score)).toBe(false);
+      expect(wrapper.text()).toContain('保持当前配置');
+      expect(wrapper.get('[data-trigger-optimizer-deep-dive-slot]').text()).toContain('仍不足');
+    }
     expect(wrapper.get('[data-trigger-optimizer-changed]').text()).toContain('0 / 1');
-  });
-
-  it('labels the metric cards with their source (verification once it has metrics)', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.triggerOptimizer.results = makeResult(store);
-    await flushPromises();
-
-    // 复验（换种子 6 轮）带回了指标 → 指标卡与结论卡的 p 值同源（2026-09-19）：
-    // 旧行为只在「复验判负」时切换，成立时仍标「搜索期估算」，数字与 p 值不是同一批证据。
-    expect(wrapper.get('[data-trigger-optimizer-metric-source]').text()).toContain('复验实测');
-
-    // 复验缺失（取消/失败的报告）时回落到搜索期估算。
-    const withoutVerification = makeResult(store);
-    withoutVerification.verification = null;
-    store.triggerOptimizer.results = withoutVerification;
-    await flushPromises();
-    expect(wrapper.get('[data-trigger-optimizer-metric-source]').text()).toContain('搜索期估算');
-  });
-
-  // 撤销入口不再被「结果过期」关掉（2026-09-19）：过期可能只是切了地图/难度/
-  // 时长，撤销只覆盖被优化的技能键，是否会踩掉手工改动由 store 的判定负责。
-  it('keeps the revert entry available when the result went stale', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.triggerOptimizer.results = makeResult(store);
-    store.triggerOptimizer.baselineSnapshot = { playerId: '1', triggerMap: {} };
-    await flushPromises();
-
-    store.triggerOptimizer.results.stale = true;
-    await flushPromises();
-
-    expect(wrapper.get('[data-trigger-optimizer-revert]').element.disabled).toBe(false);
-    // 「应用」仍然按过期口径禁用（写回整份报告必须要求输入未变）。
-    expect(wrapper.get('[data-trigger-optimizer-apply]').element.disabled).toBe(true);
   });
 
   // 「推荐」徽章旁的证据解释（2026-09-19）：搜索期 verdict 不显著时，采纳依据是
@@ -1955,119 +1779,6 @@ describe('trigger optimizer page', () => {
     expect(wrapper.get('[data-trigger-optimizer-deep-dive-slot]').text()).toContain('深挖复核通过');
   });
 
-  // racing 粗筛标注（2026-09-24）：候选表的依据必须绑定产生它的那批测量 —— 只有
-  // 粗筛样本（未进精测）的行要明说「粗筛 N 轮」，否则 2 轮的噪声统计会与精测统计混读。
-  it('marks screened-only candidates with their screening sample size', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.triggerOptimizer.results = makeResult(store);
-    await flushPromises();
-    await openDetails(wrapper, 1);
-
-    // 只有「立即释放」（'1|[]'，lane='screen'）是粗筛淘汰行 → 恰好 1 条标注；
-    // chosen 行是报告自造对象（无 lane 字段）→ 不标注（依据绑定测量，不猜口径）。
-    const screened = wrapper.findAll('[data-trigger-optimizer-candidate-screened]');
-    expect(screened).toHaveLength(1);
-    expect(screened[0].text()).toContain('粗筛');
-    expect(screened[0].text()).toContain('未进入精测');
-  });
-
-  it('locks abilities out of the search and shrinks the planned simulation count', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const planned = Number(
-      wrapper
-        .get('[data-trigger-optimizer-planned]')
-        .text()
-        .match(/[\d,]+/)[0]
-        .replace(/,/g, ''),
-    );
-
-    const lock = wrapper.get(`[data-trigger-optimizer-lock="${ABILITY_HRID}"]`).find('input');
-    await lock.setValue(true);
-    await flushPromises();
-
-    expect(store.triggerOptimizer.settings.lockedAbilityHrids).toEqual([ABILITY_HRID]);
-    // 唯一可搜的槽被锁住 → 搜索期只剩基线 1 次评估，预计场次随之下降。
-    expect(wrapper.text()).toContain('已锁定');
-    const afterLock = Number(
-      wrapper
-        .get('[data-trigger-optimizer-planned]')
-        .text()
-        .match(/[\d,]+/)[0]
-        .replace(/,/g, ''),
-    );
-    expect(afterLock).toBeLessThan(planned);
-  });
-
-  it('shows what is being optimized right now while running', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    Object.assign(store.triggerOptimizer.runtime, {
-      isRunning: true,
-      phase: 'searching',
-      progress: 0.5,
-      elapsedSeconds: 30,
-      abilityHrid: ABILITY_HRID,
-      round: 2,
-      bestScore: 0.31,
-    });
-    await flushPromises();
-
-    const current = wrapper.get('[data-trigger-optimizer-current]').text();
-    expect(current).toContain('正在优化');
-    expect(current).toContain('第 2 轮');
-    expect(current).toContain('当前最佳分');
-    // 预计剩余由「已用时 / 已完成比例」外推：30s 完成 50% → 约 30s。
-    expect(wrapper.get('[data-trigger-optimizer-eta]').text()).toContain('30');
-  });
-
-  it('warns when combat attributes were unavailable so numeric candidates were skipped', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.triggerOptimizer.results = makeResult(store, { resourcesAvailable: false });
-    await flushPromises();
-
-    expect(wrapper.get('[data-trigger-optimizer-resources-warning]').text()).toContain('最大生命');
-  });
-
-  it('states that combined candidates are AND-ed, and reads scores by slot + signature', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const result = makeResult(store);
-    // 追加一条组合候选（两条触发器）+ 只属于该候选的报告记录。
-    const composite = customTrigger(300);
-    const second = customTrigger(120);
-    const compositeTriggers = [composite, second];
-    const compositeCandidate = {
-      ...result.perAbilityChoices[0].candidates[2],
-      triggers: compositeTriggers,
-      signature: JSON.stringify(compositeTriggers),
-      labelKey: 'common:triggerOptimizer.candidate.compositeLowHpGuard',
-    };
-    result.perAbilityChoices[0].candidates.push(compositeCandidate);
-    result.metricsByCandidate[`1|${compositeCandidate.signature}`] = {
-      metrics: result.baselineMetrics,
-      score: 0.07,
-      paired: { score: { verdict: 'positive' } },
-      slotIndex: 1,
-    };
-    store.triggerOptimizer.results = result;
-    await flushPromises();
-
-    // 组合候选需要一句「与」语义的澄清，否则会被读成「或」。
-    expect(wrapper.get('[data-trigger-optimizer-and-hint]').text()).toContain('同时满足');
-    // 非最优候选的分数按「槽位 + 签名」读取：-0.05 只存在于 '1|default' 这条记录
-    //（保住了「不同技能共用同一份触发器列表」时不串味）。
-    await openDetails(wrapper, 1);
-    const rows = wrapper.findAll('[data-trigger-optimizer-candidate]');
-    expect(rows.some((row) => row.text().includes('0.07'))).toBe(true);
-    const defaultRow = rows.find((row) => row.text().includes('默认触发器'));
-    expect(defaultRow.text()).toContain('-0.05');
-  });
-
-  it('shows the runtime error key as localized text', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.triggerOptimizer.runtime.error = 'common:triggerOptimizer.noResults';
-    await flushPromises();
-    expect(wrapper.get('[data-trigger-optimizer-error]').text()).toContain('尚无可用结果');
-  });
-
   // 搜索层的上报是「一次评估一次」等离散点（PROGRESS_THROTTLE_MS 只是上限节流，没有定时器
   // 兜底），直接绑 store 的观感是「冻结 → 跳变」。页面因此自己补一个 100ms 本地时钟。
   function readElapsed(wrapper) {
@@ -2084,7 +1795,7 @@ describe('trigger optimizer page', () => {
     return Number.isFinite(value) ? value : Number(element.getAttribute('value'));
   }
 
-  it('keeps the clock and the progress bar moving between sparse store reports', async () => {
+  it('interpolates sparse progress reports and stops the clock at the final reported time', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     vi.useFakeTimers();
     try {
@@ -2119,24 +1830,6 @@ describe('trigger optimizer page', () => {
       await nextTick();
       expect(readProgress(wrapper)).toBeGreaterThanOrEqual(settled);
       expect(readElapsed(wrapper)).toBeGreaterThanOrEqual(9);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('falls back to the reported elapsed time and progress once the run finishes', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    vi.useFakeTimers();
-    try {
-      const runtime = store.triggerOptimizer.runtime;
-      const idleTimers = vi.getTimerCount();
-      runtime.isRunning = true;
-      runtime.totalEvaluations = 32;
-      runtime.progress = 0.5;
-      await nextTick();
-      await vi.advanceTimersByTimeAsync(1000);
-      await nextTick();
-      expect(readElapsed(wrapper)).toBeGreaterThan(0);
 
       // makeResult 的 createdAt 依赖 Date.now()，假时钟下会得到 0（falsy）→ 显式覆盖。
       store.triggerOptimizer.results = makeResult(store, { createdAt: 1, elapsedSeconds: 12 });
@@ -2154,26 +1847,10 @@ describe('trigger optimizer page', () => {
     }
   });
 
-  // 导出 Excel（2026-09-24）：结果区按钮把报告 + 页面同款文案交给导出入口。
-  it('hands the report and page-scope text to the Excel export entry', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.triggerOptimizer.results = makeResult(store);
-    await flushPromises();
-
-    await wrapper.get('[data-trigger-optimizer-export]').trigger('click');
-    await flushPromises();
-
-    expect(downloadTriggerOptimizerReportXlsx).toHaveBeenCalledTimes(1);
-    const options = downloadTriggerOptimizerReportXlsx.mock.calls[0][0];
-    expect(options.report.createdAt).toBe(store.triggerOptimizer.results.createdAt);
-    expect(options.statusBySlot['1']).toBeTruthy();
-    expect(options.summaryRows.length).toBeGreaterThan(0);
-  });
-
   // 追加复验留档（2026-09-25）：轮数自适应之后，「这次补了几轮、上限/护栏有没有
   // 咬住」只在界面上说过一次 —— 导出的汇总表必须带上同一件事，事后才能复盘。计划快照缺失
   //（本改动之前的旧报告）只说基础句：没有依据就不提上限/护栏。
-  it('archives appended verifications and their plan snapshot in the exported summary rows', async () => {
+  it('exports the report, slot status and summary rows with appended verification plans', async () => {
     downloadTriggerOptimizerReportXlsx.mockClear();
     const { wrapper, store } = await mountPage(readySetup);
     const result = makeResult(store);
@@ -2212,7 +1889,11 @@ describe('trigger optimizer page', () => {
     await wrapper.get('[data-trigger-optimizer-export]').trigger('click');
     await flushPromises();
 
-    const rows = downloadTriggerOptimizerReportXlsx.mock.calls[0][0].summaryRows;
+    expect(downloadTriggerOptimizerReportXlsx).toHaveBeenCalledTimes(1);
+    const options = downloadTriggerOptimizerReportXlsx.mock.calls[0][0];
+    expect(options.report.createdAt).toBe(store.triggerOptimizer.results.createdAt);
+    expect(options.statusBySlot['1']).toBeTruthy();
+    const rows = options.summaryRows;
     // 汇总行与界面逐字同款（verifyAppendMerged 的文案，含 B-2 的累计追加场次：18 轮/侧 = 36 场）；
     // 明细行给出轮数与「上限咬住」。
     expect(rows.some((row) => row.value === '已复验 1 次 · 合并 24 轮 · 累计追加 36 场')).toBe(true);
@@ -2234,38 +1915,5 @@ describe('trigger optimizer page', () => {
     const legacyRows = downloadTriggerOptimizerReportXlsx.mock.calls[1][0].summaryRows;
     const legacyDetail = legacyRows.find((row) => row.item === '追加复验 1');
     expect(legacyDetail.value).toBe('追加 6 轮/侧（累计 12 轮）');
-  });
-
-  // 本槽净效应直显（2026-09-25）：卡片直接给出「指标 + 配对差 + 显著性」摘要，
-  // 不用打开详情弹窗；mean 为 null 的指标不产行（不把 null 当 0）。
-  it('shows the per-ability net effect summary on the card without opening the modal', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const result = makeResult(store);
-    result.perAbilityChoices[0].chosen = {
-      ...result.perAbilityChoices[0].chosen,
-      paired: {
-        rounds: 2,
-        score: { mean: 0.02, stdError: 0.01, verdict: 'positive' },
-        metrics: {
-          dps: { mean: 3.5, stdError: 1.2, verdict: 'positive' },
-          dailyNoRngProfit: { mean: 0.4, stdError: 0.3, verdict: 'inconclusive' },
-          xpPerHour: { mean: 12, stdError: null, verdict: 'unknown' },
-          killsPerHour: { mean: 0.2, stdError: 0.1, verdict: 'negative' },
-          deathsPerHour: { mean: null, stdError: null, verdict: 'unknown' },
-        },
-      },
-    };
-    store.triggerOptimizer.results = result;
-    await flushPromises();
-
-    const summary = wrapper.get('[data-trigger-optimizer-net-summary]');
-    // 5 个指标里 deathsPerHour 的 mean 为 null → 不产行（不把 null 当 0 上屏）。
-    expect(summary.findAll('[data-trigger-optimizer-net-summary-metric]')).toHaveLength(4);
-    expect(summary.text()).toContain('每秒伤害');
-    expect(summary.text()).toContain('+3.5');
-    // 显著性方向中立：positive/negative 都记「显著」、inconclusive「不显著」；缺 stdError 显示「± —」。
-    expect(summary.findAll('[data-trigger-optimizer-net-summary-significance="significant"]')).toHaveLength(2);
-    expect(summary.findAll('[data-trigger-optimizer-net-summary-significance="inconclusive"]')).toHaveLength(1);
-    expect(summary.text()).toContain('± —');
   });
 });

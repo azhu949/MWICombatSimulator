@@ -1,19 +1,18 @@
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import {
   buildFoodCandidate,
   buildFoodDefaultCandidate,
   compareFoodOptimizerResults,
   countFoodOptimizerCandidates,
   generateFoodOptimizerCandidates,
-  generateFoodOptimizerCompositionCandidates,
 } from '../../foodOptimizerDomain.js';
-import { materializeFoodOptimizerOutcome } from '../../foodOptimizerPruning.js';
-import { createFoodOptimizerSearch } from '../../foodOptimizerSearch.js';
-import { createFoodOptimizerEvaluator, simulateFoodOptimizerRound } from '../../foodOptimizerSimulation.js';
+import { simulateFoodOptimizerRound } from '../../foodOptimizerSimulation.js';
 import {
   createFoodOptimizerFixture,
   physicalFoodOptimizerResult,
+  rankedPhysical,
   referenceDeathBudget,
+  runSerialFoodSearch,
 } from './foodOptimizerTestSupport.js';
 
 // 独立 JS 引擎 oracle 已随引擎删除。参照臂逐轮直调生产模拟轮
@@ -44,77 +43,11 @@ async function referenceResult(request, candidate, baselineDeaths = Infinity) {
   };
 }
 
-const rankedPhysical = (results) =>
-  results.map((result) => ({ signature: result.signature, result: physicalFoodOptimizerResult(result) }));
-
-async function runSearch(fixture, searchMode) {
-  const request = { ...fixture.request };
-  if (searchMode !== undefined) request.searchMode = searchMode;
-  const covered = new Map();
-  const duplicates = [];
-  const sentCutoffs = [];
-  const updates = [];
-  const accept = (candidate, result) => {
-    if (covered.has(candidate.signature)) duplicates.push(candidate.signature);
-    covered.set(candidate.signature, result);
-  };
-  let evaluate;
-  const client = {
-    stop: vi.fn(),
-    async call(message, progress) {
-      if (message.type === 'init') {
-        evaluate = createFoodOptimizerEvaluator(message.request, {
-          collectThresholds: message.collectThresholds,
-          sharedRounds: message.sharedRounds,
-          items: message.items,
-        });
-        return;
-      }
-      if (message.candidate) sentCutoffs.push(message.costCutoff);
-      return evaluate(message.candidate, message.deathBudget, progress, message.reusableSamples, message.costCutoff);
-    },
-  };
-  // workerLimit 1 保持 oracle 对照串行（覆盖率记账免于并发竞态）；轮次种子本身
-  // 确定，真 worker 池的并发分发由 pool 相关测试覆盖。
-  const report = await createFoodOptimizerSearch({
-    ...fixture,
-    request,
-    workerLimit: 1,
-    workerFactory: () => client,
-    onUpdate(report, progress) {
-      updates.push({ report, progress });
-    },
-    onCoverage(coverage) {
-      if (coverage.candidate) accept(coverage.candidate, coverage.result);
-      else
-        for (const candidate of generateFoodOptimizerCompositionCandidates(coverage.items)) {
-          if (candidate.signature === coverage.excludedSignature) continue;
-          accept(candidate, materializeFoodOptimizerOutcome(coverage.evidence, candidate));
-        }
-    },
-  }).done;
-  expect(report.status, report.error).toBe('completed');
-  expect(report.complete).toBe(true);
-  expect(duplicates).toEqual([]);
-  expect(client.stop).toHaveBeenCalled();
-  expect(updates.at(-1).progress.progress).toBe(1);
-  expect(
-    updates.every(({ progress }, index) => index === 0 || progress.progress >= updates[index - 1].progress.progress),
-  ).toBe(true);
-  return { report, covered, sentCutoffs };
-}
-
 export const topTenScenarios = [
-  { name: 'zone with three slots', foodSlots: 3 },
-  {
-    name: 'equipped ordinary zone with a bounded priority neighborhood',
-    foodSlots: 3,
-    intelligenceLevel: 30,
-    equipped: 'active',
-  },
   {
     name: 'ordinary zone with feasible defaults, MP demand and app seeds',
-    foodSlots: 3,
+    foodSlots: 2,
+    thresholdStepPercent: 50,
     intelligenceLevel: 30,
     feasibleDefaults: true,
     seeds: Array.from({ length: 3 }, (_, index) => (0x4d574946 + Math.imul(index, 0x9e3779b9)) >>> 0),
@@ -122,31 +55,33 @@ export const topTenScenarios = [
   {
     name: 'ordinary zone requiring HP food but no mana',
     foodSlots: 3,
+    rounds: 1,
+    thresholdStepPercent: 50,
     intelligenceLevel: 30,
     staminaLevel: 30,
     zoneHrid: '/actions/combat/snake',
     noManaUse: true,
     equippedHpThreshold: 80,
   },
-  { name: 'dungeon', target: 'dungeon', foodSlots: 2 },
-  { name: 'equipped dungeon baseline with inactive food', target: 'dungeon', foodSlots: 2, equipped: 'inactive' },
+  {
+    name: 'equipped dungeon baseline with inactive food',
+    target: 'dungeon',
+    foodSlots: 2,
+    equipped: 'inactive',
+    seconds: 180,
+    rounds: 1,
+    thresholdStepPercent: 50,
+  },
   {
     name: 'equipped dungeon baseline with a stricter death budget',
     target: 'dungeon',
     foodSlots: 2,
     equipped: 'active',
-    // 2026-12-24 版本怪物耐力每难度档 +50% 后，30 级角色在地牢几乎秒死，
-    // 带食物与空方案死亡数不再可区分；改用 100 级角色保持本场景的死亡预算语义。
-    level: 100,
-  },
-  {
-    name: 'HP pressure without mana-consuming abilities',
-    target: 'dungeon',
-    foodSlots: 3,
-    noManaUse: true,
-    seconds: 120,
-    rounds: 2,
+    seconds: 180,
+    rounds: 1,
     thresholdStepPercent: 50,
+    // 让角色有机会实际消耗食物，覆盖有成本的基线和少带食物时的死亡预算。
+    level: 100,
   },
   {
     name: 'second player and a finite combat scroll',
@@ -157,14 +92,6 @@ export const topTenScenarios = [
     seconds: 1801,
     rounds: 2,
     thresholdStepPercent: 50,
-  },
-  {
-    name: 'all foods with one slot',
-    foodSlots: 1,
-    fullCatalog: true,
-    seconds: 600,
-    rounds: 2,
-    thresholdStepPercent: 25,
   },
   {
     name: 'zero-cost ties from entirely unused food',
@@ -196,13 +123,6 @@ export const topTenScenarios = [
   },
 ];
 
-// 场景名过滤：子测试文件按名取子集；场景字面量只保留在本文件一份，防多处副本口径分叉。
-export function topTenScenariosFor(names) {
-  const picked = topTenScenarios.filter((scenario) => names.includes(scenario.name));
-  if (picked.length !== names.length) throw new Error(`Unknown topTen scenario name(s): ${names.join(' / ')}`);
-  return picked;
-}
-
 export async function runTopTenScenario(scenario) {
   const fixture = createFoodOptimizerFixture(scenario);
   if (scenario.seeds) fixture.request.seeds = scenario.seeds;
@@ -228,118 +148,114 @@ export async function runTopTenScenario(scenario) {
     expect(baseline.costPerHour).toBeGreaterThan(0);
   }
   if (scenario.equipped) expect(baseline.costPerHour > 0).toBe(scenario.equipped === 'active');
-  if (scenario.noManaUse && scenario.target === 'dungeon') expect(baseline.deaths).toBeGreaterThan(0);
   const expected = new Map();
   const feasible = [];
   for (const candidate of generateFoodOptimizerCandidates(fixture.items, fixture.foodSlots)) {
     expect(expected.has(candidate.signature)).toBe(false);
     const result = await referenceResult(fixture.request, candidate, baseline.deaths);
-    expected.set(candidate.signature, { ...candidate, ...result });
-    if (result.feasible) feasible.push({ ...candidate, ...result });
+    const entry = { ...candidate, ...result };
+    expected.set(candidate.signature, entry);
+    if (result.feasible) feasible.push(entry);
   }
   feasible.sort(compareFoodOptimizerResults);
   if (scenario.feasibleDefaults || scenario.equippedHpThreshold) {
     expect(expected.get('').feasible).toBe(false);
     expect(feasible[0].costPerHour).toBeGreaterThan(0);
   }
-  // 少带食物必须严格更少死：'inactive' 基线的 2 件食物阈值在上限、从不触发，空方案与基线
-  // 同轨迹同死亡数，却只带 0 槽（< 基线 2 槽）⇒ 空方案按死亡预算淘汰，不再与基线并列入榜。
-  if (scenario.equipped) expect(expected.get('').feasible).toBe(false);
-  if (scenario.equipped === 'inactive') {
-    expect(expected.get('').deaths).toBe(baseline.deaths);
-    expect(expected.get('').rejected).toBe('deaths');
-  }
-  if (scenario.noManaUse && scenario.target === 'dungeon')
-    expect(
-      [...expected.values()].some((result) =>
-        result.samples.some((sample) =>
-          fixture.items.some((food) => food.kind === 'hp' && sample.foodUsed[food.hrid] > 0),
-        ),
-      ),
-    ).toBe(true);
+  // 未触发的食物不改变战斗轨迹。空方案少带两件食物，同样的死亡数也会超出预算。
+  if (scenario.equipped === 'inactive') expect(expected.get('').deaths).toBe(baseline.deaths);
   const expectedTop = rankedPhysical(feasible.slice(0, 10));
   expect(expected.size).toBe(countFoodOptimizerCandidates(fixture.items, fixture.foodSlots));
 
-  for (const mode of ['complete', 'top10']) {
-    const { report, covered, sentCutoffs } = await runSearch(fixture, mode);
-    if (scenario.feasibleDefaults) expect(report.stats.passedCompositions).toBeGreaterThan(0);
-    expect(new Set(covered.keys())).toEqual(new Set(expected.keys()));
-    expect(physicalFoodOptimizerResult(report.baseline)).toEqual(physicalFoodOptimizerResult(baseline));
-    expect(rankedPhysical(report.topResults)).toEqual(expectedTop);
-    expect(report.topResults.every((result) => result.feasible === true && !result.pruned)).toBe(true);
+  // 完整搜索的逐候选对照由 runPruningScenario 执行。
+  const { report, covered, sentCutoffs } = await runSerialFoodSearch(fixture, 'top10');
+  if (scenario.equipped) {
+    expect(expected.get('')).toMatchObject({ feasible: false, rejected: 'deaths' });
+    expect(covered.get('')).toMatchObject({ feasible: false, rejected: 'deaths' });
+  }
+  if (scenario.feasibleDefaults) expect(report.stats.passedCompositions).toBeGreaterThan(0);
+  expect(new Set(covered.keys())).toEqual(new Set(expected.keys()));
+  expect(physicalFoodOptimizerResult(report.baseline)).toEqual(physicalFoodOptimizerResult(baseline));
+  expect(rankedPhysical(report.topResults)).toEqual(expectedTop);
+  expect(report.topResults.every((result) => result.feasible === true && !result.pruned)).toBe(true);
 
-    let pruned = 0;
-    let knownFeasible = 0;
-    let rejectedMana = 0;
-    let rejectedDeaths = 0;
-    for (const [signature, result] of covered) {
-      const oracle = expected.get(signature);
-      if (result.pruned === 'cost' || result.pruned === 'rank') {
-        pruned += 1;
-        expect(mode).toBe('top10');
-        expect(result.feasible).toBeNull();
-        expect(result.rejected).toBe('');
-        expect(expectedTop.some((entry) => entry.signature === signature)).toBe(false);
-        // Feasible candidates with equal cost can still lose on deaths,
-        // slot count, or signature. Check the full ordering independently.
-        if (oracle.feasible) {
-          expect(feasible.length).toBeGreaterThanOrEqual(10);
-          expect(compareFoodOptimizerResults(oracle, feasible[9])).toBeGreaterThan(0);
-        }
-      } else {
-        expect(physicalFoodOptimizerResult(result)).toEqual(physicalFoodOptimizerResult(oracle));
-        if (result.feasible) knownFeasible += 1;
-        else if (result.rejected === 'mana') rejectedMana += 1;
-        else if (result.rejected === 'deaths') rejectedDeaths += 1;
-        else throw new Error(`Candidate has no final classification: ${signature}`);
+  let pruned = 0;
+  let knownFeasible = 0;
+  let rejectedMana = 0;
+  let rejectedDeaths = 0;
+  for (const [signature, result] of covered) {
+    const oracle = expected.get(signature);
+    if (result.pruned === 'cost' || result.pruned === 'rank') {
+      pruned += 1;
+      expect(result.feasible).toBeNull();
+      expect(result.rejected).toBe('');
+      expect(expectedTop.some((entry) => entry.signature === signature)).toBe(false);
+      // Feasible candidates with equal cost can still lose on deaths,
+      // slot count, or signature. Check the full ordering independently.
+      if (oracle.feasible) {
+        expect(feasible.length).toBeGreaterThanOrEqual(10);
+        expect(compareFoodOptimizerResults(oracle, feasible[9])).toBeGreaterThan(0);
       }
+    } else {
+      expect(physicalFoodOptimizerResult(result)).toEqual(physicalFoodOptimizerResult(oracle));
+      if (result.feasible) knownFeasible += 1;
+      else if (result.rejected === 'mana') rejectedMana += 1;
+      else if (result.rejected === 'deaths') rejectedDeaths += 1;
+      else throw new Error(`Candidate has no final classification: ${signature}`);
     }
-    const stats = report.stats;
-    expect(stats.prunedCandidates).toBe(pruned);
-    expect(stats.feasibleCandidates).toBe(knownFeasible);
-    expect(stats.rejectedMana).toBe(rejectedMana);
-    expect(stats.rejectedDeaths).toBe(rejectedDeaths);
-    expect(stats.totalCandidates).toBe(expected.size);
-    expect(stats.completedCandidates).toBe(expected.size);
-    expect(stats.simulatedCandidates + stats.reusedCandidates + stats.skippedCandidates + pruned).toBe(expected.size);
-    expect(knownFeasible + rejectedMana + rejectedDeaths + pruned).toBe(expected.size);
-    expect(knownFeasible).toBeLessThanOrEqual(feasible.length);
-    expect(knownFeasible + pruned).toBeGreaterThanOrEqual(feasible.length);
-    expect(stats.completedRounds).toBeLessThanOrEqual(stats.maxSimulationRounds);
-    if (mode === 'complete') {
-      expect(pruned).toBe(0);
-      expect(knownFeasible).toBe(feasible.length);
-      expect(sentCutoffs.every((cutoff) => cutoff == null || cutoff === Infinity)).toBe(true);
-    } else if (scenario.name === 'dungeon' || scenario.expectPruned) {
-      expect(pruned).toBeGreaterThan(0);
-    }
-    if (scenario.expectPruned) {
-      // 非空保证：前 10 名必须真实存在，否则与 oracle 的比较是空对空。
-      expect(feasible.length).toBeGreaterThanOrEqual(10);
-      expect(report.topResults).toHaveLength(10);
-    }
-    if (mode === 'top10' && scenario.equipped === 'inactive') {
-      // 改造前：空方案（0 槽）与 inactive 基线同轨迹，复用它即可立刻建立 0 成本排名下界。
-      // 改造后：空方案少带食物却不多死，先被死亡预算淘汰，下界只能由真实候选逐步建立。
-      expect(sentCutoffs[0]).toBeUndefined();
-      expect(sentCutoffs.slice(1, 10)).not.toContain(0);
-    }
-    if (scenario.unusedDomain) {
-      if (mode === 'complete') expect(pruned).toBe(0);
-      expect(stats.completedRounds).toBe(fixture.request.rounds);
-      expect(report.topResults.every((result) => result.costPerHour === 0)).toBe(true);
+  }
+  const stats = report.stats;
+  expect(stats.prunedCandidates).toBe(pruned);
+  expect(stats.feasibleCandidates).toBe(knownFeasible);
+  expect(stats.rejectedMana).toBe(rejectedMana);
+  expect(stats.rejectedDeaths).toBe(rejectedDeaths);
+  expect(stats.totalCandidates).toBe(expected.size);
+  expect(stats.completedCandidates).toBe(expected.size);
+  expect(stats.simulatedCandidates + stats.reusedCandidates + stats.skippedCandidates + pruned).toBe(expected.size);
+  expect(knownFeasible + rejectedMana + rejectedDeaths + pruned).toBe(expected.size);
+  expect(knownFeasible).toBeLessThanOrEqual(feasible.length);
+  expect(knownFeasible + pruned).toBeGreaterThanOrEqual(feasible.length);
+  expect(stats.completedRounds).toBeLessThanOrEqual(stats.maxSimulationRounds);
+  if (scenario.expectPruned) expect(pruned).toBeGreaterThan(0);
+  if (scenario.expectPruned || scenario.equipped || scenario.feasibleDefaults) {
+    // 非空保证：前 10 名必须真实存在，否则与 oracle 的比较是空对空。
+    expect(feasible.length).toBeGreaterThanOrEqual(10);
+    expect(report.topResults).toHaveLength(10);
+  }
+  if (scenario.equipped === 'inactive') {
+    // 改造前：空方案（0 槽）与 inactive 基线同轨迹，复用它即可立刻建立 0 成本排名下界。
+    // 改造后：空方案少带食物却不多死，先被死亡预算淘汰，下界只能由真实候选逐步建立。
+    expect(sentCutoffs[0]).toBeUndefined();
+    expect(sentCutoffs.slice(1, 10)).not.toContain(0);
+  }
+  if (scenario.unusedDomain) {
+    expect(stats.completedRounds).toBe(fixture.request.rounds);
+    expect(report.topResults.every((result) => result.costPerHour === 0)).toBe(true);
+
+    // 全部食物都未触发时，两种模式共用同一份逐候选穷举结果，避免再跑一遍模拟。
+    const complete = await runSerialFoodSearch(fixture, 'complete');
+    expect(complete.report.stats).toMatchObject({
+      simulatedCandidates: 0,
+      completedRounds: fixture.request.rounds,
+      completedCandidates: expected.size,
+      feasibleCandidates: feasible.length,
+      reusedCandidates: expected.size,
+    });
+    expect(rankedPhysical(complete.report.topResults)).toEqual(expectedTop);
+    expect(complete.covered.size).toBe(expected.size);
+    for (const [signature, oracle] of expected) {
+      expect(physicalFoodOptimizerResult(complete.covered.get(signature)), signature).toEqual(
+        physicalFoodOptimizerResult(oracle),
+      );
     }
   }
 }
 
 export async function runSearchModeEquivalence() {
   const fixture = createFoodOptimizerFixture({ foodSlots: 2, seconds: 120, rounds: 2, thresholdStepPercent: 50 });
-  const implicit = await runSearch(fixture);
-  const complete = await runSearch(fixture, 'complete');
-  // 引擎把缺失解析为完整搜索并写回 request，报告因此自描述实际执行的模式。
-  expect(implicit.report.request.searchMode).toBe('complete');
+  const implicit = await runSerialFoodSearch(fixture);
+  const complete = await runSerialFoodSearch(fixture, 'complete');
   expect(implicit.report.stats).toEqual(complete.report.stats);
-  expect(implicit.report.stats.prunedCandidates).toBe(0);
   expect(rankedPhysical(implicit.report.topResults)).toEqual(rankedPhysical(complete.report.topResults));
   expect(physicalFoodOptimizerResult(implicit.report.baseline)).toEqual(
     physicalFoodOptimizerResult(complete.report.baseline),

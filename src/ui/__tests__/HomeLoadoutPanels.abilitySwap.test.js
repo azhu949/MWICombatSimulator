@@ -6,6 +6,8 @@ import { defineComponent } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import i18next, { initI18n } from '../i18n/i18n.js';
 import HomeLoadoutPanels from '../components/home/HomeLoadoutPanels.vue';
+import InlineTriggerEditor from '../components/home/InlineTriggerEditor.vue';
+import { Select } from '../components/ui/select/index.js';
 import { useHomeTriggerEditor } from '../composables/useHomeTriggerEditor.js';
 import { abilityDetailIndex } from '../../shared/gameDataIndex.js';
 import { useSimulatorStore } from '../../stores/simulatorStore.js';
@@ -35,12 +37,6 @@ beforeAll(async () => {
   // useI18nText 的 language ref 是模块级默认值、要等首个组件 onMounted 才与 i18next 同步，
   // 这里显式锁定语言，保证取到的是 en 文案（按钮 aria-label 断言语言相关）。
   await i18next.changeLanguage('en');
-});
-
-beforeEach(() => {
-  localStorage.clear();
-  setActivePinia(createPinia());
-  controller = null;
 });
 
 // 真实形状：index 0 = 特殊技能槽（固定），1-4 = 普通技能槽。
@@ -88,10 +84,22 @@ async function mountPanels() {
 }
 
 describe('HomeLoadoutPanels ability slot swap vs trigger editor', () => {
-  it('keeps an editor opened on an unrelated ability slot', async () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+    controller = null;
+  });
+
+  it('keeps unrelated ability and food editors open across swaps', async () => {
     const simulator = useSimulatorStore();
     const { normalHrids, specialHrid } = seedAbilitySlots(simulator);
     const wrapper = await mountPanels();
+
+    // 只有四个普通槽能移动，首尾不能越界。
+    expect(wrapper.findAll('button[aria-label$="Move up"]')).toHaveLength(4);
+    expect(wrapper.findAll('button[aria-label$="Move down"]')).toHaveLength(4);
+    expect(arrowButton(wrapper, 'Ability 1', 'Move up').element.disabled).toBe(true);
+    expect(arrowButton(wrapper, 'Ability 4', 'Move down').element.disabled).toBe(true);
 
     controller.request('ability', 3);
     expect(controller.isActive('ability', 3)).toBe(true);
@@ -112,27 +120,22 @@ describe('HomeLoadoutPanels ability slot swap vs trigger editor', () => {
     const unrelated = wrapper.find('[data-trigger-target="ability:3"]');
     expect(unrelated.find('[data-trigger-editor]').exists()).toBe(true);
     expect(unrelated.text()).not.toContain('Unsaved');
-    wrapper.unmount();
-  });
 
-  it('keeps an editor opened on a food slot', async () => {
-    const simulator = useSimulatorStore();
-    seedAbilitySlots(simulator);
-    const wrapper = await mountPanels();
-
+    controller.cancel();
     const foodHrid = String(simulator.options.food[0]?.hrid || '');
     simulator.activePlayer.food[0] = foodHrid;
     controller.request('food', 0);
     expect(controller.isActive('food', 0)).toBe(true);
 
     await arrowButton(wrapper, 'Ability 1', 'Move down').trigger('click');
+    expect(abilityHrids(simulator).slice(1, 3)).toEqual(normalHrids.slice(0, 2));
 
     expect(controller.isActive('food', 0)).toBe(true);
     expect(wrapper.find('[data-trigger-target="food:0"] [data-trigger-editor]').exists()).toBe(true);
     wrapper.unmount();
   });
 
-  it('closes the editor sitting on either swapped slot', async () => {
+  it('closes the editor on either swapped slot, including normalized fractional indices', async () => {
     const simulator = useSimulatorStore();
     const { normalHrids } = seedAbilitySlots(simulator);
     const wrapper = await mountPanels();
@@ -157,21 +160,13 @@ describe('HomeLoadoutPanels ability slot swap vs trigger editor', () => {
 
     expect(controller.isActive('ability', 2)).toBe(false);
     expect(wrapper.find('[data-trigger-target="ability:2"] [data-trigger-editor]').exists()).toBe(false);
-    wrapper.unmount();
-  });
-
-  it('小数槽位号（潜在调用方）与 store 同口径：编辑器不会留在已经换过内容的旧槽位上', async () => {
-    const simulator = useSimulatorStore();
-    const { normalHrids } = seedAbilitySlots(simulator);
-    const wrapper = await mountPanels();
+    expect(abilityHrids(simulator).slice(1, 3)).toEqual(normalHrids.slice(0, 2));
 
     controller.request('ability', 1);
     expect(controller.isActive('ability', 1)).toBe(true);
 
-    // 模板目前只传整数（slotIndex - 1），这里直接按小数调用内部函数，锚定的是口径不变量本身：
-    // store 会把 1.9/2.4 floor 成 1/2 并真的交换槽位 1 ↔ 2 —— UI 的比对必须用同一个数字，
-    // 否则这里会留下一个「停在已换过内容的旧槽位」的编辑器（正是 G2 描述的失配）。
     wrapper.findComponent(HomeLoadoutPanels).vm.swapAbilitySlots(1.9, 2.4);
+    await flushPromises();
 
     expect(abilityHrids(simulator).slice(1, 3)).toEqual([normalHrids[1], normalHrids[0]]);
     expect(controller.isActive('ability', 1)).toBe(false);
@@ -197,7 +192,7 @@ describe('HomeLoadoutPanels ability slot swap vs trigger editor', () => {
     wrapper.unmount();
   });
 
-  it('does not show ability upgrade cost boxes after a pure reorder (skill-anchored cost model)', async () => {
+  it('shows upgrade cost for a level increase but not for a pure reorder', async () => {
     const simulator = useSimulatorStore();
     const { normalHrids } = seedAbilitySlots(simulator);
     // 基准 = 当前配置（普通技能等级 2..5）⇒ 本来就没有任何升级项，五个槽位都不该有成本框。
@@ -213,21 +208,139 @@ describe('HomeLoadoutPanels ability slot swap vs trigger editor', () => {
 
     expect(abilityHrids(simulator).slice(1, 3)).toEqual([normalHrids[1], normalHrids[0]]);
     expect(upgradeCostBoxes(wrapper)).toHaveLength(0);
-    wrapper.unmount();
-  });
 
-  it('still shows the upgrade cost box for a real level upgrade (so the 0-box assertion above is not vacuous)', async () => {
-    const simulator = useSimulatorStore();
-    seedAbilitySlots(simulator);
-    await simulator.setQueueBaselineForActivePlayer();
-
-    // 真正的升级：技能留在原槽、等级 3 → 6 ⇒ 该槽必须仍然有成本框 + 手填覆盖输入框。
+    // 换回原槽再真正升级，确认成本框能随等级变化出现。
+    await arrowButton(wrapper, 'Ability 2', 'Move up').trigger('click');
+    expect(abilityHrids(simulator).slice(1, 3)).toEqual(normalHrids.slice(0, 2));
+    expect(upgradeCostBoxes(wrapper)).toHaveLength(0);
     simulator.activePlayer.abilities[1].level = 6;
-
-    const wrapper = await mountPanels();
     await flushPromises();
 
     expect(upgradeCostBoxes(wrapper)).toHaveLength(1);
+    wrapper.unmount();
+  });
+});
+
+describe('InlineTriggerEditor', () => {
+  const VALID_RULE = {
+    dependencyHrid: '/combat_trigger_dependencies/self',
+    conditionHrid: '/combat_trigger_conditions/missing_hp',
+    comparatorHrid: '/combat_trigger_comparators/greater_than_equal',
+    value: 1,
+  };
+
+  function clone(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function mountEditor(overrides = {}) {
+    const currentRules = overrides.currentRules ?? [clone(VALID_RULE)];
+    return mount(InlineTriggerEditor, {
+      attachTo: document.body,
+      props: {
+        targetId: 'ability:0',
+        targetName: 'Test ability',
+        state: 'default',
+        currentRules,
+        defaultRules: [clone(VALID_RULE)],
+        draft: clone(currentRules),
+        expanded: true,
+        maxRules: 4,
+        ...overrides,
+      },
+    });
+  }
+
+  function buttonByText(wrapper, text) {
+    return wrapper.findAll('button').find((button) => button.text().includes(text));
+  }
+
+  it('renders default, custom, and no-condition summaries', async () => {
+    const wrapper = mountEditor({ expanded: false });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Default');
+    expect(wrapper.text()).toContain('1 conditions');
+
+    await wrapper.setProps({ state: 'custom' });
+    expect(wrapper.text()).toContain('Custom');
+
+    await wrapper.setProps({ state: 'disabled', currentRules: [], draft: [] });
+    expect(wrapper.text()).toContain('No conditions');
+    expect(wrapper.text()).toContain('Activates whenever it is ready.');
+
+    await wrapper.setProps({ state: 'default' });
+    expect(wrapper.text()).toContain('No conditions');
+    wrapper.unmount();
+  });
+
+  it('keeps additions, removals, defaults and empty rules in the draft until save', async () => {
+    const currentRules = [{ ...clone(VALID_RULE), value: 75 }];
+    const defaultRules = [clone(VALID_RULE)];
+    const wrapper = mountEditor({ currentRules, defaultRules, draft: clone(currentRules) });
+
+    await buttonByText(wrapper, 'Add condition').trigger('click');
+    expect(wrapper.emitted('update:draft').at(-1)[0]).toHaveLength(2);
+    await buttonByText(wrapper, 'Remove').trigger('click');
+    expect(wrapper.emitted('update:draft').at(-1)[0]).toEqual([]);
+    await buttonByText(wrapper, 'Restore default').trigger('click');
+    expect(wrapper.emitted('update:draft').at(-1)[0]).toEqual(defaultRules);
+    expect(wrapper.emitted('save')).toBeUndefined();
+    expect(currentRules[0].value).toBe(75);
+
+    await buttonByText(wrapper, 'No conditions').trigger('click');
+    expect(wrapper.emitted('update:draft').at(-1)[0]).toEqual([]);
+    expect(wrapper.emitted('save')).toBeUndefined();
+    expect(currentRules).toEqual([{ ...VALID_RULE, value: 75 }]);
+
+    const rules = Array.from({ length: 4 }, () => clone(VALID_RULE));
+    await wrapper.setProps({ draft: rules });
+    expect(buttonByText(wrapper, 'Add condition').attributes('disabled')).toBeDefined();
+    wrapper.unmount();
+  });
+
+  it('disables the value for a flag and resets dependent fields when the dependency changes', async () => {
+    const rule = {
+      dependencyHrid: '/combat_trigger_dependencies/self',
+      conditionHrid: '/combat_trigger_conditions/frenzy',
+      comparatorHrid: '/combat_trigger_comparators/is_active',
+      value: 0,
+    };
+    const wrapper = mountEditor({ currentRules: [rule], draft: clone([rule]) });
+
+    expect(wrapper.get('input[type="number"]').attributes('disabled')).toBeDefined();
+
+    wrapper.findAllComponents(Select)[0].vm.$emit('update:modelValue', '/combat_trigger_dependencies/all_enemies');
+    await flushPromises();
+
+    expect(wrapper.emitted('update:draft').at(-1)[0][0]).toEqual({
+      dependencyHrid: '/combat_trigger_dependencies/all_enemies',
+      conditionHrid: '',
+      comparatorHrid: '',
+      value: 0,
+    });
+    wrapper.unmount();
+  });
+
+  it('blocks invalid saves and emits valid save and cancel actions', async () => {
+    const wrapper = mountEditor({
+      currentRules: [],
+      draft: [
+        {
+          dependencyHrid: '/combat_trigger_dependencies/self',
+          conditionHrid: '',
+          comparatorHrid: '',
+          value: 0,
+        },
+      ],
+    });
+    expect(buttonByText(wrapper, 'Save').attributes('disabled')).toBeDefined();
+
+    await wrapper.setProps({ draft: [clone(VALID_RULE)] });
+    await buttonByText(wrapper, 'Save').trigger('click');
+    expect(wrapper.emitted('save').at(-1)[0]).toEqual([VALID_RULE]);
+
+    await buttonByText(wrapper, 'Cancel').trigger('click');
+    expect(wrapper.emitted('cancel')).toHaveLength(1);
     wrapper.unmount();
   });
 });

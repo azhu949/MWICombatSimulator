@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildPlayersForSimulation } from '../playerMapper.js';
 import { createEmptyPlayerConfig } from '../../shared/playerConfig.js';
 import { buildFoodCandidate, buildFoodDefaultCandidate, getFoodOptimizerItems } from '../foodOptimizerDomain.js';
@@ -51,14 +51,14 @@ const sample = (deaths, ranOutOfMana = false, costPerHour = 10) => ({
 
 describe('food optimizer engine execution', () => {
   // 注入真实 wasm 引擎（一次性加载，用例共享）。
-  beforeEach(async () => {
+  beforeAll(async () => {
     if (!wasmPackageBuilt) return;
     setWasmProductionEngineForTests(
       await loadWasmEngine({ glueUrl: pathToFileURL(gluePath).href, moduleOrPath: readFile(wasmPath) }),
     );
   });
 
-  afterEach(() => {
+  afterAll(() => {
     setWasmProductionEngineForTests(null);
   });
 
@@ -81,11 +81,6 @@ describe('food optimizer engine execution', () => {
       expect(Math.random).toBe(original);
     },
   );
-
-  // 'refuses a request without the WASM engine switch' 用例已删除——
-  // shouldUseWasmOptimizerRound 判据随开关一起清理，任何请求都直接走 wasm；
-  // 「引擎不可用硬失败」的防线由上方 'reproduces engine results' 用例的 broken
-  // payload 拒绝路径与 wiring 测试的 engine_unavailable 断言承载。
 
   it('uses initialized attributes in zone and dungeon contexts', () => {
     const input = request();

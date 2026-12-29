@@ -8,69 +8,44 @@ import {
 } from '../profitEstimator.js';
 import { hydratePriceTableWithMarketData, resolveMarketSalePrice } from '../marketPriceService.js';
 
+const MONSTER_HRID = '/monsters/abyssal_imp';
+const COIN_HRID = '/items/coin';
+
+function dropBucket(overrides = {}) {
+  return {
+    killCount: 5,
+    dropRateMultiplier: 1,
+    rareFindMultiplier: 1,
+    combatDropQuantity: 0,
+    debuffOnLevelGap: 0,
+    ...overrides,
+  };
+}
+
+function bucketResult(buckets, snapshot = {}, monsterHrid = MONSTER_HRID) {
+  return {
+    isDungeon: false,
+    numberOfPlayers: 1,
+    difficultyTier: 0,
+    dropContextBuckets: { player1: { [monsterHrid]: buckets } },
+    ...snapshot,
+  };
+}
+
 describe('profitEstimator', () => {
-  it('uses consumable ask price when consumableMode is ask', () => {
-    const simResult = {
-      deaths: {},
-      consumablesUsed: {
-        player1: {
-          '/items/coin': 3,
-        },
-      },
-    };
-
-    const result = estimateNoRngProfit(simResult, 'player1', {
-      consumableMode: 'ask',
-      priceTable: {
-        '/items/coin': { ask: 5, bid: 2, vendor: 1 },
-      },
-    });
-
-    expect(result.revenue).toBe(0);
-    expect(result.expenses).toBe(15);
-    expect(result.profit).toBe(-15);
-  });
-
-  it('falls back to ask when bid is unavailable', () => {
-    const simResult = {
-      deaths: {},
-      consumablesUsed: {
-        player1: {
-          '/items/coin': 4,
-        },
-      },
-    };
-
-    const result = estimateNoRngProfit(simResult, 'player1', {
-      consumableMode: 'bid',
-      priceTable: {
-        '/items/coin': { ask: 3, bid: -1, vendor: 1 },
-      },
-    });
-
-    expect(result.expenses).toBe(12);
-    expect(result.profit).toBe(-12);
-  });
-
-  it('falls back to vendor when ask and bid are unavailable', () => {
-    const simResult = {
-      deaths: {},
-      consumablesUsed: {
-        player1: {
-          '/items/coin': 7,
-        },
-      },
-    };
-
-    const result = estimateNoRngProfit(simResult, 'player1', {
-      consumableMode: 'ask',
-      priceTable: {
-        '/items/coin': { ask: -1, bid: -1, vendor: 2 },
-      },
-    });
-
-    expect(result.expenses).toBe(14);
-    expect(result.profit).toBe(-14);
+  it('prices consumables at the requested ask or the first available fallback', () => {
+    for (const [consumableMode, amount, quote, expenses] of [
+      ['ask', 3, { ask: 5, bid: 2, vendor: 1 }, 15],
+      ['bid', 4, { ask: 3, bid: -1, vendor: 1 }, 12],
+      ['ask', 7, { ask: -1, bid: -1, vendor: 2 }, 14],
+    ]) {
+      const result = estimateNoRngProfit(
+        { deaths: {}, consumablesUsed: { player1: { [COIN_HRID]: amount } } },
+        'player1',
+        { consumableMode, priceTable: { [COIN_HRID]: quote } },
+      );
+      expect(result, JSON.stringify(quote)).toMatchObject({ revenue: 0, expenses, profit: -expenses });
+    }
   });
 
   it('returns line-item breakdown for consumable expenses', () => {
@@ -115,62 +90,24 @@ describe('profitEstimator', () => {
     });
   });
 
-  it('ignores dungeon drops for no-RNG revenue to match legacy behavior', () => {
-    const breakdown = buildNoRngProfitBreakdown(
-      {
-        isDungeon: true,
-        deaths: {
-          '/monsters/abyssal_imp': 999,
+  it('ignores dungeon revenue and charges consumables for both drop modes', () => {
+    for (const [build, amount] of [
+      [buildNoRngProfitBreakdown, 3],
+      [buildRandomProfitBreakdown, 2],
+    ]) {
+      const result = build(
+        { isDungeon: true, deaths: { [MONSTER_HRID]: 999 }, consumablesUsed: { player1: { [COIN_HRID]: amount } } },
+        'player1',
+        {
+          dropMode: 'bid',
+          consumableMode: 'ask',
+          priceTable: { [COIN_HRID]: { ask: 1, bid: 1, vendor: 1 } },
+          useDropCache: false,
+          randomSource: () => 0,
         },
-        consumablesUsed: {
-          player1: {
-            '/items/coin': 3,
-          },
-        },
-      },
-      'player1',
-      {
-        dropMode: 'bid',
-        consumableMode: 'ask',
-        priceTable: {
-          '/items/coin': { ask: 1, bid: 1, vendor: 1 },
-        },
-      },
-    );
-
-    expect(breakdown.revenue).toBe(0);
-    expect(breakdown.expenses).toBe(3);
-    expect(breakdown.profit).toBe(-3);
-  });
-
-  it('ignores dungeon drops for random revenue to match legacy behavior', () => {
-    const breakdown = buildRandomProfitBreakdown(
-      {
-        isDungeon: true,
-        deaths: {
-          '/monsters/abyssal_imp': 999,
-        },
-        consumablesUsed: {
-          player1: {
-            '/items/coin': 2,
-          },
-        },
-      },
-      'player1',
-      {
-        dropMode: 'bid',
-        consumableMode: 'ask',
-        priceTable: {
-          '/items/coin': { ask: 1, bid: 1, vendor: 1 },
-        },
-        useDropCache: false,
-        randomSource: () => 0,
-      },
-    );
-
-    expect(breakdown.revenue).toBe(0);
-    expect(breakdown.expenses).toBe(2);
-    expect(breakdown.profit).toBe(-2);
+      );
+      expect(result, build.name).toMatchObject({ revenue: 0, expenses: amount, profit: -amount });
+    }
   });
 
   it('returns an empty drop count map for dungeons, null and non-object results', () => {
@@ -189,43 +126,30 @@ describe('profitEstimator', () => {
     ).toBe(0);
   });
 
-  it('feeds the no-RNG revenue line items from the exported drop count map', () => {
-    const monsterHrid = '/monsters/abyssal_imp';
-    const monster = combatMonsterDetailMap[monsterHrid];
-    // 分桶击杀（不同难度档/掉落加成）+ 旧版最终快照兜底的剩余击杀，
-    // 同时覆盖 dropContextBuckets 与 legacy 两条路径。
-    const simResult = {
-      isDungeon: false,
-      numberOfPlayers: 3,
-      difficultyTier: 2,
-      deaths: { [monsterHrid]: 12 },
-      dropRateMultiplier: { player1: 2 },
-      rareFindMultiplier: { player1: 1 },
-      combatDropQuantity: { player1: 0 },
-      debuffOnLevelGap: { player1: 0 },
-      dropContextBuckets: {
-        player1: {
-          [monsterHrid]: [
-            {
-              killCount: 5,
-              difficultyTier: 0,
-              dropRateMultiplier: 1,
-              rareFindMultiplier: 1,
-              combatDropQuantity: 0,
-              debuffOnLevelGap: 0,
-            },
-            {
-              killCount: 4,
-              difficultyTier: 3,
-              dropRateMultiplier: 1.5,
-              rareFindMultiplier: 2,
-              combatDropQuantity: 0.5,
-              debuffOnLevelGap: -0.1,
-            },
-          ],
-        },
+  it('uses the cached drop map for revenue and returns independent copies per result', () => {
+    const monster = combatMonsterDetailMap[MONSTER_HRID];
+    const simResult = bucketResult(
+      [
+        dropBucket({ difficultyTier: 0 }),
+        dropBucket({
+          killCount: 4,
+          difficultyTier: 3,
+          dropRateMultiplier: 1.5,
+          rareFindMultiplier: 2,
+          combatDropQuantity: 0.5,
+          debuffOnLevelGap: -0.1,
+        }),
+      ],
+      {
+        numberOfPlayers: 3,
+        difficultyTier: 2,
+        deaths: { [MONSTER_HRID]: 12 },
+        dropRateMultiplier: { player1: 2 },
+        rareFindMultiplier: { player1: 1 },
+        combatDropQuantity: { player1: 0 },
+        debuffOnLevelGap: { player1: 0 },
       },
-    };
+    );
 
     const priceTable = { '/items/coin': { ask: 1, bid: 1, vendor: 1 } };
     for (const drop of [...(monster?.dropTable ?? []), ...(monster?.rareDropTable ?? [])]) {
@@ -242,7 +166,6 @@ describe('profitEstimator', () => {
 
     // 硬币期望数量：5*0.8*1500/3 + 4*1*2025/3 + 3*1*1500/3 = 6200。
     expect(dropCountMap.get('/items/coin')).toBe(6200);
-    expect(dropCountMap.size).toBeGreaterThan(0);
 
     const amountByItem = new Map(breakdown.revenueItems.map((row) => [row.itemHrid, row.amount]));
     expect(amountByItem.size).toBe(dropCountMap.size);
@@ -253,66 +176,20 @@ describe('profitEstimator', () => {
       breakdown.revenueItems.reduce((total, row) => total + row.amount * row.unitPrice, 0),
       6,
     );
-  });
-
-  it('caches the drop count map per simResult and player across repeated calls', () => {
-    // advisor 铁牛模式同一 simResult 的同一玩家会被利润路径
-    // （buildNoRngProfitBreakdown）与掉落路径（buildAdvisorDropRateMetrics）
-    // 各调一次。二次调用必须命中 per-result 缓存而不是重复全掉落表遍历：
-    // 篡改输入后二次调用仍返回首次结果即为命中信号（正常流程汇总阶段
-    // simResult 不可变，此处篡改仅为让「重算」产生可区分的数值）。
-    const monsterHrid = '/monsters/abyssal_imp';
-    const simResult = {
-      isDungeon: false,
-      numberOfPlayers: 3,
-      difficultyTier: 2,
-      deaths: { [monsterHrid]: 12 },
-      dropRateMultiplier: { player1: 2 },
-      rareFindMultiplier: { player1: 1 },
-      combatDropQuantity: { player1: 0 },
-      debuffOnLevelGap: { player1: 0 },
-      dropContextBuckets: {
-        player1: {
-          [monsterHrid]: [
-            {
-              killCount: 5,
-              difficultyTier: 0,
-              dropRateMultiplier: 1,
-              rareFindMultiplier: 1,
-              combatDropQuantity: 0,
-              debuffOnLevelGap: 0,
-            },
-            {
-              killCount: 4,
-              difficultyTier: 3,
-              dropRateMultiplier: 1.5,
-              rareFindMultiplier: 2,
-              combatDropQuantity: 0.5,
-              debuffOnLevelGap: -0.1,
-            },
-          ],
-        },
-      },
-    };
-
-    const first = buildNoRngDropCountMap(simResult, 'player1');
-    expect(first.get('/items/coin')).toBe(6200);
 
     // 若未命中缓存而重算，删掉第二个桶会触发 legacy 兜底（剩余 7 次击杀），
     // 硬币期望变为 5*0.8*1500/3 + 7*1*1500/3 = 5500，与 6200 可区分。
-    simResult.dropContextBuckets.player1[monsterHrid].pop();
+    simResult.dropContextBuckets.player1[MONSTER_HRID].pop();
     const second = buildNoRngDropCountMap(simResult, 'player1');
 
     // 命中缓存：数值不受篡改影响，且返回的是独立副本（防别名污染）。
     expect(second.get('/items/coin')).toBe(6200);
-    expect(second).not.toBe(first);
-    expect([...second.entries()]).toEqual([...first.entries()]);
+    expect(second).not.toBe(dropCountMap);
+    expect([...second.entries()]).toEqual([...dropCountMap.entries()]);
   });
 
   it('isolates the per-result cache between players', () => {
-    // 缓存键必须是「解析后」的玩家：summarizeResult 会为每个玩家各建一份，
-    // 铁牛掉落路径只应命中 metric player 那一份。若键串了（如固定 player1），
-    // 多玩家扫描会互相取错对方的掉落口径——两玩家的桶击杀数故意不同以便区分。
+    // Different player kill counts expose accidental sharing of the same drop map.
     const monsterHrid = '/monsters/abyssal_imp';
     const simResult = {
       isDungeon: false,
@@ -323,30 +200,8 @@ describe('profitEstimator', () => {
       combatDropQuantity: { player1: 0, player2: 0 },
       debuffOnLevelGap: { player1: 0, player2: 0 },
       dropContextBuckets: {
-        player1: {
-          [monsterHrid]: [
-            {
-              killCount: 10,
-              difficultyTier: 0,
-              dropRateMultiplier: 1,
-              rareFindMultiplier: 1,
-              combatDropQuantity: 0,
-              debuffOnLevelGap: 0,
-            },
-          ],
-        },
-        player2: {
-          [monsterHrid]: [
-            {
-              killCount: 5,
-              difficultyTier: 0,
-              dropRateMultiplier: 1,
-              rareFindMultiplier: 1,
-              combatDropQuantity: 0,
-              debuffOnLevelGap: 0,
-            },
-          ],
-        },
+        player1: { [monsterHrid]: [dropBucket({ killCount: 10, difficultyTier: 0 })] },
+        player2: { [monsterHrid]: [dropBucket({ difficultyTier: 0 })] },
       },
     };
 
@@ -502,5 +357,89 @@ describe('profitEstimator', () => {
         }).revenue,
       ).toBe(0);
     }
+  });
+});
+
+describe('timed-scroll result contexts', () => {
+  function priceTable() {
+    return {
+      [COIN_HRID]: { ask: 1, bid: 1, vendor: 1 },
+      '/items/large_treasure_chest': { ask: 0, bid: 0, vendor: 0 },
+      '/items/red_tea_leaf': { ask: 0, bid: 0, vendor: 0 },
+      '/items/emp_tea_leaf': { ask: 0, bid: 0, vendor: 0 },
+      '/items/abyssal_essence': { ask: 0, bid: 0, vendor: 0 },
+      '/items/quick_aid': { ask: 0, bid: 0, vendor: 0 },
+      '/items/firestorm': { ask: 0, bid: 0, vendor: 0 },
+      '/items/fireball': { ask: 0, bid: 0, vendor: 0 },
+    };
+  }
+
+  it('uses bucket multipliers before the final snapshot and falls back only for remaining kills', () => {
+    const full = bucketResult([dropBucket(), dropBucket({ dropRateMultiplier: 2 })], {
+      deaths: { [MONSTER_HRID]: 10 },
+      dropRateMultiplier: { player1: 99 },
+      rareFindMultiplier: { player1: 99 },
+      combatDropQuantity: { player1: 99 },
+      debuffOnLevelGap: { player1: 0 },
+    });
+    const partial = bucketResult([dropBucket()], {
+      deaths: { [MONSTER_HRID]: 10 },
+      dropRateMultiplier: { player1: 2 },
+      rareFindMultiplier: { player1: 1 },
+      combatDropQuantity: { player1: 0 },
+      debuffOnLevelGap: { player1: 0 },
+    });
+    // Five kills at 80% and five at the 100% cap, with a mean of 1,500 coins.
+    for (const [label, result] of [
+      ['full', full],
+      ['partial', partial],
+    ]) {
+      const breakdown = buildNoRngProfitBreakdown(result, 'player1', { dropMode: 'bid', priceTable: priceTable() });
+      expect(breakdown.revenueItems.find((row) => row.itemHrid === COIN_HRID)?.amount, label).toBe(13_500);
+      expect(breakdown.revenue, label).toBe(13_500);
+    }
+  });
+
+  it('uses bucket windows for random drops', () => {
+    const simResult = bucketResult([dropBucket(), dropBucket({ combatDropQuantity: 1 })], {
+      deaths: { [MONSTER_HRID]: 10 },
+    });
+    const breakdown = buildRandomProfitBreakdown(simResult, 'player1', {
+      dropMode: 'bid',
+      priceTable: priceTable(),
+      randomSource: () => 0,
+      useDropCache: false,
+    });
+
+    // random=0 始终通过 .8 硬币判定并选择 minCount=500：
+    // 五次无加成击杀加五次 +100% 数量的击杀。
+    expect(breakdown.revenue).toBe(7_500);
+  });
+
+  it('uses buckets as the complete source when deaths omits the monster', () => {
+    const simResult = bucketResult([dropBucket()]);
+    const breakdown = buildNoRngProfitBreakdown(simResult, 'player1', {
+      dropMode: 'bid',
+      priceTable: priceTable(),
+    });
+
+    expect(breakdown.revenueItems.find((row) => row.itemHrid === COIN_HRID)?.amount).toBe(6_000);
+    expect(breakdown.revenue).toBe(6_000);
+
+    const randomBreakdown = buildRandomProfitBreakdown(simResult, 'player1', {
+      dropMode: 'bid',
+      priceTable: priceTable(),
+      randomSource: () => 0,
+      useDropCache: false,
+    });
+    expect(randomBreakdown.revenueItems.find((row) => row.itemHrid === COIN_HRID)?.amount).toBe(2_500);
+    expect(randomBreakdown.revenue).toBe(2_500);
+  });
+
+  it('prefers the monster tier and falls back to the zone tier for old buckets', () => {
+    const flyDrops = (tier) =>
+      buildNoRngDropCountMap(bucketResult([dropBucket({ killCount: 1, ...tier })], {}, '/monsters/fly'), 'player1');
+    expect(flyDrops({ difficultyTier: 2 }).get('/items/blue_key_fragment')).toBeGreaterThan(0);
+    expect(flyDrops({}).has('/items/blue_key_fragment')).toBe(false);
   });
 });

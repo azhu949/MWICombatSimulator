@@ -58,6 +58,60 @@ function action(patch = {}) {
   };
 }
 
+function brewingAction({ level = 1, xp = 10, ...patch } = {}) {
+  return action({
+    levelRequirement: { skillHrid: SKILL_HRID, level },
+    experienceGain: { skillHrid: SKILL_HRID, value: xp },
+    baseTimeSeconds: 60,
+    inputItems: [],
+    outputItems: [],
+    upgradeItemHrid: '',
+    essenceDropTable: [],
+    rareDropTable: [],
+    ...patch,
+  });
+}
+
+function brewingData(patch) {
+  return {
+    skillHrids: [SKILL_HRID],
+    drinks: [],
+    equipment: [],
+    totalBonusMultipliers: [0],
+    ...patch,
+  };
+}
+
+function brewingProfile({ level = 1, experience = level === 1 ? 0 : levelExperienceTable[level], ...patch } = {}) {
+  return {
+    skills: { [SKILL_HRID]: { level, experience }, '/skills/total_level': { level } },
+    inventory: {},
+    equipment: [],
+    buffsBySource: {},
+    ...patch,
+  };
+}
+
+function makeWisdomDrink(sortIndex = 1) {
+  return {
+    hrid: '/items/wisdom_drink',
+    sortIndex,
+    durationSeconds: 300,
+    usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
+    buffs: [{ uniqueHrid: '/buff_uniques/wisdom_drink', typeHrid: '/buff_types/wisdom', flatBoost: 1 }],
+  };
+}
+
+function makeSpeedDrink({ durationSeconds = 300, flatBoost = 1 } = {}) {
+  return {
+    hrid: '/items/speed_drink',
+    sortIndex: 1,
+    durationSeconds,
+    usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
+    buffs: [{ uniqueHrid: '/buff_uniques/speed_drink', typeHrid: '/buff_types/action_speed', flatBoost }],
+  };
+}
+
 function displayPhase(patch = {}) {
   return {
     actionHrid: '/actions/brewing/test',
@@ -96,45 +150,14 @@ function displayPhase(patch = {}) {
 describe('skillingPlanner', () => {
   it('collapses drink-only phases within each consecutive base-strategy run', () => {
     const phases = [
-      displayPhase(),
-      displayPhase({ drinkSignature: 'drink-b', bonusSignature: 'bonus-b' }),
-      displayPhase({
-        equipmentSignature: 'tool-b',
-        drinkSignature: 'drink-a',
-        bonusSignature: 'bonus-a',
-      }),
-      displayPhase({
-        equipmentSignature: 'tool-b',
-        drinkSignature: 'drink-b',
-        bonusSignature: 'bonus-b',
-      }),
-      displayPhase({
-        equipmentSignature: 'tool-b',
-        externalBonusSignature: 'external-b',
-        drinkSignature: 'drink-a',
-        bonusSignature: 'bonus-a',
-      }),
-      displayPhase({
-        equipmentSignature: 'tool-b',
-        externalBonusSignature: 'external-b',
-        drinkSignature: 'drink-b',
-        bonusSignature: 'bonus-b',
-      }),
-      displayPhase({
-        actionHrid: '/actions/brewing/other',
-        equipmentSignature: 'tool-b',
-        externalBonusSignature: 'external-b',
-        drinkSignature: 'drink-a',
-        bonusSignature: 'bonus-a',
-      }),
-      displayPhase({
-        actionHrid: '/actions/brewing/other',
-        equipmentSignature: 'tool-b',
-        externalBonusSignature: 'external-b',
-        drinkSignature: 'drink-b',
-        bonusSignature: 'bonus-b',
-      }),
-    ];
+      {},
+      { equipmentSignature: 'tool-b' },
+      { equipmentSignature: 'tool-b', externalBonusSignature: 'external-b' },
+      { equipmentSignature: 'tool-b', externalBonusSignature: 'external-b', actionHrid: '/actions/brewing/other' },
+    ].flatMap((strategy) => [
+      displayPhase(strategy),
+      displayPhase({ ...strategy, drinkSignature: 'drink-b', bonusSignature: 'bonus-b' }),
+    ]);
 
     const result = collapseDrinkOnlyLevelPhases(phases);
 
@@ -146,12 +169,7 @@ describe('skillingPlanner', () => {
       phases.slice(6, 8),
     ]);
     expect(result.map((segment) => segment.completionCount)).toEqual([2, 2, 2, 2]);
-    expect(result.map((segment) => segment.drinkSignature)).toEqual([
-      'drink-a~drink-b',
-      'drink-a~drink-b',
-      'drink-a~drink-b',
-      'drink-a~drink-b',
-    ]);
+    expect(result.map((segment) => segment.drinkSignature)).toEqual(Array(4).fill('drink-a~drink-b'));
   });
 
   it('preserves a bonus strategy change when the drink loadout does not change', () => {
@@ -372,74 +390,42 @@ describe('skillingPlanner', () => {
   });
 
   it('keeps gathering-quantity equipment in foraging loadouts', () => {
-    const skillHrid = '/skills/foraging';
     const itemHrid = '/items/ring_of_gathering';
-    const loadouts = buildSkillingEquipmentLoadouts(
-      {
-        equipment: [{ id: 'gathering-ring', itemHrid, enhancementLevel: 0, count: 1, isEquipped: false }],
-      },
-      skillHrid,
-      {
-        [skillHrid]: { level: 1 },
-      },
-      {
-        totalBonusMultipliers: [0],
-        equipment: [
-          {
-            hrid: itemHrid,
-            equipmentType: '/equipment_types/ring',
-            levelRequirements: [],
-            drinkSlots: 0,
-            noncombatStats: { gatheringQuantity: 0.2 },
-            noncombatEnhancementBonuses: {},
-          },
-        ],
-      },
-      {
-        [itemHrid]: 1,
-      },
-      new Set(),
-    );
+    function loadoutsFor(skillHrid) {
+      return buildSkillingEquipmentLoadouts(
+        { equipment: [{ id: 'gathering-ring', itemHrid, enhancementLevel: 0, count: 1, isEquipped: false }] },
+        skillHrid,
+        { [skillHrid]: { level: 1 } },
+        {
+          totalBonusMultipliers: [0],
+          equipment: [
+            {
+              hrid: itemHrid,
+              equipmentType: '/equipment_types/ring',
+              levelRequirements: [],
+              drinkSlots: 0,
+              noncombatStats: { gatheringQuantity: 0.2 },
+              noncombatEnhancementBonuses: {},
+            },
+          ],
+        },
+        { [itemHrid]: 1 },
+        new Set(),
+      );
+    }
 
+    const loadouts = loadoutsFor('/skills/foraging');
     expect(loadouts).toHaveLength(1);
     expect(loadouts[0].items[0].itemHrid).toBe(itemHrid);
     expect(loadouts[0].bonuses.outputQuantity).toBeCloseTo(0.2);
 
-    const productionLoadouts = buildSkillingEquipmentLoadouts(
-      {
-        equipment: [{ id: 'gathering-ring', itemHrid, enhancementLevel: 0, count: 1, isEquipped: false }],
-      },
-      SKILL_HRID,
-      {
-        [SKILL_HRID]: { level: 1 },
-      },
-      {
-        totalBonusMultipliers: [0],
-        equipment: [
-          {
-            hrid: itemHrid,
-            equipmentType: '/equipment_types/ring',
-            levelRequirements: [],
-            drinkSlots: 0,
-            noncombatStats: { gatheringQuantity: 0.2 },
-            noncombatEnhancementBonuses: {},
-          },
-        ],
-      },
-      {
-        [itemHrid]: 1,
-      },
-      new Set(),
-    );
+    const productionLoadouts = loadoutsFor(SKILL_HRID);
     expect(productionLoadouts).toHaveLength(1);
     expect(productionLoadouts[0].items).toEqual([]);
   });
 
   it('keeps lower-experience loadouts when they are cheaper for profitable actions', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
       equipment: [
         {
           hrid: '/items/wisdom_charm',
@@ -451,19 +437,13 @@ describe('skillingPlanner', () => {
         },
       ],
       actions: [
-        action({
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
+        brewingAction({
           inputItems: [{ itemHrid: '/items/raw', count: 1 }],
           outputItems: [{ itemHrid: '/items/product', count: 1 }],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
         }),
       ],
-    };
-    const profile = {
-      skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
+    });
+    const profile = brewingProfile({
       inventory: { '/items/wisdom_charm': 1 },
       equipment: [
         {
@@ -474,8 +454,7 @@ describe('skillingPlanner', () => {
           isEquipped: false,
         },
       ],
-      buffsBySource: {},
-    };
+    });
 
     const loadouts = buildSkillingEquipmentLoadouts(
       profile,
@@ -508,42 +487,23 @@ describe('skillingPlanner', () => {
   });
 
   it('selects the cheapest route by default and the shortest rounded route in speed mode', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
-      equipment: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
       actions: [
-        action({
+        brewingAction({
           hrid: '/actions/brewing/cheap_slow',
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
+          xp: 33,
           inputItems: [{ itemHrid: '/items/cheap_material', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-          sortIndex: 1,
         }),
-        action({
+        brewingAction({
           hrid: '/actions/brewing/expensive_fast',
           baseTimeSeconds: 10,
-          experienceGain: { skillHrid: SKILL_HRID, value: 20 },
+          xp: 20,
           inputItems: [{ itemHrid: '/items/expensive_material', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
           sortIndex: 2,
         }),
       ],
-    };
-    const profile = {
-      skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-      inventory: {},
-      equipment: [],
-      buffsBySource: {},
-    };
+    });
+    const profile = brewingProfile();
     const prices = priceTable({
       '/items/cheap_material': { ask: 1, bid: 1, vendor: 0 },
       '/items/expensive_material': { ask: 100, bid: 100, vendor: 0 },
@@ -590,54 +550,31 @@ describe('skillingPlanner', () => {
   });
 
   it('selects the fastest candidate within 10% of the lowest negative cost per experience', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
-      equipment: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
       actions: [
-        action({
+        brewingAction({
           hrid: '/actions/brewing/cheapest_slow',
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
-          inputItems: [],
+          xp: 33,
           outputItems: [{ itemHrid: '/items/cheapest_output', count: 1 }],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-          sortIndex: 1,
         }),
-        action({
+        brewingAction({
           hrid: '/actions/brewing/boundary_fast',
           baseTimeSeconds: 30,
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
-          inputItems: [],
+          xp: 33,
           outputItems: [{ itemHrid: '/items/boundary_output', count: 1 }],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
           sortIndex: 2,
         }),
-        action({
+        brewingAction({
           hrid: '/actions/brewing/fastest_expensive',
           baseTimeSeconds: 10,
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
+          xp: 33,
           inputItems: [{ itemHrid: '/items/expensive_material', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
           sortIndex: 3,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile(),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -664,56 +601,27 @@ describe('skillingPlanner', () => {
   });
 
   it('applies the balanced cost band against the global whole-level baseline', () => {
-    const speedDrink = {
-      hrid: '/items/speed_drink',
-      sortIndex: 1,
-      durationSeconds: 20_000,
-      usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-      buffs: [
-        {
-          uniqueHrid: '/buff_uniques/speed_drink',
-          typeHrid: '/buff_types/action_speed',
-          flatBoost: 3,
-        },
-      ],
-    };
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const speedDrink = makeSpeedDrink({ durationSeconds: 20_000, flatBoost: 3 });
+    const data = brewingData({
       drinks: [speedDrink],
-      equipment: [],
-      totalBonusMultipliers: [0],
       actions: [
-        action({
+        brewingAction({
           hrid: '/actions/brewing/medium',
           baseTimeSeconds: 14_400 / 33,
-          experienceGain: { skillHrid: SKILL_HRID, value: 1 },
+          xp: 1,
           inputItems: [{ itemHrid: '/items/medium_material', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-          sortIndex: 1,
         }),
-        action({
+        brewingAction({
           hrid: '/actions/brewing/cheapest',
           baseTimeSeconds: 18_000,
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
+          xp: 33,
           inputItems: [{ itemHrid: '/items/cheapest_material', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
           sortIndex: 2,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile(),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -749,12 +657,7 @@ describe('skillingPlanner', () => {
     });
 
     const zeroToleranceResult = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile(),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -774,12 +677,7 @@ describe('skillingPlanner', () => {
     });
 
     const inBandSpeedResult = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile(),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -799,45 +697,20 @@ describe('skillingPlanner', () => {
   });
 
   it('spends the balanced budget on only part of a repeated speed-drink run', () => {
-    const speedDrink = {
-      hrid: '/items/speed_drink',
-      sortIndex: 1,
-      durationSeconds: 300,
-      usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-      buffs: [
-        {
-          uniqueHrid: '/buff_uniques/speed_drink',
-          typeHrid: '/buff_types/action_speed',
-          flatBoost: 1,
-        },
-      ],
-    };
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const speedDrink = makeSpeedDrink();
+    const data = brewingData({
       drinks: [speedDrink],
-      equipment: [],
-      totalBonusMultipliers: [0],
       actions: [
-        action({
+        brewingAction({
           hrid: '/actions/brewing/budgeted_speed_drink',
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 1 },
+          xp: 1,
           inputItems: [{ itemHrid: '/items/raw', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
         }),
       ],
-    };
+    });
     const planWithTolerance = (balancedCostTolerance) =>
       planSkillingSkill({
-        profile: {
-          skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-          inventory: {},
-          equipment: [],
-          buffsBySource: {},
-        },
+        profile: brewingProfile(),
         skillHrid: SKILL_HRID,
         targetLevel: 2,
         priceTable: priceTable({
@@ -873,55 +746,27 @@ describe('skillingPlanner', () => {
   });
 
   it('uses the cheapest generated whole-level trajectory as the balanced baseline', () => {
-    const wisdomDrink = {
-      hrid: '/items/wisdom_drink',
-      sortIndex: 1,
-      durationSeconds: 300,
-      usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-      buffs: [
-        {
-          uniqueHrid: '/buff_uniques/wisdom_drink',
-          typeHrid: '/buff_types/wisdom',
-          flatBoost: 1,
-        },
-      ],
-    };
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const wisdomDrink = makeWisdomDrink();
+    const data = brewingData({
       drinks: [wisdomDrink],
-      equipment: [],
-      totalBonusMultipliers: [0],
       actions: [
-        action({
+        brewingAction({
           hrid: '/actions/brewing/stateful',
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
           inputItems: [{ itemHrid: '/items/stateful_material', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-          sortIndex: 1,
         }),
-        action({
+        brewingAction({
           hrid: '/actions/brewing/short_expensive',
           baseTimeSeconds: 30,
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
+          xp: 33,
           inputItems: [{ itemHrid: '/items/short_material', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
           sortIndex: 2,
         }),
       ],
-    };
+    });
     const now = Date.parse('2026-01-01T00:00:00Z');
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
+      profile: brewingProfile({
         inventory: { '/items/stateful_material': 2 },
-        equipment: [],
         buffsBySource: {
           personal: {
             [ACTION_TYPE_HRID]: [
@@ -934,7 +779,7 @@ describe('skillingPlanner', () => {
             ],
           },
         },
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -1078,9 +923,7 @@ describe('skillingPlanner', () => {
 
   it('keeps distinct enhancement reservations and consumes the cheaper instance', () => {
     const materialHrid = '/items/material_pouch';
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
+    const data = brewingData({
       totalBonusMultipliers: Array(13).fill(0),
       equipment: [
         {
@@ -1094,26 +937,20 @@ describe('skillingPlanner', () => {
       ],
       equipmentItemHrids: [materialHrid, '/items/upgraded_pouch'],
       actions: [
-        action({
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
-          inputItems: [],
+        brewingAction({
+          xp: 33,
           outputItems: [{ itemHrid: '/items/upgraded_pouch', count: 1 }],
           upgradeItemHrid: materialHrid,
-          essenceDropTable: [],
-          rareDropTable: [],
         }),
       ],
-    };
-    const profile = {
-      skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
+    });
+    const profile = brewingProfile({
       inventory: { [materialHrid]: 2 },
       equipment: [
         { id: 'plain', itemHrid: materialHrid, enhancementLevel: 0, count: 1, isEquipped: false },
         { id: 'enhanced', itemHrid: materialHrid, enhancementLevel: 12, count: 1, isEquipped: false },
       ],
-      buffsBySource: {},
-    };
+    });
 
     const loadouts = buildSkillingEquipmentLoadouts(
       profile,
@@ -1149,62 +986,20 @@ describe('skillingPlanner', () => {
     ]);
   });
 
-  it('purchases a plain upgrade base instead of destroying an enhanced item without an exact bid', () => {
+  it('protects unpriced or expensive enhanced bases but allows cheaper or enhancement-retaining inputs', () => {
     const baseHrid = '/items/base_gear';
-    const candidate = calculateSkillingActionCandidate({
-      action: action({
-        experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-        inputItems: [],
-        outputItems: [{ itemHrid: '/items/upgraded_gear', count: 1 }],
-        upgradeItemHrid: baseHrid,
-        essenceDropTable: [],
-        rareDropTable: [],
-      }),
-      skillHrid: SKILL_HRID,
-      skillLevel: 1,
-      experienceNeeded: 10,
-      inventory: { [baseHrid]: 1 },
-      equipmentInstances: [
-        {
-          id: 'enhanced-base',
-          itemHrid: baseHrid,
-          enhancementLevel: 7,
-          count: 1,
-          isEquipped: false,
-        },
-      ],
-      equipmentLoadout: emptyLoadout(),
-      priceTable: priceTable({
-        [baseHrid]: { ask: 120_000, bid: 120_000, vendor: 4_368 },
-        '/items/upgraded_gear': { ask: 0, bid: 0, vendor: 0 },
-      }),
-    });
-
-    expect(candidate.available).toBe(true);
-    expect(candidate.consumedEquipment).toEqual([]);
-    expect(candidate.inputItems).toEqual([
-      expect.objectContaining({
-        itemHrid: baseHrid,
-        enhancementLevel: 0,
-        ownedCount: 0,
-        purchaseCount: 1,
-        purchaseCost: 120_000,
-      }),
-    ]);
-  });
-
-  it('protects expensive enhanced bases but allows known cheaper or enhancement-retaining inputs', () => {
-    const baseHrid = '/items/base_gear';
-    function buildCandidate({ enhancedBid, retainAllEnhancement = false }) {
+    function buildCandidate({ enhancedBid, ...actionPatch } = {}) {
+      const quotes = {};
+      if (enhancedBid !== undefined) {
+        quotes.enhancementQuotesByItem =
+          enhancedBid == null ? {} : { [baseHrid]: { 7: { ask: enhancedBid, bid: enhancedBid } } };
+      }
       return calculateSkillingActionCandidate({
-        action: action({
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-          inputItems: [],
+        action: brewingAction({
+          baseTimeSeconds: 2,
           outputItems: [{ itemHrid: '/items/upgraded_gear', count: 1 }],
           upgradeItemHrid: baseHrid,
-          retainAllEnhancement,
-          essenceDropTable: [],
-          rareDropTable: [],
+          ...actionPatch,
         }),
         skillHrid: SKILL_HRID,
         skillLevel: 1,
@@ -1224,20 +1019,28 @@ describe('skillingPlanner', () => {
           [baseHrid]: { ask: 120_000, bid: 120_000, vendor: 4_368 },
           '/items/upgraded_gear': { ask: 0, bid: 0, vendor: 0 },
         }),
-        enhancementQuotesByItem:
-          enhancedBid == null
-            ? {}
-            : {
-                [baseHrid]: { 7: { ask: enhancedBid, bid: enhancedBid } },
-              },
+        ...quotes,
       });
     }
 
-    const expensive = buildCandidate({ enhancedBid: 400_000 });
+    const unpriced = buildCandidate();
+    expect(unpriced.available).toBe(true);
+    expect(unpriced.consumedEquipment).toEqual([]);
+    expect(unpriced.inputItems).toEqual([
+      expect.objectContaining({
+        itemHrid: baseHrid,
+        enhancementLevel: 0,
+        ownedCount: 0,
+        purchaseCount: 1,
+        purchaseCost: 120_000,
+      }),
+    ]);
+
+    const expensive = buildCandidate({ enhancedBid: 400_000, retainAllEnhancement: false });
     expect(expensive.consumedEquipment).toEqual([]);
     expect(expensive.inputItems).toEqual([expect.objectContaining({ enhancementLevel: 0, purchaseCount: 1 })]);
 
-    const cheaper = buildCandidate({ enhancedBid: 100_000 });
+    const cheaper = buildCandidate({ enhancedBid: 100_000, retainAllEnhancement: false });
     expect(cheaper.consumedEquipment).toEqual([expect.objectContaining({ id: 'enhanced-base', enhancementLevel: 7 })]);
 
     const retained = buildCandidate({ enhancedBid: null, retainAllEnhancement: true });
@@ -1381,28 +1184,11 @@ describe('skillingPlanner', () => {
 
   it('replans actions after an active temporary Buff expires', () => {
     const now = Date.parse('2026-01-01T00:00:00Z');
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
-      equipment: [],
-      totalBonusMultipliers: [0],
-      actions: [
-        action({
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-        }),
-      ],
-    };
+    const data = brewingData({
+      actions: [brewingAction()],
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-        inventory: {},
-        equipment: [],
+      profile: brewingProfile({
         buffsBySource: {
           personal: {
             [ACTION_TYPE_HRID]: [
@@ -1415,7 +1201,7 @@ describe('skillingPlanner', () => {
             ],
           },
         },
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable(),
@@ -1445,11 +1231,7 @@ describe('skillingPlanner', () => {
 
   it('keeps the whole-level recipe choice while reapplying stats after a Buff expires', () => {
     const now = Date.parse('2026-01-01T00:00:00Z');
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
-      equipment: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
       actions: [
         action({
           hrid: '/actions/brewing/buff_value',
@@ -1462,24 +1244,15 @@ describe('skillingPlanner', () => {
           rareDropTable: [],
           sortIndex: 1,
         }),
-        action({
+        brewingAction({
           hrid: '/actions/brewing/stable',
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
           inputItems: [{ itemHrid: '/items/stable_raw', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
           sortIndex: 2,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-        inventory: {},
-        equipment: [],
+      profile: brewingProfile({
         buffsBySource: {
           personal: {
             [ACTION_TYPE_HRID]: [
@@ -1492,7 +1265,7 @@ describe('skillingPlanner', () => {
             ],
           },
         },
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -1519,9 +1292,7 @@ describe('skillingPlanner', () => {
     const now = Date.parse('2026-01-01T00:00:00Z');
     const essenceToolHrid = '/items/essence_tool';
     const wisdomToolHrid = '/items/wisdom_tool';
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
+    const data = brewingData({
       equipment: [
         {
           hrid: essenceToolHrid,
@@ -1538,7 +1309,6 @@ describe('skillingPlanner', () => {
           noncombatEnhancementBonuses: {},
         },
       ],
-      totalBonusMultipliers: [0],
       actions: [
         action({
           baseTimeSeconds: 3_600,
@@ -1550,10 +1320,9 @@ describe('skillingPlanner', () => {
           rareDropTable: [],
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
+      profile: brewingProfile({
         inventory: { [essenceToolHrid]: 1, [wisdomToolHrid]: 1 },
         equipment: [
           { id: 'essence-tool', itemHrid: essenceToolHrid, enhancementLevel: 0, count: 1, isEquipped: false },
@@ -1571,7 +1340,7 @@ describe('skillingPlanner', () => {
             ],
           },
         },
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -1602,13 +1371,8 @@ describe('skillingPlanner', () => {
 
   it('magnifies drink effects and shortens duration with concentration', () => {
     const candidate = calculateSkillingActionCandidate({
-      action: action({
+      action: brewingAction({
         baseTimeSeconds: 600,
-        inputItems: [],
-        outputItems: [],
-        upgradeItemHrid: '',
-        essenceDropTable: [],
-        rareDropTable: [],
       }),
       skillHrid: SKILL_HRID,
       skillLevel: 1,
@@ -1634,15 +1398,7 @@ describe('skillingPlanner', () => {
 
   it('keeps full-level projections separate from a drink-window initial batch', () => {
     const candidate = calculateSkillingActionCandidate({
-      action: action({
-        baseTimeSeconds: 60,
-        experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-        inputItems: [],
-        outputItems: [],
-        upgradeItemHrid: '',
-        essenceDropTable: [],
-        rareDropTable: [],
-      }),
+      action: brewingAction(),
       skillHrid: SKILL_HRID,
       skillLevel: 1,
       experienceNeeded: 1_000,
@@ -1695,28 +1451,12 @@ describe('skillingPlanner', () => {
         },
       ],
     };
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const data = brewingData({
       drinks: [wisdomTea, efficiencyTea],
-      equipment: [],
-      totalBonusMultipliers: [0],
-      actions: [
-        action({
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-        }),
-      ],
-    };
+      actions: [brewingAction()],
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-        inventory: {},
-        equipment: [],
+      profile: brewingProfile({
         drinkSlotsByActionType: {
           [ACTION_TYPE_HRID]: [
             {
@@ -1737,7 +1477,7 @@ describe('skillingPlanner', () => {
             ],
           },
         },
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -1793,10 +1533,10 @@ describe('skillingPlanner', () => {
             experienceGain: { skillHrid, value: 10 },
             inputItems: [],
             outputItems: [],
-            dropTable: [],
             upgradeItemHrid: '',
             essenceDropTable: [],
             rareDropTable: [],
+            dropTable: [],
           }),
         ],
       },
@@ -1811,43 +1551,13 @@ describe('skillingPlanner', () => {
   });
 
   it('reuses remaining drink duration across level boundaries', () => {
-    const speedDrink = {
-      hrid: '/items/speed_drink',
-      sortIndex: 1,
-      durationSeconds: 300,
-      usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-      buffs: [
-        {
-          uniqueHrid: '/buff_uniques/speed_drink',
-          typeHrid: '/buff_types/action_speed',
-          flatBoost: 1,
-        },
-      ],
-    };
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const speedDrink = makeSpeedDrink();
+    const data = brewingData({
       drinks: [speedDrink],
-      equipment: [],
-      totalBonusMultipliers: [0],
-      actions: [
-        action({
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-        }),
-      ],
-    };
+      actions: [brewingAction()],
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile(),
       skillHrid: SKILL_HRID,
       targetLevel: 3,
       priceTable: priceTable({ '/items/speed_drink': { ask: 0, bid: 0, vendor: 0 } }),
@@ -1860,28 +1570,11 @@ describe('skillingPlanner', () => {
   });
 
   it('charges one new drink when the final action starts before its first expiration', () => {
-    const wisdomDrink = {
-      hrid: '/items/wisdom_drink',
-      sortIndex: 1,
-      durationSeconds: 300,
-      usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-      buffs: [
-        {
-          uniqueHrid: '/buff_uniques/wisdom_drink',
-          typeHrid: '/buff_types/wisdom',
-          flatBoost: 1,
-        },
-      ],
-    };
+    const wisdomDrink = makeWisdomDrink();
     const candidate = calculateSkillingActionCandidate({
-      action: action({
+      action: brewingAction({
         baseTimeSeconds: 70,
-        experienceGain: { skillHrid: SKILL_HRID, value: 10 },
         inputItems: [{ itemHrid: '/items/raw', count: 1 }],
-        outputItems: [],
-        upgradeItemHrid: '',
-        essenceDropTable: [],
-        rareDropTable: [],
       }),
       skillHrid: SKILL_HRID,
       skillLevel: 1,
@@ -1902,14 +1595,8 @@ describe('skillingPlanner', () => {
 
   it('excludes selected drink purchases from material purchase cost', () => {
     const candidate = calculateSkillingActionCandidate({
-      action: action({
-        baseTimeSeconds: 60,
-        experienceGain: { skillHrid: SKILL_HRID, value: 10 },
+      action: brewingAction({
         inputItems: [{ itemHrid: '/items/raw', count: 1 }],
-        outputItems: [],
-        upgradeItemHrid: '',
-        essenceDropTable: [],
-        rareDropTable: [],
       }),
       skillHrid: SKILL_HRID,
       skillLevel: 1,
@@ -1937,14 +1624,8 @@ describe('skillingPlanner', () => {
 
   it('only excludes the consumed drink share when an item is also a recipe material', () => {
     const candidate = calculateSkillingActionCandidate({
-      action: action({
-        baseTimeSeconds: 60,
-        experienceGain: { skillHrid: SKILL_HRID, value: 10 },
+      action: brewingAction({
         inputItems: [{ itemHrid: '/items/brewing_tea', count: 2 }],
-        outputItems: [],
-        upgradeItemHrid: '',
-        essenceDropTable: [],
-        rareDropTable: [],
       }),
       skillHrid: SKILL_HRID,
       skillLevel: 1,
@@ -1980,14 +1661,8 @@ describe('skillingPlanner', () => {
 
   it("renews drinks on action starts and preserves the last drink's remaining time", () => {
     const candidate = calculateSkillingActionCandidate({
-      action: action({
+      action: brewingAction({
         baseTimeSeconds: 70,
-        experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-        inputItems: [],
-        outputItems: [],
-        upgradeItemHrid: '',
-        essenceDropTable: [],
-        rareDropTable: [],
       }),
       skillHrid: SKILL_HRID,
       skillLevel: 1,
@@ -2019,15 +1694,8 @@ describe('skillingPlanner', () => {
       buffs: [],
     };
     const firstCandidate = calculateSkillingActionCandidate({
-      action: action({
+      action: brewingAction({
         hrid: '/actions/brewing/first',
-        baseTimeSeconds: 60,
-        experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-        inputItems: [],
-        outputItems: [],
-        upgradeItemHrid: '',
-        essenceDropTable: [],
-        rareDropTable: [],
       }),
       skillHrid: SKILL_HRID,
       skillLevel: 1,
@@ -2038,15 +1706,8 @@ describe('skillingPlanner', () => {
       priceTable: priceTable({ '/items/wisdom_drink': { ask: 0, bid: 0, vendor: 0 } }),
     });
     const secondCandidate = calculateSkillingActionCandidate({
-      action: action({
+      action: brewingAction({
         hrid: '/actions/brewing/second',
-        baseTimeSeconds: 60,
-        experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-        inputItems: [],
-        outputItems: [],
-        upgradeItemHrid: '',
-        essenceDropTable: [],
-        rareDropTable: [],
       }),
       skillHrid: SKILL_HRID,
       skillLevel: 1,
@@ -2142,47 +1803,21 @@ describe('skillingPlanner', () => {
   });
 
   it('keeps a cheaper no-drink tail inside the same displayed recipe stage', () => {
-    const wisdomDrink = {
-      hrid: '/items/wisdom_drink',
-      sortIndex: 1,
-      durationSeconds: 300,
-      usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-      buffs: [
-        {
-          uniqueHrid: '/buff_uniques/wisdom_drink',
-          typeHrid: '/buff_types/wisdom',
-          flatBoost: 1,
-        },
-      ],
-    };
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const wisdomDrink = makeWisdomDrink();
+    const data = brewingData({
       drinks: [wisdomDrink],
-      equipment: [],
-      totalBonusMultipliers: [0],
       actions: [
-        action({
-          levelRequirement: { skillHrid: SKILL_HRID, level: 9 },
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
+        brewingAction({
+          level: 9,
           inputItems: [{ itemHrid: '/items/raw', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: {
-          [SKILL_HRID]: { level: 9, experience: 641 },
-          '/skills/total_level': { level: 9 },
-        },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile({
+        level: 9,
+        experience: 641,
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 10,
       priceTable: priceTable({
@@ -2202,15 +1837,10 @@ describe('skillingPlanner', () => {
     expect(result.segments[0].phases.at(-1).drinks).toEqual([]);
 
     const multiLevelResult = planSkillingSkill({
-      profile: {
-        skills: {
-          [SKILL_HRID]: { level: 9, experience: 641 },
-          '/skills/total_level': { level: 9 },
-        },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile({
+        level: 9,
+        experience: 641,
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 11,
       priceTable: priceTable({
@@ -2232,56 +1862,24 @@ describe('skillingPlanner', () => {
   });
 
   it('chooses one recipe for the whole level instead of switching only for the tail', () => {
-    const wisdomDrink = {
-      hrid: '/items/wisdom_drink',
-      sortIndex: 1,
-      durationSeconds: 300,
-      usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-      buffs: [
-        {
-          uniqueHrid: '/buff_uniques/wisdom_drink',
-          typeHrid: '/buff_types/wisdom',
-          flatBoost: 1,
-        },
-      ],
-    };
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const wisdomDrink = makeWisdomDrink();
+    const data = brewingData({
       drinks: [wisdomDrink],
-      equipment: [],
-      totalBonusMultipliers: [0],
       actions: [
-        action({
+        brewingAction({
           hrid: '/actions/brewing/steady',
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 1 },
+          xp: 1,
           inputItems: [{ itemHrid: '/items/steady_material', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-          sortIndex: 1,
         }),
-        action({
+        brewingAction({
           hrid: '/actions/brewing/burst',
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
           inputItems: [{ itemHrid: '/items/burst_material', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
           sortIndex: 2,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile(),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -2307,21 +1905,8 @@ describe('skillingPlanner', () => {
 
   it('allows legitimate levels with more drink cycles than the fixed safety floor', () => {
     const loopItemHrid = '/items/loop_tool';
-    const speedDrink = {
-      hrid: '/items/speed_drink',
-      sortIndex: 1,
-      durationSeconds: 300,
-      usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-      buffs: [
-        {
-          uniqueHrid: '/buff_uniques/speed_drink',
-          typeHrid: '/buff_types/action_speed',
-          flatBoost: 1,
-        },
-      ],
-    };
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const speedDrink = makeSpeedDrink();
+    const data = brewingData({
       drinks: [speedDrink],
       equipment: [
         {
@@ -2333,26 +1918,19 @@ describe('skillingPlanner', () => {
         },
       ],
       equipmentItemHrids: [loopItemHrid],
-      totalBonusMultipliers: [0],
       actions: [
-        action({
-          levelRequirement: { skillHrid: SKILL_HRID, level: 27 },
+        brewingAction({
+          level: 27,
           baseTimeSeconds: 600,
-          experienceGain: { skillHrid: SKILL_HRID, value: 1 },
-          inputItems: [],
+          xp: 1,
           outputItems: [{ itemHrid: loopItemHrid, count: 1 }],
           upgradeItemHrid: loopItemHrid,
-          essenceDropTable: [],
-          rareDropTable: [],
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: {
-          [SKILL_HRID]: { level: 27, experience: levelExperienceTable[27] },
-          '/skills/total_level': { level: 27 },
-        },
+      profile: brewingProfile({
+        level: 27,
         inventory: { [loopItemHrid]: 1 },
         equipment: [
           {
@@ -2363,8 +1941,7 @@ describe('skillingPlanner', () => {
             isEquipped: false,
           },
         ],
-        buffsBySource: {},
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 28,
       priceTable: priceTable({
@@ -2390,56 +1967,24 @@ describe('skillingPlanner', () => {
   });
 
   it('ranks recipes by simulated whole-level totals instead of the first drink window', () => {
-    const wisdomDrink = {
-      hrid: '/items/wisdom_drink',
-      sortIndex: 1,
-      durationSeconds: 300,
-      usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-      buffs: [
-        {
-          uniqueHrid: '/buff_uniques/wisdom_drink',
-          typeHrid: '/buff_types/wisdom',
-          flatBoost: 1,
-        },
-      ],
-    };
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const wisdomDrink = makeWisdomDrink();
+    const data = brewingData({
       drinks: [wisdomDrink],
-      equipment: [],
-      totalBonusMultipliers: [0],
       actions: [
-        action({
+        brewingAction({
           hrid: '/actions/brewing/steady',
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 1 },
+          xp: 1,
           inputItems: [{ itemHrid: '/items/steady_material', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-          sortIndex: 1,
         }),
-        action({
+        brewingAction({
           hrid: '/actions/brewing/burst',
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
           inputItems: [{ itemHrid: '/items/burst_material', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
           sortIndex: 2,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile(),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -2469,48 +2014,19 @@ describe('skillingPlanner', () => {
   });
 
   it('keeps the final drink state when adjacent cycles merge into one segment', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [
-        {
-          hrid: '/items/wisdom_drink',
-          sortIndex: 1,
-          durationSeconds: 300,
-          usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-          buffs: [
-            {
-              uniqueHrid: '/buff_uniques/wisdom_drink',
-              typeHrid: '/buff_types/wisdom',
-              flatBoost: 1,
-            },
-          ],
-        },
-      ],
-      equipment: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
+      drinks: [makeWisdomDrink()],
       actions: [
-        action({
-          levelRequirement: { skillHrid: SKILL_HRID, level: 9 },
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
+        brewingAction({
+          level: 9,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: {
-          [SKILL_HRID]: { level: 9, experience: 641 },
-          '/skills/total_level': { level: 9 },
-        },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile({
+        level: 9,
+        experience: 641,
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 10,
       priceTable: priceTable({
@@ -2525,47 +2041,20 @@ describe('skillingPlanner', () => {
   });
 
   it('batches repeated full drink cycles within a long level', () => {
-    const wisdomDrink = {
-      hrid: '/items/wisdom_drink',
-      sortIndex: 1,
-      durationSeconds: 300,
-      usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-      buffs: [
-        {
-          uniqueHrid: '/buff_uniques/wisdom_drink',
-          typeHrid: '/buff_types/wisdom',
-          flatBoost: 1,
-        },
-      ],
-    };
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const wisdomDrink = makeWisdomDrink();
+    const data = brewingData({
       drinks: [wisdomDrink],
-      equipment: [],
-      totalBonusMultipliers: [0],
       actions: [
-        action({
-          levelRequirement: { skillHrid: SKILL_HRID, level: 50 },
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 1 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
+        brewingAction({
+          level: 50,
+          xp: 1,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: {
-          [SKILL_HRID]: { level: 50, experience: levelExperienceTable[50] },
-          '/skills/total_level': { level: 50 },
-        },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile({
+        level: 50,
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 51,
       priceTable: priceTable({
@@ -2597,8 +2086,7 @@ describe('skillingPlanner', () => {
       ],
     }));
     const pouchHrid = '/items/three_drink_pouch';
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const data = brewingData({
       drinks,
       equipment: [
         {
@@ -2610,26 +2098,16 @@ describe('skillingPlanner', () => {
           noncombatEnhancementBonuses: {},
         },
       ],
-      totalBonusMultipliers: [0],
       actions: [
-        action({
-          levelRequirement: { skillHrid: SKILL_HRID, level: 199 },
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 1 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
+        brewingAction({
+          level: 199,
+          xp: 1,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: {
-          [SKILL_HRID]: { level: 199, experience: levelExperienceTable[199] },
-          '/skills/total_level': { level: 199 },
-        },
+      profile: brewingProfile({
+        level: 199,
         inventory: { [pouchHrid]: 1 },
         equipment: [
           {
@@ -2640,8 +2118,7 @@ describe('skillingPlanner', () => {
             isEquipped: false,
           },
         ],
-        buffsBySource: {},
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 200,
       priceTable: priceTable(
@@ -2676,8 +2153,7 @@ describe('skillingPlanner', () => {
     }));
     const pouchHrid = '/items/three_drink_pouch';
     const expensiveDrinkHrid = drinks[2].hrid;
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const data = brewingData({
       drinks,
       equipment: [
         {
@@ -2689,26 +2165,16 @@ describe('skillingPlanner', () => {
           noncombatEnhancementBonuses: {},
         },
       ],
-      totalBonusMultipliers: [0],
       actions: [
-        action({
-          levelRequirement: { skillHrid: SKILL_HRID, level: 50 },
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
+        brewingAction({
+          level: 50,
           inputItems: [{ itemHrid: '/items/raw', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: {
-          [SKILL_HRID]: { level: 50, experience: levelExperienceTable[50] },
-          '/skills/total_level': { level: 50 },
-        },
+      profile: brewingProfile({
+        level: 50,
         inventory: { [pouchHrid]: 1, [expensiveDrinkHrid]: 1 },
         equipment: [
           {
@@ -2719,8 +2185,7 @@ describe('skillingPlanner', () => {
             isEquipped: false,
           },
         ],
-        buffsBySource: {},
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 51,
       priceTable: priceTable(
@@ -2757,8 +2222,7 @@ describe('skillingPlanner', () => {
     }));
     const pouchHrid = '/items/three_drink_pouch';
     const expensiveDrinkHrid = drinks[0].hrid;
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const data = brewingData({
       drinks,
       equipment: [
         {
@@ -2770,26 +2234,15 @@ describe('skillingPlanner', () => {
           noncombatEnhancementBonuses: {},
         },
       ],
-      totalBonusMultipliers: [0],
       actions: [
-        action({
-          levelRequirement: { skillHrid: SKILL_HRID, level: 50 },
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
+        brewingAction({
+          level: 50,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: {
-          [SKILL_HRID]: { level: 50, experience: levelExperienceTable[50] },
-          '/skills/total_level': { level: 50 },
-        },
+      profile: brewingProfile({
+        level: 50,
         inventory: { [pouchHrid]: 1, [expensiveDrinkHrid]: 2 },
         equipment: [
           {
@@ -2800,8 +2253,7 @@ describe('skillingPlanner', () => {
             isEquipped: false,
           },
         ],
-        buffsBySource: {},
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 51,
       priceTable: priceTable(
@@ -2827,48 +2279,20 @@ describe('skillingPlanner', () => {
   });
 
   it('replans when owned drinks run out instead of batching into purchases', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [
-        {
-          hrid: '/items/wisdom_drink',
-          sortIndex: 1,
-          durationSeconds: 300,
-          usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-          buffs: [
-            {
-              uniqueHrid: '/buff_uniques/wisdom_drink',
-              typeHrid: '/buff_types/wisdom',
-              flatBoost: 1,
-            },
-          ],
-        },
-      ],
-      equipment: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
+      drinks: [makeWisdomDrink()],
       actions: [
-        action({
-          levelRequirement: { skillHrid: SKILL_HRID, level: 50 },
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
+        brewingAction({
+          level: 50,
           inputItems: [{ itemHrid: '/items/raw', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: {
-          [SKILL_HRID]: { level: 50, experience: levelExperienceTable[50] },
-          '/skills/total_level': { level: 50 },
-        },
+      profile: brewingProfile({
+        level: 50,
         inventory: { '/items/wisdom_drink': 95 },
-        equipment: [],
-        buffsBySource: {},
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 51,
       priceTable: priceTable({
@@ -2893,25 +2317,8 @@ describe('skillingPlanner', () => {
 
   it('does not use same-item outputs as batch-start inventory', () => {
     const essenceHrid = '/items/test_essence';
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [
-        {
-          hrid: '/items/wisdom_drink',
-          sortIndex: 1,
-          durationSeconds: 300,
-          usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-          buffs: [
-            {
-              uniqueHrid: '/buff_uniques/wisdom_drink',
-              typeHrid: '/buff_types/wisdom',
-              flatBoost: 1,
-            },
-          ],
-        },
-      ],
-      equipment: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
+      drinks: [makeWisdomDrink()],
       actions: [
         action({
           levelRequirement: { skillHrid: SKILL_HRID, level: 9 },
@@ -2924,17 +2331,13 @@ describe('skillingPlanner', () => {
           rareDropTable: [],
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: {
-          [SKILL_HRID]: { level: 9, experience: 761 },
-          '/skills/total_level': { level: 9 },
-        },
+      profile: brewingProfile({
+        level: 9,
+        experience: 761,
         inventory: { [essenceHrid]: 14 },
-        equipment: [],
-        buffsBySource: {},
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 10,
       priceTable: priceTable({
@@ -2952,25 +2355,8 @@ describe('skillingPlanner', () => {
   it('batches a stable mix of reused outputs and purchases', () => {
     const essenceHrid = '/items/test_essence';
     let progressCalls = 0;
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [
-        {
-          hrid: '/items/wisdom_drink',
-          sortIndex: 1,
-          durationSeconds: 300,
-          usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-          buffs: [
-            {
-              uniqueHrid: '/buff_uniques/wisdom_drink',
-              typeHrid: '/buff_types/wisdom',
-              flatBoost: 1,
-            },
-          ],
-        },
-      ],
-      equipment: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
+      drinks: [makeWisdomDrink()],
       actions: [
         action({
           levelRequirement: { skillHrid: SKILL_HRID, level: 199 },
@@ -2983,17 +2369,11 @@ describe('skillingPlanner', () => {
           rareDropTable: [],
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: {
-          [SKILL_HRID]: { level: 199, experience: levelExperienceTable[199] },
-          '/skills/total_level': { level: 199 },
-        },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile({
+        level: 199,
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 200,
       priceTable: priceTable({
@@ -3013,46 +2393,18 @@ describe('skillingPlanner', () => {
   it('batches full cycles up to a non-aligned external Buff expiration', () => {
     const now = Date.parse('2026-01-01T00:00:00Z');
     let progressCalls = 0;
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [
-        {
-          hrid: '/items/wisdom_drink',
-          sortIndex: 1,
-          durationSeconds: 300,
-          usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-          buffs: [
-            {
-              uniqueHrid: '/buff_uniques/wisdom_drink',
-              typeHrid: '/buff_types/wisdom',
-              flatBoost: 1,
-            },
-          ],
-        },
-      ],
-      equipment: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
+      drinks: [makeWisdomDrink()],
       actions: [
-        action({
-          levelRequirement: { skillHrid: SKILL_HRID, level: 199 },
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 1 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
+        brewingAction({
+          level: 199,
+          xp: 1,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: {
-          [SKILL_HRID]: { level: 199, experience: levelExperienceTable[199] },
-          '/skills/total_level': { level: 199 },
-        },
-        inventory: {},
-        equipment: [],
+      profile: brewingProfile({
+        level: 199,
         buffsBySource: {
           house: {
             [ACTION_TYPE_HRID]: [
@@ -3065,7 +2417,7 @@ describe('skillingPlanner', () => {
             ],
           },
         },
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 200,
       priceTable: priceTable({
@@ -3084,36 +2436,8 @@ describe('skillingPlanner', () => {
   });
 
   it('keeps an active drink when a later level adds a non-conflicting drink slot', () => {
-    const drinks = [
-      {
-        hrid: '/items/speed_drink',
-        sortIndex: 1,
-        durationSeconds: 300,
-        usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-        buffs: [
-          {
-            uniqueHrid: '/buff_uniques/speed_drink',
-            typeHrid: '/buff_types/action_speed',
-            flatBoost: 1,
-          },
-        ],
-      },
-      {
-        hrid: '/items/wisdom_drink',
-        sortIndex: 2,
-        durationSeconds: 300,
-        usableInActionTypeMap: { [ACTION_TYPE_HRID]: true },
-        buffs: [
-          {
-            uniqueHrid: '/buff_uniques/wisdom_drink',
-            typeHrid: '/buff_types/wisdom',
-            flatBoost: 1,
-          },
-        ],
-      },
-    ];
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const drinks = [makeSpeedDrink(), makeWisdomDrink(2)];
+    const data = brewingData({
       drinks,
       equipment: [
         {
@@ -3125,22 +2449,10 @@ describe('skillingPlanner', () => {
           noncombatEnhancementBonuses: {},
         },
       ],
-      totalBonusMultipliers: [0],
-      actions: [
-        action({
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-        }),
-      ],
-    };
+      actions: [brewingAction()],
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
+      profile: brewingProfile({
         inventory: { '/items/level_two_pouch': 1 },
         equipment: [
           {
@@ -3151,8 +2463,7 @@ describe('skillingPlanner', () => {
             isEquipped: false,
           },
         ],
-        buffsBySource: {},
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 3,
       priceTable: priceTable({
@@ -3178,30 +2489,18 @@ describe('skillingPlanner', () => {
   });
 
   it('returns partial totals when a later level is blocked by a missing ask', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
-      equipment: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
       actions: [
-        action({
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
+        brewingAction({
+          xp: 33,
           inputItems: [{ itemHrid: '/items/raw', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
+      profile: brewingProfile({
         inventory: { '/items/raw': 1 },
-        equipment: [],
-        buffsBySource: {},
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 3,
       priceTable: priceTable({ '/items/raw': { ask: -1, bid: 10, vendor: 0 } }),
@@ -3226,41 +2525,24 @@ describe('skillingPlanner', () => {
   });
 
   it('does not report missing prices from unselected candidates', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
-      equipment: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
       actions: [
-        action({
+        brewingAction({
+          baseTimeSeconds: 2,
           hrid: '/actions/brewing/available',
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-          sortIndex: 1,
+          xp: 33,
         }),
-        action({
+        brewingAction({
+          baseTimeSeconds: 2,
           hrid: '/actions/brewing/missing',
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
+          xp: 33,
           inputItems: [{ itemHrid: '/items/missing', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
           sortIndex: 2,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile(),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({ '/items/missing': { ask: -1, bid: 0, vendor: 0 } }),
@@ -3273,39 +2555,27 @@ describe('skillingPlanner', () => {
   });
 
   it('replans after leveling and reuses produced upgrade items', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const data = brewingData({
       actionTypeHrids: [ACTION_TYPE_HRID],
-      equipment: [],
-      drinks: [],
-      totalBonusMultipliers: [0],
       actions: [
-        action({
+        brewingAction({
           hrid: '/actions/brewing/base',
-          levelRequirement: { skillHrid: SKILL_HRID, level: 1 },
+          level: 1,
           baseTimeSeconds: 10,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
           inputItems: [{ itemHrid: '/items/raw', count: 1 }],
           outputItems: [{ itemHrid: '/items/intermediate', count: 1 }],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-          sortIndex: 1,
         }),
-        action({
+        brewingAction({
           hrid: '/actions/brewing/upgrade',
-          levelRequirement: { skillHrid: SKILL_HRID, level: 2 },
+          level: 2,
           baseTimeSeconds: 10,
-          experienceGain: { skillHrid: SKILL_HRID, value: 20 },
-          inputItems: [],
+          xp: 20,
           outputItems: [{ itemHrid: '/items/final', count: 1 }],
           upgradeItemHrid: '/items/intermediate',
-          essenceDropTable: [],
-          rareDropTable: [],
           sortIndex: 2,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
       profile: {
         skills: {
@@ -3335,24 +2605,16 @@ describe('skillingPlanner', () => {
   });
 
   it('carries cross-level experience, depletes inventory, and merges a stable route', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
-      equipment: [],
-      drinks: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
       actions: [
-        action({
+        brewingAction({
           hrid: '/actions/brewing/stable',
           baseTimeSeconds: 10,
-          experienceGain: { skillHrid: SKILL_HRID, value: 40 },
+          xp: 40,
           inputItems: [{ itemHrid: '/items/raw', count: 1 }],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
       profile: {
         skills: {
@@ -3380,10 +2642,7 @@ describe('skillingPlanner', () => {
   });
 
   it('rechecks skill and total-level equipment requirements after leveling', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
       equipment: [
         {
           hrid: '/items/unlocked_tool',
@@ -3397,18 +2656,11 @@ describe('skillingPlanner', () => {
         },
       ],
       actions: [
-        action({
+        brewingAction({
           hrid: '/actions/brewing/leveling',
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
       profile: {
         skills: {
@@ -3444,10 +2696,8 @@ describe('skillingPlanner', () => {
         },
       ],
     }));
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const data = brewingData({
       drinks,
-      totalBonusMultipliers: [0],
       equipment: [
         {
           hrid: '/items/test_pouch',
@@ -3458,25 +2708,13 @@ describe('skillingPlanner', () => {
           noncombatEnhancementBonuses: {},
         },
       ],
-      actions: [
-        action({
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-        }),
-      ],
-    };
+      actions: [brewingAction()],
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
+      profile: brewingProfile({
         inventory: { '/items/test_pouch': 1 },
         equipment: [{ id: 'pouch', itemHrid: '/items/test_pouch', enhancementLevel: 0, isEquipped: false }],
-        buffsBySource: {},
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -3517,10 +2755,8 @@ describe('skillingPlanner', () => {
         buffs: [{ uniqueHrid: '/buff_uniques/speed_tea', typeHrid: '/buff_types/action_speed', flatBoost: 0.2 }],
       },
     ];
-    const data = {
-      skillHrids: [SKILL_HRID],
+    const data = brewingData({
       drinks,
-      totalBonusMultipliers: [0],
       equipment: [
         {
           hrid: '/items/test_pouch',
@@ -3531,25 +2767,13 @@ describe('skillingPlanner', () => {
           noncombatEnhancementBonuses: {},
         },
       ],
-      actions: [
-        action({
-          baseTimeSeconds: 60,
-          experienceGain: { skillHrid: SKILL_HRID, value: 10 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-        }),
-      ],
-    };
+      actions: [brewingAction()],
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
+      profile: brewingProfile({
         inventory: { '/items/test_pouch': 1 },
         equipment: [{ id: 'pouch', itemHrid: '/items/test_pouch', enhancementLevel: 0, isEquipped: false }],
-        buffsBySource: {},
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -3568,10 +2792,7 @@ describe('skillingPlanner', () => {
   });
 
   it('retains an unequipped loadout when the equipment can be consumed by the recipe', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
       equipment: [
         {
           hrid: '/items/material_pouch',
@@ -3583,23 +2804,19 @@ describe('skillingPlanner', () => {
         },
       ],
       actions: [
-        action({
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
-          inputItems: [],
+        brewingAction({
+          baseTimeSeconds: 2,
+          xp: 33,
           outputItems: [{ itemHrid: '/items/upgraded_pouch', count: 1 }],
           upgradeItemHrid: '/items/material_pouch',
-          essenceDropTable: [],
-          rareDropTable: [],
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
+      profile: brewingProfile({
         inventory: { '/items/material_pouch': 1 },
         equipment: [{ id: 'pouch', itemHrid: '/items/material_pouch', enhancementLevel: 0, isEquipped: false }],
-        buffsBySource: {},
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -3615,10 +2832,7 @@ describe('skillingPlanner', () => {
   });
 
   it('can unequip and consume the currently worn upgrade item', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
       equipment: [
         {
           hrid: '/items/worn_pouch',
@@ -3631,20 +2845,16 @@ describe('skillingPlanner', () => {
       ],
       equipmentItemHrids: ['/items/worn_pouch', '/items/upgraded_pouch'],
       actions: [
-        action({
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
-          inputItems: [],
+        brewingAction({
+          baseTimeSeconds: 2,
+          xp: 33,
           outputItems: [{ itemHrid: '/items/upgraded_pouch', count: 1 }],
           upgradeItemHrid: '/items/worn_pouch',
-          essenceDropTable: [],
-          rareDropTable: [],
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-        inventory: {},
+      profile: brewingProfile({
         equipment: [
           {
             id: 'worn',
@@ -3655,8 +2865,7 @@ describe('skillingPlanner', () => {
             isEquipped: true,
           },
         ],
-        buffsBySource: {},
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 2,
       priceTable: priceTable({
@@ -3673,10 +2882,7 @@ describe('skillingPlanner', () => {
   });
 
   it('equips skilling gear produced by an earlier level', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
       equipment: [
         {
           hrid: '/items/produced_charm',
@@ -3689,37 +2895,24 @@ describe('skillingPlanner', () => {
       ],
       equipmentItemHrids: ['/items/produced_charm'],
       actions: [
-        action({
+        brewingAction({
+          baseTimeSeconds: 2,
           hrid: '/actions/brewing/make_charm',
-          levelRequirement: { skillHrid: SKILL_HRID, level: 1 },
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
-          inputItems: [],
+          level: 1,
+          xp: 33,
           outputItems: [{ itemHrid: '/items/produced_charm', count: 1 }],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
-          sortIndex: 1,
         }),
-        action({
+        brewingAction({
+          baseTimeSeconds: 2,
           hrid: '/actions/brewing/train',
-          levelRequirement: { skillHrid: SKILL_HRID, level: 2 },
-          experienceGain: { skillHrid: SKILL_HRID, value: 43 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
+          level: 2,
+          xp: 43,
           sortIndex: 2,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
-        inventory: {},
-        equipment: [],
-        buffsBySource: {},
-      },
+      profile: brewingProfile(),
       skillHrid: SKILL_HRID,
       targetLevel: 3,
       priceTable: priceTable({
@@ -3738,14 +2931,12 @@ describe('skillingPlanner', () => {
 
   it('preserves enhancement and uses enhanced quotes for retained upgrade outputs', () => {
     const candidate = calculateSkillingActionCandidate({
-      action: action({
-        experienceGain: { skillHrid: SKILL_HRID, value: 33 },
-        inputItems: [],
+      action: brewingAction({
+        baseTimeSeconds: 2,
+        xp: 33,
         outputItems: [{ itemHrid: '/items/refined_cape', count: 1 }],
         upgradeItemHrid: '/items/base_cape',
         retainAllEnhancement: true,
-        essenceDropTable: [],
-        rareDropTable: [],
       }),
       skillHrid: SKILL_HRID,
       skillLevel: 1,
@@ -3785,10 +2976,7 @@ describe('skillingPlanner', () => {
   });
 
   it('does not re-equip an inventory item consumed by an earlier level', () => {
-    const data = {
-      skillHrids: [SKILL_HRID],
-      drinks: [],
-      totalBonusMultipliers: [0],
+    const data = brewingData({
       equipment: [
         {
           hrid: '/items/consumed_charm',
@@ -3800,37 +2988,27 @@ describe('skillingPlanner', () => {
         },
       ],
       actions: [
-        action({
+        brewingAction({
+          baseTimeSeconds: 2,
           hrid: '/actions/brewing/consume_charm',
-          levelRequirement: { skillHrid: SKILL_HRID, level: 1 },
-          experienceGain: { skillHrid: SKILL_HRID, value: 33 },
-          inputItems: [],
-          outputItems: [],
+          level: 1,
+          xp: 33,
           upgradeItemHrid: '/items/consumed_charm',
-          essenceDropTable: [],
-          rareDropTable: [],
-          sortIndex: 1,
         }),
-        action({
+        brewingAction({
+          baseTimeSeconds: 2,
           hrid: '/actions/brewing/after_consumption',
-          levelRequirement: { skillHrid: SKILL_HRID, level: 2 },
-          experienceGain: { skillHrid: SKILL_HRID, value: 43 },
-          inputItems: [],
-          outputItems: [],
-          upgradeItemHrid: '',
-          essenceDropTable: [],
-          rareDropTable: [],
+          level: 2,
+          xp: 43,
           sortIndex: 2,
         }),
       ],
-    };
+    });
     const result = planSkillingSkill({
-      profile: {
-        skills: { [SKILL_HRID]: { level: 1, experience: 0 }, '/skills/total_level': { level: 1 } },
+      profile: brewingProfile({
         inventory: { '/items/consumed_charm': 1 },
         equipment: [{ id: 'charm', itemHrid: '/items/consumed_charm', enhancementLevel: 0, isEquipped: false }],
-        buffsBySource: {},
-      },
+      }),
       skillHrid: SKILL_HRID,
       targetLevel: 3,
       priceTable: priceTable({

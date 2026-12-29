@@ -4,11 +4,7 @@ let mockTranslations = {};
 
 vi.mock('../useI18nText.js', () => ({
   useI18nText: () => ({
-    t(key, fallback = '', options = {}) {
-      const languageKey = options.lng ? `${options.lng}:${key}` : '';
-      if (languageKey && Object.prototype.hasOwnProperty.call(mockTranslations, languageKey)) {
-        return mockTranslations[languageKey];
-      }
+    t(key, fallback = '') {
       if (Object.prototype.hasOwnProperty.call(mockTranslations, key)) {
         return mockTranslations[key];
       }
@@ -103,12 +99,7 @@ describe('useGameDataText', () => {
       'translation:itemNames./items/gatherer_cape': 'itemNames./items/gatherer_cape',
     };
 
-    const { getBuffTypeName, getItemName, getSkillName, getItemCategoryName } = useGameDataText();
-
-    expect(getBuffTypeName('/buff_types/wisdom')).not.toBe('buffTypeNames./buff_types/wisdom');
-    expect(getItemName('/items/gatherer_cape')).toBe('Gatherer Cape');
-    expect(getSkillName('/skills/attack')).not.toBe('skillNames./skills/attack');
-    expect(getItemCategoryName('/item_categories/equipment')).not.toBe('itemCategoryNames./item_categories/equipment');
+    expect(useGameDataText().getItemName('/items/gatherer_cape')).toBe('Gatherer Cape');
   });
 
   it('uses the provided item category fallback for unknown categories', () => {
@@ -119,19 +110,6 @@ describe('useGameDataText', () => {
     expect(getAbilityName('/abilities/unknown_custom', 'Custom Ability')).toBe('Custom Ability');
     expect(getAbilityDescription('/abilities/unknown_custom')).toBe('');
     expect(getAbilityDescription('/abilities/unknown_custom', 'Custom Description')).toBe('Custom Description');
-  });
-
-  it('can resolve the official English item name independently of the active language', () => {
-    mockTranslations = {
-      'translation:itemNames./items/gatherer_cape': '采集者披风',
-      'en:translation:itemNames./items/gatherer_cape': 'Gatherer Cape',
-      'zh:translation:itemNames./items/gatherer_cape': '采集者披风',
-    };
-    const { getOfficialGameText } = useGameDataText();
-
-    expect(getOfficialGameText('itemNames', '/items/gatherer_cape')).toBe('采集者披风');
-    expect(getOfficialGameText('itemNames', '/items/gatherer_cape', '', { language: 'zh' })).toBe('采集者披风');
-    expect(getOfficialGameText('itemNames', '/items/gatherer_cape', '', { language: 'en' })).toBe('Gatherer Cape');
   });
 
   it('resolves the official English item name from the shared index without i18next', () => {

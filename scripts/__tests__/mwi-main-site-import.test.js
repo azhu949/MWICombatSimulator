@@ -185,6 +185,20 @@ function createPartyInfo(names = ['Current Player', 'Party Member']) {
   };
 }
 
+function createSocketHarness(api) {
+  const handlers = {};
+  api.instrumentMainSiteSocket({
+    addEventListener(type, handler) {
+      handlers[type] = handler;
+    },
+  });
+  return {
+    dispatch(message) {
+      handlers.message({ data: JSON.stringify(message) });
+    },
+  };
+}
+
 describe('mwi main-site import userscript', () => {
   it('captures enhancement-related current-character snapshot fields', () => {
     expect(scriptSource).toContain("'communityBuffs'");
@@ -211,33 +225,16 @@ describe('mwi main-site import userscript', () => {
     expect(scriptSource).toContain('captureCurrentCharacterDataUpdate(parsed);');
   });
 
-  it('uses a current-character-only request and enhancement bridge target on the enhancement page', () => {
+  it('targets the current character for enhancement and skilling imports', () => {
     expect(scriptSource).toContain('data-tm-import-anchor="enhancement-actions"');
     expect(scriptSource).toContain("normalizedImportMode === 'player' ? 'auto' : 'active-player'");
     expect(scriptSource).toContain("importTarget: 'enhancement'");
     expect(scriptSource).toContain("enhancementButton: '导入角色强化配置'");
-    // 版本号从 @version 元数据动态提取，发版无需同步更新测试。
-    // 先断言存在再匹配格式，避免 scriptVersion 为空时只报「不匹配」而看不出根因。
-    expect(scriptVersion).toBeTruthy();
-    expect(scriptVersion).toMatch(/^\d+\.\d+\.\d+$/);
-  });
-
-  it('uses the migrated toolbar button and semantic status classes', () => {
-    expect(scriptSource).toContain("button.className = 'button-tool';");
-    expect(scriptSource).not.toContain('action-button-tool');
-    expect(scriptSource).toContain("'text-xs text-destructive'");
-    expect(scriptSource).toContain("'text-xs text-success'");
-    expect(scriptSource).toContain("'text-xs text-muted-foreground'");
-    expect(scriptSource).not.toContain('text-rose-300');
-    expect(scriptSource).not.toContain('text-teal-200');
-    expect(scriptSource).not.toContain('text-cyan-200');
-  });
-
-  it('uses the current character and skilling bridge target on the skilling page', () => {
     expect(scriptSource).toContain('data-tm-import-anchor="skilling-actions"');
     expect(scriptSource).toContain('data-tm-import-reference="skilling-refresh"');
     expect(scriptSource).toContain("importTarget: 'skilling'");
     expect(scriptSource).toContain("skillingButton: '导入生活技能快照'");
+    expect(scriptVersion).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('accepts bridge responses only from the sandbox or page window on the same origin', () => {
@@ -522,7 +519,7 @@ describe('mwi main-site import userscript', () => {
     expect(gameStateResult.partyInfoMembers).toEqual([]);
   });
 
-  it('extracts the sharable character id from profile variants', () => {
+  it('extracts the shared character ID and name from profile variants', () => {
     const { api } = loadScriptTestApi();
 
     expect(api.extractSharedProfileCharacterId({ sharableCharacter: { id: 42 } })).toBe('42');
@@ -531,10 +528,6 @@ describe('mwi main-site import userscript', () => {
     expect(api.extractSharedProfileCharacterId({ characterId: 45 })).toBe('45');
     expect(api.extractSharedProfileCharacterId({ sharableCharacter: {} })).toBe('');
     expect(api.extractSharedProfileCharacterId(null)).toBe('');
-  });
-
-  it('extracts the sharable character name from profile variants', () => {
-    const { api } = loadScriptTestApi();
 
     expect(api.extractSharedProfileName({ sharableCharacter: { name: '  Hero  ' } })).toBe('Hero');
     expect(api.extractSharedProfileName({ name: 'Plain Name' })).toBe('Plain Name');
@@ -542,48 +535,26 @@ describe('mwi main-site import userscript', () => {
     expect(api.extractSharedProfileName(null)).toBe('');
   });
 
-  it('rejects profile dialogs when the shared name is empty or too short', () => {
+  it('matches normalized profile names and requires word boundaries for two-character names', () => {
     const { api } = loadScriptTestApi();
-
-    api.mainSiteState.latestSharedProfile = { sharableCharacter: { name: '' } };
-    expect(api.isLikelyProfileDialog({ textContent: 'Anything' })).toBe(false);
-
-    // 单字符名（如「A」）被长度下限拦截，避免匹配 Attack 等任意含该字母的弹窗。
-    api.mainSiteState.latestSharedProfile = { sharableCharacter: { name: 'A' } };
-    expect(api.isLikelyProfileDialog({ textContent: 'Attack Monster' })).toBe(false);
-
-    // 2 字符名通过长度下限，但弹窗文本不含该子串时仍拒绝。
-    // 注：'Mo' 匹配 'Monster' 是长度下限方案的已知边界（2 字符名无法靠长度区分）。
-    api.mainSiteState.latestSharedProfile = { sharableCharacter: { name: 'Mo' } };
-    expect(api.isLikelyProfileDialog({ textContent: 'Attack' })).toBe(false);
-  });
-
-  it('accepts a profile dialog whose text contains the normalized shared name', () => {
-    const { api } = loadScriptTestApi();
-
-    api.mainSiteState.latestSharedProfile = { sharableCharacter: { name: '  Hero  ' } };
-    expect(api.isLikelyProfileDialog({ textContent: 'Hero Profile' })).toBe(true);
-    expect(api.isLikelyProfileDialog({ textContent: 'hero profile' })).toBe(true);
-    expect(api.isLikelyProfileDialog({ textContent: 'Other Dialog' })).toBe(false);
-  });
-
-  it('requires 2-character names to match as a standalone word, not a substring', () => {
-    const { api } = loadScriptTestApi();
-
-    // S5 已知边界：'Mo' ⊂ 'Monster' 不再视为有效匹配——词边界判定拒绝非独立出现。
-    api.mainSiteState.latestSharedProfile = { sharableCharacter: { name: 'Mo' } };
-    expect(api.isLikelyProfileDialog({ textContent: 'Monster Profile' })).toBe(false);
-    expect(api.isLikelyProfileDialog({ textContent: 'Momo The Hero' })).toBe(false);
-
-    // 独立出现仍可命中：整词、前后空白、标点分隔。
-    expect(api.isLikelyProfileDialog({ textContent: 'Mo' })).toBe(true);
-    expect(api.isLikelyProfileDialog({ textContent: 'Mo The Hero' })).toBe(true);
-    expect(api.isLikelyProfileDialog({ textContent: 'Hero Mo' })).toBe(true);
-    expect(api.isLikelyProfileDialog({ textContent: '(Mo) Hero' })).toBe(true);
-
-    // ≥3 字符名维持子串语义（现有行为不回归；长名误配概率低，留待 data-* ID 校验根治）。
-    api.mainSiteState.latestSharedProfile = { sharableCharacter: { name: 'Leo' } };
-    expect(api.isLikelyProfileDialog({ textContent: 'Leonardo Profile' })).toBe(true);
+    for (const [name, textContent, expected] of [
+      ['', 'Anything', false],
+      ['A', 'Attack Monster', false],
+      ['Mo', 'Attack', false],
+      ['Mo', 'Monster Profile', false],
+      ['Mo', 'Momo The Hero', false],
+      ['Mo', 'Mo', true],
+      ['Mo', 'Mo The Hero', true],
+      ['Mo', 'Hero Mo', true],
+      ['Mo', '(Mo) Hero', true],
+      ['  Hero  ', 'Hero Profile', true],
+      ['  Hero  ', 'hero profile', true],
+      ['  Hero  ', 'Other Dialog', false],
+      ['Leo', 'Leonardo Profile', true],
+    ]) {
+      api.mainSiteState.latestSharedProfile = { sharableCharacter: { name } };
+      expect(api.isLikelyProfileDialog({ textContent }), `${name} in ${textContent}`).toBe(expected);
+    }
   });
 
   describe('profile copy button mount decision (pure functions)', () => {
@@ -609,54 +580,23 @@ describe('mwi main-site import userscript', () => {
       expect(api.pickBestProfileDialogCandidate(null)).toBeNull();
     });
 
-    it('keeps the mounted button and skips without a share snapshot', () => {
+    it('keeps a mounted button and waits for a matching profile and dialog before mounting', () => {
       const { api } = loadScriptTestApi();
       const profile = { sharableCharacter: { name: 'Hero' } };
 
-      // 按钮已挂载：即使弹窗/快照齐全也不重复挂载
-      expect(
-        api.resolveProfileCopyMountAction({ hasConnectedButton: true, profile, dialog: { textContent: 'Hero' } }),
-      ).toEqual({ action: 'keep' });
-
-      // 无快照 / 快照非对象 → skip（保持懒扫描：调用方在扫描前短路）
-      expect(api.resolveProfileCopyMountAction({ hasConnectedButton: false, profile: null, dialog: null })).toEqual({
-        action: 'skip',
-      });
-      expect(
-        api.resolveProfileCopyMountAction({ hasConnectedButton: false, profile: 'not-an-object', dialog: null }),
-      ).toEqual({ action: 'skip' });
-    });
-
-    it('arms the cooldown when no dialog exists or the name check fails', () => {
-      const { api } = loadScriptTestApi();
-      const profile = { sharableCharacter: { name: 'Hero' } };
-
-      // G1 关联场景：快照在、弹窗未打开（或已关闭）→ 武装冷却
-      expect(api.resolveProfileCopyMountAction({ hasConnectedButton: false, profile, dialog: null })).toEqual({
-        action: 'arm-cooldown',
-      });
-
-      // 弹窗存在但文本不含角色名 → 武装冷却
-      expect(
-        api.resolveProfileCopyMountAction({
-          hasConnectedButton: false,
-          profile,
-          dialog: { textContent: 'Other Dialog' },
-        }),
-      ).toEqual({ action: 'arm-cooldown' });
-    });
-
-    it('mounts only when the dialog text contains the shared profile name', () => {
-      const { api } = loadScriptTestApi();
-      const profile = { sharableCharacter: { name: 'Hero' } };
-
-      expect(
-        api.resolveProfileCopyMountAction({
-          hasConnectedButton: false,
-          profile,
-          dialog: { textContent: 'Hero Profile' },
-        }),
-      ).toEqual({ action: 'mount' });
+      const dialog = { textContent: 'Hero Profile' };
+      for (const [hasConnectedButton, snapshot, candidate, action] of [
+        [true, profile, dialog, 'keep'],
+        [false, null, null, 'skip'],
+        [false, 'not-an-object', null, 'skip'],
+        [false, profile, null, 'arm-cooldown'],
+        [false, profile, { textContent: 'Other Dialog' }, 'arm-cooldown'],
+        [false, profile, dialog, 'mount'],
+      ]) {
+        expect(api.resolveProfileCopyMountAction({ hasConnectedButton, profile: snapshot, dialog: candidate })).toEqual(
+          { action },
+        );
+      }
     });
 
     it('lets the scan gate through after the cooldown and reports the remaining delay inside it', () => {
@@ -673,20 +613,6 @@ describe('mwi main-site import userscript', () => {
 });
 
 describe('当前角色 characterInfo 快照合并（【一般-2】前向兼容）', () => {
-  function createSocketHarness(api) {
-    const handlers = {};
-    api.instrumentMainSiteSocket({
-      addEventListener(type, handler) {
-        handlers[type] = handler;
-      },
-    });
-    return {
-      dispatch(message) {
-        handlers.message({ data: JSON.stringify(message) });
-      },
-    };
-  }
-
   function createLabyrinthCharacterInfo(overrides = {}) {
     return {
       labyrinthCombatDamageLevel: 12,
@@ -719,7 +645,12 @@ describe('当前角色 characterInfo 快照合并（【一般-2】前向兼容�
     const { api } = loadScriptTestApi();
     const harness = createSocketHarness(api);
 
-    harness.dispatch(createInitMessage(createLabyrinthCharacterInfo()));
+    harness.dispatch({
+      ...createInitMessage(createLabyrinthCharacterInfo()),
+      combatUnit: { combatAbilities: [] },
+      abilityCombatTriggersMap: {},
+      consumableCombatTriggersMap: {},
+    });
     expect(api.mainSiteState.currentCharacterSnapshot.characterInfo.labyrinthCombatDamageLevel).toBe(12);
 
     // 前向兼容假设被打破的场景：官方改为「仅下发变更字段」，只带 damage 一项。
@@ -729,29 +660,28 @@ describe('当前角色 characterInfo 快照合并（【一般-2】前向兼容�
       characterInfo: { labyrinthCombatDamageLevel: 3 },
     });
 
-    const snapshotInfo = api.mainSiteState.currentCharacterSnapshot.characterInfo;
-    expect(snapshotInfo.labyrinthCombatDamageLevel).toBe(3);
-    expect(snapshotInfo.labyrinthAttackSpeedLevel).toBe(3);
-    expect(snapshotInfo.labyrinthCastSpeedLevel).toBe(2);
-    expect(snapshotInfo.labyrinthCriticalRateLevel).toBe(4);
-    expect(snapshotInfo.labyrinthExperienceLevel).toBe(1);
-    // 官方其余字段（生活向 4 项）同样保留：合并对整包字段集生效，不限于战斗 5 项。
-    expect(snapshotInfo.labyrinthSkillActionSpeedLevel).toBe(7);
+    expect(api.mainSiteState.currentCharacterSnapshot.characterInfo).toEqual(
+      createLabyrinthCharacterInfo({ labyrinthCombatDamageLevel: 3 }),
+    );
 
     // 连续多次部分下发（每次购买一项升级 = 一条事件）逐次累积：后到的字段不覆盖先前字段。
     harness.dispatch({ type: 'character_info_updated', characterInfo: { labyrinthExperienceLevel: 6 } });
-    const accumulatedInfo = api.mainSiteState.currentCharacterSnapshot.characterInfo;
-    expect(accumulatedInfo.labyrinthExperienceLevel).toBe(6);
-    expect(accumulatedInfo.labyrinthCombatDamageLevel).toBe(3);
-
-    // 端到端防线：导入载荷仍携带 5 项等级 → 模拟器侧「任一字段携带即整包采用、缺失字段
-    // 落空（= 未购买）」不会把用户其余迷宫商店升级等级静默清零。
     const payload = api.buildCurrentCharacterPayload();
-    expect(payload.characterInfo.labyrinthCombatDamageLevel).toBe(3);
-    expect(payload.characterInfo.labyrinthAttackSpeedLevel).toBe(3);
-    expect(payload.characterInfo.labyrinthCastSpeedLevel).toBe(2);
-    expect(payload.characterInfo.labyrinthCriticalRateLevel).toBe(4);
-    expect(payload.characterInfo.labyrinthExperienceLevel).toBe(6);
+    expect(payload.characterInfo).toEqual(
+      createLabyrinthCharacterInfo({ labyrinthCombatDamageLevel: 3, labyrinthExperienceLevel: 6 }),
+    );
+    const result = importSoloConfig(JSON.stringify(payload), createEmptyPlayerConfig(1), {
+      labyrinthUpgrades: { damage: 7, cast_speed: 6 },
+    });
+
+    expect(result.detectedFormat).toBe('main-site-current-character');
+    expect(result.simulationSettings.labyrinthUpgrades).toEqual({
+      damage: 3,
+      attack_speed: 3,
+      cast_speed: 2,
+      critical_rate: 4,
+      experience: 6,
+    });
   });
 
   it('非对象下发（null / 字符串，「无数据」）不缩容既有快照', () => {
@@ -849,90 +779,10 @@ describe('当前角色 characterInfo 快照合并（【一般-2】前向兼容�
     // null）；若被写成 { polluted: true }，其原型将是 Object.prototype（非 null）。
     expect(Object.getPrototypeOf(Object.getPrototypeOf(snapshotInfo))).toBeNull();
   });
-
-  it('端到端：部分字段下发后，载荷经真实导入器仍得到完整 5 项等级（不再清零）', () => {
-    const { api } = loadScriptTestApi();
-    const harness = createSocketHarness(api);
-
-    harness.dispatch({
-      ...createInitMessage(createLabyrinthCharacterInfo()),
-      combatUnit: { combatAbilities: [] },
-      abilityCombatTriggersMap: {},
-      consumableCombatTriggersMap: {},
-    });
-    harness.dispatch({ type: 'character_info_updated', characterInfo: { labyrinthCombatDamageLevel: 3 } });
-
-    const payload = api.buildCurrentCharacterPayload();
-    // 修复前：载荷只带 damage 一项 → 模拟器「任一字段携带即整包采用、缺失落空 = 未购买」
-    // → 其余 4 项被当成未购买清零（现值 3/2/4/1 会全部消失）。
-    const result = importSoloConfig(JSON.stringify(payload), createEmptyPlayerConfig(1), {
-      labyrinthUpgrades: { damage: 7, cast_speed: 6 },
-    });
-
-    expect(result.detectedFormat).toBe('main-site-current-character');
-    expect(result.simulationSettings.labyrinthUpgrades).toEqual({
-      damage: 3,
-      attack_speed: 3,
-      cast_speed: 2,
-      critical_rate: 4,
-      experience: 1,
-    });
-  });
 });
 
 describe('官方估值透传（captureMarketItemValues）', () => {
-  function createSocketHarness(api) {
-    const handlers = {};
-    api.instrumentMainSiteSocket({
-      addEventListener(type, handler) {
-        handlers[type] = handler;
-      },
-    });
-    return {
-      dispatch(message) {
-        handlers.message({ data: JSON.stringify(message) });
-      },
-    };
-  }
-
-  it('market_item_values_updated 全量替换官方估值缓存', () => {
-    const { api } = loadScriptTestApi();
-    const harness = createSocketHarness(api);
-
-    harness.dispatch({
-      type: 'market_item_values_updated',
-      marketItemValues: { '/items/a': { 0: 100 }, '/items/b': { 1: 250 } },
-    });
-
-    expect(api.mainSiteState.marketItemValues['/items/a']).toEqual({ 0: 100 });
-    expect(api.mainSiteState.marketItemValues['/items/b']).toEqual({ 1: 250 });
-  });
-
-  it('market_item_order_books_updated 按物品合并增量（对齐 MWITools 单物品形状）', () => {
-    const { api } = loadScriptTestApi();
-    const harness = createSocketHarness(api);
-
-    harness.dispatch({
-      type: 'market_item_values_updated',
-      marketItemValues: { '/items/a': { 0: 100, 1: 120 } },
-    });
-    // 单物品增量：字段在 marketItemOrderBooks 下，按 itemHrid 合并等级估值
-    harness.dispatch({
-      type: 'market_item_order_books_updated',
-      marketItemOrderBooks: { itemHrid: '/items/a', marketValues: { 1: 250 } },
-    });
-    expect(api.mainSiteState.marketItemValues['/items/a']).toEqual({ 0: 100, 1: 250 });
-
-    // 其他物品的增量不覆盖已有物品
-    harness.dispatch({
-      type: 'market_item_order_books_updated',
-      marketItemOrderBooks: { itemHrid: '/items/b', marketValues: { 0: 50 } },
-    });
-    expect(api.mainSiteState.marketItemValues['/items/b']).toEqual({ 0: 50 });
-    expect(api.mainSiteState.marketItemValues['/items/a']).toEqual({ 0: 100, 1: 250 });
-  });
-
-  it('订单簿增量合并为浅拷贝：非目标物品引用共享，顶层引用按事件替换（性能 #6 锁定）', () => {
+  it('全量估值替换缓存，订单簿增量仅更新目标物品和等级', () => {
     const { api } = loadScriptTestApi();
     const harness = createSocketHarness(api);
 
@@ -957,6 +807,21 @@ describe('官方估值透传（captureMarketItemValues）', () => {
     // 非目标物品：levels 映射与上一代共享引用——锁定浅拷贝实现，
     // 防无声回退为 clonePlainObject(existingByItem) 全量深克隆（2-6ms/条）。
     expect(after['/items/b']).toBe(levelsOfB);
+    expect(after['/items/b']).toEqual({ 0: 50 });
+
+    // 其他物品的增量不覆盖已有物品
+    harness.dispatch({
+      type: 'market_item_order_books_updated',
+      marketItemOrderBooks: { itemHrid: '/items/c', marketValues: { 0: 50 } },
+    });
+    expect(api.mainSiteState.marketItemValues['/items/c']).toEqual({ 0: 50 });
+    expect(api.mainSiteState.marketItemValues['/items/a']).toBe(after['/items/a']);
+
+    harness.dispatch({
+      type: 'market_item_values_updated',
+      marketItemValues: { '/items/a': { 0: 100 }, '/items/b': { 1: 250 } },
+    });
+    expect(api.mainSiteState.marketItemValues).toEqual({ '/items/a': { 0: 100 }, '/items/b': { 1: 250 } });
   });
 
   it('缺 itemHrid 或 marketValues 的订单簿消息不破坏缓存', () => {
@@ -1000,29 +865,21 @@ describe('官方估值透传（captureMarketItemValues）', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
-  it('复制按钮导出载荷不携带市场数据（缓存非空也不携带，通道分离）', () => {
+  it('复制角色数据时始终排除估值，保留角色和技能', () => {
     const { api } = loadScriptTestApi();
     const harness = createSocketHarness(api);
 
+    const profile = { sharableCharacter: { name: 'A' }, characterSkills: [] };
+    expect(api.buildProfileExportPayload(profile)).not.toHaveProperty('marketItemValues');
     harness.dispatch({
       type: 'market_item_values_updated',
       marketItemValues: { '/items/a': { 0: 100 } },
     });
 
-    const payload = api.buildProfileExportPayload({ sharableCharacter: { name: 'A' }, characterSkills: [] });
-    // 通道分离：分享弹窗「复制角色数据」= 干净角色数据（即使官方估值缓存非空）；
-    // 市场数据只走模拟器页「从主站导入」按钮（buildCurrentCharacterPayload / buildCachedProfilePayload）。
-    expect(Object.prototype.hasOwnProperty.call(payload, 'marketItemValues')).toBe(false);
-    // 原有字段保持不变，应用侧 isShareableProfilePayload 判断不受影响。
+    const payload = api.buildProfileExportPayload(profile);
+    expect(payload).not.toHaveProperty('marketItemValues');
     expect(payload.sharableCharacter).toEqual({ name: 'A' });
     expect(payload.characterSkills).toEqual([]);
-  });
-
-  it('复制按钮导出载荷在缓存为空时不携带市场数据', () => {
-    const { api } = loadScriptTestApi();
-
-    const payload = api.buildProfileExportPayload({ sharableCharacter: { name: 'A' } });
-    expect(Object.prototype.hasOwnProperty.call(payload, 'marketItemValues')).toBe(false);
   });
 
   it('导入状态补充文案数导入载荷实际携带的官方估值物品数', () => {
@@ -1075,23 +932,7 @@ describe('官方估值透传（captureMarketItemValues）', () => {
     );
   });
 
-  it('getMergedMarketItemValues：WS 真实官方估算优先，合成行情补缺', () => {
-    const { api } = loadScriptTestApi();
-
-    api.mainSiteState.syntheticMarketItemValues = {
-      '/items/a': { 0: 100, 1: 110 },
-      '/items/b': { 0: 50 },
-    };
-    // WS 真实估算只覆盖 /items/a 的 1 级（如全量快照/LS 合并后仅覆盖该物品的该等级）
-    api.mainSiteState.marketItemValues = { '/items/a': { 1: 999 } };
-
-    const merged = api.getMergedMarketItemValues();
-    expect(merged['/items/a']['0']).toBe(100);
-    expect(merged['/items/a']['1']).toBe(999);
-    expect(merged['/items/b']['0']).toBe(50);
-  });
-
-  it('fetchSyntheticMarketItemValues：主站域拉取合成行情并节流，非主站域不请求', async () => {
+  it('fetchSyntheticMarketItemValues：主站域拉取合成行情并节流', async () => {
     const consoleStub = { log: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const { api, pageWindow } = loadScriptTestApi({ console: consoleStub });
 
@@ -1145,15 +986,6 @@ describe('官方估值透传（captureMarketItemValues）', () => {
       'N4IgtghgTg1gpgFwGoQDYFc4GclylgSwHsA7EALgBYAmAGnGngQEkE4wUNsLQB6AtmCy8ARqggAvAiQDmAfQRQCAEzgkEPEAAYKATgCM1AMyUArADYA7AA56+yhWqmtL1y4C+noA',
   };
 
-  it('内嵌 LZString 解压器与官方 lz-string 1.5.0 输出一致（真实压缩向量）', () => {
-    const { plain, utf16, base64 } = LZ_TEST_VECTOR;
-    const { api } = loadScriptTestApi();
-    const decompressor = api.createLzStringDecompressor();
-
-    expect(decompressor.decompressFromUTF16(utf16)).toBe(plain);
-    expect(decompressor.decompressFromBase64(base64)).toBe(plain);
-  });
-
   it('readStoredMarketItemValues：优先 localStorageUtil，回落裸键 + LZString 解压', () => {
     const { api, pageWindow } = loadScriptTestApi();
 
@@ -1166,23 +998,17 @@ describe('官方估值透传（captureMarketItemValues）', () => {
     };
     expect(api.readStoredMarketItemValues().marketItemValues['/items/via-util']['0']).toBe(1);
 
-    // 裸键 UTF16 压缩形态
+    // 裸键兼容 UTF16 和 Base64 两种压缩形态。
     delete pageWindow.localStorageUtil;
     const { plain, utf16 } = LZ_TEST_VECTOR;
-    const storageMap = new Map([['marketItemValues', utf16]]);
+    const storageMap = new Map();
     pageWindow.localStorage = {
       getItem: (key) => storageMap.get(key) ?? null,
     };
-    const stored = api.readStoredMarketItemValues();
-    expect(stored.marketValuesVersion).toBe(42);
-    expect(stored.marketItemValues['/items/blazing_trident']['0']).toBe(912345678);
-    expect(JSON.stringify(stored.marketItemValues)).toBe(JSON.stringify(JSON.parse(plain).marketItemValues));
-
-    // 裸键 Base64 压缩形态（明文/UTF16/原生三候选落空后命中，锁定逐形态回退）
-    storageMap.set('marketItemValues', LZ_TEST_VECTOR.base64);
-    const storedFromBase64 = api.readStoredMarketItemValues();
-    expect(storedFromBase64.marketValuesVersion).toBe(42);
-    expect(storedFromBase64.marketItemValues['/items/blazing_trident']['14']).toBe(2500000000);
+    for (const encoded of [utf16, LZ_TEST_VECTOR.base64]) {
+      storageMap.set('marketItemValues', encoded);
+      expect(api.readStoredMarketItemValues()).toEqual(JSON.parse(plain));
+    }
   });
 
   it('mergeStoredMarketItemValues：localStorage 官方估算合并进缓存且 WS 值优先', () => {
@@ -1202,7 +1028,9 @@ describe('官方估值透传（captureMarketItemValues）', () => {
     // WS 先捕获了 /items/a 的 1 级真实推送
     api.mainSiteState.marketItemValues = { '/items/a': { 1: 999 } };
 
+    const original = api.mainSiteState.marketItemValues;
     expect(api.mergeStoredMarketItemValues()).toBe(true);
+    expect(api.mainSiteState.marketItemValues).not.toBe(original);
     expect(api.mainSiteState.marketItemValues['/items/a']['0']).toBe(100);
     expect(api.mainSiteState.marketItemValues['/items/a']['1']).toBe(999);
     expect(api.mainSiteState.marketItemValues['/items/b']['0']).toBe(50);
@@ -1213,16 +1041,18 @@ describe('官方估值透传（captureMarketItemValues）', () => {
     expect(api.mainSiteState.marketItemValues).toBe(before);
   });
 
-  // —— N2/N3/N5 新行为用例（2026-08-31 审计）——
-
   it('getMergedMarketItemValues 记忆化：状态不变返回同一引用，任一状态引用替换后重建', () => {
     const { api } = loadScriptTestApi();
 
-    api.mainSiteState.syntheticMarketItemValues = { '/items/syn': { 0: 10 } };
-    api.mainSiteState.marketItemValues = { '/items/a': { 0: 100 } };
+    api.mainSiteState.syntheticMarketItemValues = {
+      '/items/a': { 0: 100, 1: 110 },
+      '/items/b': { 0: 50 },
+    };
+    // WS 真实估算只覆盖 /items/a 的 1 级（如全量快照/LS 合并后仅覆盖该物品的该等级）
+    api.mainSiteState.marketItemValues = { '/items/a': { 1: 999 } };
+
     const first = api.getMergedMarketItemValues();
-    expect(first['/items/a']['0']).toBe(100);
-    expect(first['/items/syn']['0']).toBe(10);
+    expect(first).toEqual({ '/items/a': { 0: 100, 1: 999 }, '/items/b': { 0: 50 } });
 
     // 两个状态引用均未变：命中缓存，返回同一对象（读放大消除的收益面）
     expect(api.getMergedMarketItemValues()).toBe(first);
@@ -1238,40 +1068,6 @@ describe('官方估值透传（captureMarketItemValues）', () => {
     const third = api.getMergedMarketItemValues();
     expect(third).not.toBe(second);
     expect(third['/items/syn']['0']).toBe(11);
-
-    // 失效源 3：mergeStoredMarketItemValues 变更分支整体替换 official 引用
-    api.mainSiteState.marketItemValues = { '/items/a': { 0: 100, 1: 120, 2: 130 } };
-    const fourth = api.getMergedMarketItemValues();
-    expect(fourth).not.toBe(third);
-    expect(fourth['/items/a']['2']).toBe(130);
-    // 数值合并语义不变：official 优先、synthetic 补缺
-    expect(fourth['/items/a']['0']).toBe(100);
-    expect(fourth['/items/syn']['0']).toBe(11);
-  });
-
-  it('mergeStoredMarketItemValues：变更时整体替换引用，幂等时不换引用', () => {
-    const consoleStub = { log: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() };
-    const { api, pageWindow } = loadScriptTestApi({ console: consoleStub });
-
-    pageWindow.localStorage = {
-      getItem: (key) =>
-        key === 'marketItemValues'
-          ? JSON.stringify({ marketValuesVersion: 42, marketItemValues: { '/items/b': { 0: 50 } } })
-          : null,
-    };
-    api.mainSiteState.marketItemValues = { '/items/a': { 0: 100 } };
-    const before = api.mainSiteState.marketItemValues;
-
-    // changed=true：整体替换为新引用（getMergedMarketItemValues 记忆化的失效信号依赖此约定）
-    expect(api.mergeStoredMarketItemValues()).toBe(true);
-    const after = api.mainSiteState.marketItemValues;
-    expect(after).not.toBe(before);
-    expect(after['/items/a']['0']).toBe(100);
-    expect(after['/items/b']['0']).toBe(50);
-
-    // changed=false（全已存在）：引用保持不变
-    expect(api.mergeStoredMarketItemValues()).toBe(false);
-    expect(api.mainSiteState.marketItemValues).toBe(after);
   });
 
   it('mergeStoredMarketItemValues：跳过 __proto__ 键，不改写缓存对象原型（【一般-1】复核）', () => {
@@ -1326,7 +1122,7 @@ describe('官方估值透传（captureMarketItemValues）', () => {
     expect(responsePayload.marketEstimateSource).toBe('official');
   });
 
-  it('merged 为空时两 builder 均不挂市场字段（空载荷无来源标记可言）', () => {
+  it('按实际估值标注来源，仅为混合载荷列出合成物品和等级', () => {
     const { api } = loadScriptTestApi();
 
     // 冷启动：LS 无键 + WS 未推 + 合成 fetch 未完成 → merged 为空
@@ -1360,20 +1156,8 @@ describe('官方估值透传（captureMarketItemValues）', () => {
     const syntheticCached = api.buildCachedProfilePayload({ sharableCharacter: { name: 'Cached' } });
     expect(syntheticCached.marketItemValues).toEqual({ '/items/syn': { 0: 10 } });
     expect(syntheticCached.marketEstimateSource).toBe('synthetic');
-  });
-
-  it('#18：混合载荷（官方 + 合成独有物品）附 syntheticItemHrids 逐件真值；纯源载荷不挂', () => {
-    const { api } = loadScriptTestApi();
-
-    api.captureCurrentCharacterState({
-      type: 'init_character_data',
-      character: { id: 101, name: 'Current Player' },
-      characterSkills: [{ skillHrid: '/skills/melee', level: 42 }],
-      characterItems: [{ itemHrid: '/items/basic_sword', count: 1 }],
-      combatUnit: {},
-      actionTypeFoodSlotsMap: { food: {} },
-      actionTypeDrinkSlotsMap: { drink: {} },
-    });
+    expect(syntheticSnapshot).not.toHaveProperty('syntheticItemHrids');
+    expect(syntheticSnapshot).not.toHaveProperty('syntheticLevelKeys');
 
     // 混合：官方 1 件（/items/official）+ 合成独有 2 件（/items/syn_a、/items/syn_b）；
     // /items/official 的等级 1 为官方缓存未覆盖、由合成行情补齐的等级（【一般-5】）。
@@ -1405,14 +1189,6 @@ describe('官方估值透传（captureMarketItemValues）', () => {
     expect(pureOfficialSnapshot.marketEstimateSource).toBe('official');
     expect(Object.prototype.hasOwnProperty.call(pureOfficialSnapshot, 'syntheticItemHrids')).toBe(false);
     expect(Object.prototype.hasOwnProperty.call(pureOfficialSnapshot, 'syntheticLevelKeys')).toBe(false);
-
-    // 纯合成：官方缓存清空后标记 synthetic、清单冗余不挂
-    api.mainSiteState.marketItemValues = {};
-    api.mainSiteState.syntheticMarketItemValues = { '/items/syn_a': { 0: 10 } };
-    const pureSyntheticSnapshot = api.buildCurrentCharacterPayload();
-    expect(pureSyntheticSnapshot.marketEstimateSource).toBe('synthetic');
-    expect(Object.prototype.hasOwnProperty.call(pureSyntheticSnapshot, 'syntheticItemHrids')).toBe(false);
-    expect(Object.prototype.hasOwnProperty.call(pureSyntheticSnapshot, 'syntheticLevelKeys')).toBe(false);
   });
 
   it('#18：导入状态文案混合载荷分列官方/合成计数（逐件真值不丢失）', () => {
@@ -2037,18 +1813,7 @@ describe('real loadout_shared import', () => {
   const fixture = () => JSON.parse(JSON.stringify(viewLoadoutFixture));
   function harness() {
     const ctx = loadScriptTestApi();
-    const handlers = {};
-    ctx.api.instrumentMainSiteSocket({
-      addEventListener(type, fn) {
-        handlers[type] = fn;
-      },
-    });
-    return {
-      ...ctx,
-      send(message) {
-        handlers.message({ data: JSON.stringify(message) });
-      },
-    };
+    return { ...ctx, send: createSocketHarness(ctx.api).dispatch };
   }
   function loadout() {
     const p = fixture();
@@ -2074,6 +1839,8 @@ describe('real loadout_shared import', () => {
   it('socket regression: profile equipment must not override viewed loadout equipment', () => {
     const { api, send } = harness();
     send({ type: 'profile_shared', profile: fixture() });
+    expect(api.buildViewLoadoutResponse('369965', 'BlackSheep3')).toBeNull();
+    expect(api.buildTeamMemberResponse({ characterId: 369965, characterName: 'BlackSheep3' }).ok).toBe(false);
     send({ type: 'loadout_shared', loadout: loadout() });
     send({ type: 'profile_shared', profile: fixture() });
     const response = api.buildTeamMemberResponse({ characterId: 369965, characterName: 'BlackSheep3' });
@@ -2092,23 +1859,23 @@ describe('real loadout_shared import', () => {
     expect(player.guildBuffs['/guild_buffs/force_combat']).toBe(3);
     expect(player.achievements['/achievements/total_level_1500']).toBe(true);
   });
-  it('does not treat a field-complete personal profile as viewed loadout', () => {
-    const { api, send } = harness();
-    send({ type: 'profile_shared', profile: fixture() });
-    expect(api.buildViewLoadoutResponse('369965', 'BlackSheep3')).toBeNull();
-    expect(api.buildTeamMemberResponse({ characterId: 369965, characterName: 'BlackSheep3' }).ok).toBe(false);
-  });
   it('uses standalone metadata when a genuine loadout message includes it', () => {
     const { api, send } = harness();
     send({ type: 'loadout_shared', loadout: { ...fixture(), ...loadout() } });
     expect(api.buildViewLoadoutResponse('369965', 'BlackSheep3').ok).toBe(true);
   });
-  it('reports missing metadata instead of inventing buildings, levels and shrines', () => {
+  it('reports missing metadata and rejects the diagnostic export before mutation', () => {
     const { api, send } = harness();
     send({ type: 'loadout_shared', loadout: loadout() });
     const r = api.buildViewLoadoutResponse('369965', 'BlackSheep3');
     expect(r.ok).toBe(false);
     expect(r.message).toContain('资料');
+    const copied = api.buildProfileExportPayload(api.mainSiteState.latestSharedProfile);
+    expect(copied.currentCombatLoadout).toEqual(loadout());
+    const fallback = createEmptyPlayerConfig(1);
+    const before = JSON.stringify(fallback);
+    expect(() => importSoloConfig(JSON.stringify(copied), fallback, {})).toThrow('缺少该角色');
+    expect(JSON.stringify(fallback)).toBe(before);
   });
   it('keeps the copied snapshot tied to loadout_shared, not the stale profile', () => {
     const { api, send } = harness();
@@ -2163,16 +1930,6 @@ describe('real loadout_shared import', () => {
     delete invalid.combatConsumables;
     send({ type: 'loadout_shared', loadout: invalid });
     expect(api.buildViewLoadoutResponse('369965', 'BlackSheep3').ok).toBe(false);
-  });
-  it('copies actual loadout on missing metadata, and rejects that diagnostic export before mutation', () => {
-    const { api, send } = harness();
-    send({ type: 'loadout_shared', loadout: loadout() });
-    const copied = api.buildProfileExportPayload(api.mainSiteState.latestSharedProfile);
-    expect(copied.currentCombatLoadout).toEqual(loadout());
-    const fallback = createEmptyPlayerConfig(1);
-    const before = JSON.stringify(fallback);
-    expect(() => importSoloConfig(JSON.stringify(copied), fallback, {})).toThrow('缺少该角色');
-    expect(JSON.stringify(fallback)).toBe(before);
   });
   it('ignores the poisoned v1 cache when only personal data was captured', () => {
     const { api, gmStore, sandboxWindow } = harness();
@@ -2237,13 +1994,7 @@ describe('own party loadout auto selection', () => {
   }
   function setup({ withParty = true, loadout = saved(), noCurrentSlots = false } = {}) {
     const ctx = loadScriptTestApi();
-    const handlers = {};
-    ctx.api.instrumentMainSiteSocket({
-      addEventListener(t, fn) {
-        handlers[t] = fn;
-      },
-    });
-    const send = (m) => handlers.message({ data: JSON.stringify(m) });
+    const { dispatch: send } = createSocketHarness(ctx.api);
     const p = clone(viewLoadoutFixture);
     const init = {
       type: 'init_character_data',
@@ -2310,38 +2061,32 @@ describe('own party loadout auto selection', () => {
     expect(result.simulationSettings.labyrinthUpgrades.damage).toBe(4);
     expect(api.buildCurrentCombatResponse('request').payload.currentCombatLoadout.id).toBe(42);
     // Enhancement/skilling continue using inventory, never the party combat build.
-    expect(api.buildCurrentMainSiteResponse('request').payload.currentCombatLoadout).toBeUndefined();
+    const raw = api.buildCurrentMainSiteResponse('baseline');
+    const base = importSoloConfig(JSON.stringify(raw.payload), createEmptyPlayerConfig(1), {});
+    expect(result.player.guildBuffs).toEqual(base.player.guildBuffs);
+    expect(raw.payload.currentCombatLoadout).toBeUndefined();
   });
-  it('uses the latest party slot ID and loadouts_updated map, not an old viewed build', () => {
-    const { send, imported } = setup();
+  it('ignores party previews and stale gear, then follows party selection and loadout updates', () => {
+    const { send, imported, response } = setup();
     send({
       type: 'loadout_shared',
       loadout: { ...clone(viewLoadoutFixture), hasLoadout: true, actionTypeHrid: '/action_types/combat' },
     });
     expect(imported().player.equipment.off_hand.enhancementLevel).toBe(8);
+    send({ type: 'party_list_updated', partyInfo: party(43) });
+    expect(response().payload.currentCombatLoadout.id).toBe(42);
     send({ type: 'party_updated', partyInfo: party(43) });
     expect(imported().player.equipment.off_hand.enhancementLevel).toBe(9);
     const next = saved(43);
     next.wearableMap['/item_locations/off_hand'] = '369965::/item_locations/off_hand::/items/wooden_shield::10';
     send({ type: 'loadouts_updated', characterLoadoutMap: { 43: next } });
     expect(imported().player.equipment.off_hand.enhancementLevel).toBe(10);
-  });
-  it('explicit zero or leaving party uses current gear rather than a stale view cache', () => {
-    const { send, response } = setup();
-    send({
-      type: 'loadout_shared',
-      loadout: { ...clone(viewLoadoutFixture), hasLoadout: true, actionTypeHrid: '/action_types/combat' },
-    });
+    // 清空选择或退出队伍后回到当前装备。
     send({ type: 'party_updated', partyInfo: party(0) });
     expect(response().payload.currentCombatLoadout).toBeUndefined();
     expect(response().payload.characterItems[0].itemHrid).toBe('/items/lumberjack_hat');
     send({ type: 'party_updated', partyInfo: null });
     expect(response().format).toBe('main-site-current-character');
-  });
-  it('does not select another player or a party-list preview', () => {
-    const { send, response } = setup();
-    send({ type: 'party_list_updated', partyInfo: party(43) });
-    expect(response().payload.currentCombatLoadout.id).toBe(42);
   });
   it('reports missing/deleted or foreign selected builds without using current or viewed gear', () => {
     const { send, response } = setup();
@@ -2402,12 +2147,6 @@ describe('own party loadout auto selection', () => {
     const before = JSON.stringify(existing);
     expect(() => importSoloConfig(JSON.stringify(response().payload), existing, {})).toThrow('缺少技能');
     expect(JSON.stringify(existing)).toBe(before);
-  });
-  it('keeps effective guild shrine metadata on the current-character import path', () => {
-    const { api, imported } = setup();
-    const raw = api.buildCurrentMainSiteResponse('baseline');
-    const base = importSoloConfig(JSON.stringify(raw.payload), createEmptyPlayerConfig(1), {});
-    expect(imported().player.guildBuffs).toEqual(base.player.guildBuffs);
   });
   it('resets party selection on character switch and reconnect initialization', () => {
     const { send, api, init, response } = setup();

@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actionDetailIndex } from '../../shared/gameDataIndex.js';
-import { ADVISOR_GOAL_PRESET_BALANCED, ADVISOR_GOAL_PRESET_IRONCOW } from '../advisorScoring.js';
+import * as advisorScoring from '../advisorScoring.js';
 import { buildAdvisorDropItemOptions } from '../advisorDropItems.js';
-import { ONE_HOUR } from '../simulationDomain.js';
+import * as simulationDomain from '../simulationDomain.js';
 import {
   ADVISOR_QUICK_ROUNDS_MAX,
   ADVISOR_REFINE_ROUNDS_MIN,
@@ -19,6 +19,9 @@ import {
   summarizeAdvisorTargetResult,
 } from '../advisorDomain.js';
 
+const { ADVISOR_GOAL_PRESET_BALANCED, ADVISOR_GOAL_PRESET_IRONCOW } = advisorScoring;
+const { ONE_HOUR } = simulationDomain;
+
 function findZoneBySpawnCount(targetSpawnCount) {
   return Object.values(actionDetailIndex || {}).find((action) => {
     if (action?.type !== '/action_types/combat' || action?.category === '/action_categories/combat/dungeons') {
@@ -30,6 +33,8 @@ function findZoneBySpawnCount(targetSpawnCount) {
 }
 
 describe('advisorDomain', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('normalizes filters and creates the default advisor state', () => {
     expect(
       normalizeAdvisorFilters({
@@ -100,6 +105,10 @@ describe('advisorDomain', () => {
   });
 
   it('summarizes advisor metrics using the preferred selected player', () => {
+    const players = [
+      { id: '1', name: 'One' },
+      { id: '2', name: 'Two' },
+    ];
     const sample = summarizeAdvisorTargetResult(
       {
         simulatedTime: 2 * ONE_HOUR,
@@ -113,10 +122,7 @@ describe('advisorDomain', () => {
           player2: { attack: 300 },
         },
       },
-      [
-        { id: '1', name: 'One' },
-        { id: '2', name: 'Two' },
-      ],
+      players,
       '2',
     );
 
@@ -125,6 +131,33 @@ describe('advisorDomain', () => {
     expect(sample.xpPerHour).toBe(150);
     expect(sample.killsPerHour).toBe(10);
     expect(sample.deathsPerHour).toBe(3);
+
+    // 让玩家的每小时击杀数与全队统计不同，避免误用 encounters 兜底值也能通过。
+    vi.spyOn(simulationDomain, 'summarizeResult').mockReturnValueOnce([
+      {
+        playerHrid: 'player1',
+        playerName: 'One',
+        encountersPerHour: 7,
+        profitPerHour: 100,
+        totalXpPerHour: 200,
+        deathsPerHour: 1,
+      },
+      {
+        playerHrid: 'player2',
+        playerName: 'Two',
+        encountersPerHour: 23,
+        profitPerHour: 300,
+        totalXpPerHour: 400,
+        deathsPerHour: 5,
+      },
+    ]);
+    expect(summarizeAdvisorTargetResult({ simulatedTime: ONE_HOUR, encounters: 999 }, players, '2')).toMatchObject({
+      metricPlayerId: '2',
+      killsPerHour: 23,
+      profitPerHour: 300,
+      xpPerHour: 400,
+      deathsPerHour: 5,
+    });
 
     expect(resolveAdvisorMetricPlayer([{ id: '3', name: 'Three' }], '2')).toEqual({
       id: '3',
@@ -218,6 +251,44 @@ describe('advisorDomain', () => {
     expect(row.killsPerHour).toBeCloseTo(15, 6);
     expect(row.deathsPerHour).toBeCloseTo(3, 6);
     expect(row.metricSummary.profitPerHour.sampleCount).toBe(2);
+  });
+
+  it('normalizes fallback sample metrics when robust means are unavailable', () => {
+    vi.spyOn(advisorScoring, 'buildAdvisorMetricSummary').mockReturnValueOnce({
+      profitPerHour: { robustMean: Number.NaN },
+      xpPerHour: { robustMean: Number.POSITIVE_INFINITY },
+      killsPerHour: { robustMean: undefined },
+      deathsPerHour: { robustMean: Number.NaN },
+    });
+    const row = buildAdvisorRowFromRoundMetrics(
+      {
+        id: 'zone:/actions/combat/test#0',
+        targetType: 'zone',
+        category: 'solo_zone',
+        targetHrid: '/actions/combat/test',
+        targetName: 'Test Zone',
+        difficultyTier: 0,
+      },
+      [
+        {
+          profitPerHour: 1,
+          xpPerHour: 2,
+          killsPerHour: 3,
+          deathsPerHour: 4,
+        },
+        {
+          profitPerHour: '123.5',
+          xpPerHour: Number.POSITIVE_INFINITY,
+          killsPerHour: 'not-a-number',
+          deathsPerHour: null,
+        },
+      ],
+    );
+
+    expect(row.profitPerHour).toBe(123.5);
+    expect(row.xpPerHour).toBe(0);
+    expect(row.killsPerHour).toBe(0);
+    expect(row.deathsPerHour).toBe(0);
   });
 
   it('formats partial advisor scan errors', () => {

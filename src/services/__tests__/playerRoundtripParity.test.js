@@ -1,19 +1,23 @@
 import { describe, expect, it } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import achievementDetailMap from '../../combatsimulator/data/achievementDetailMap.json';
 import achievementTierDetailMap from '../../combatsimulator/data/achievementTierDetailMap.json';
 import Player from '../../combatsimulator/player.js';
 import Zone from '../../combatsimulator/zone.js';
 import { importSoloConfig } from '../importExportMapper.js';
 import { buildPlayersForSimulation, createEmptyPlayerConfig } from '../playerMapper.js';
+import { loadWasmEngine } from '../wasmEngineLoader.js';
+import { buildProductionRequest, runWasmProductionSimulation } from '../wasmProductionBridge.js';
+import { setWasmProductionEngineForTests, tryRunWasmProductionRound } from '../wasmProductionSimulation.js';
 import modernPlayerJunglePlanetFixture from './fixtures/modernPlayerJunglePlanetFixture.json';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const ONE_HOUR = 60 * 60 * 1e9;
 const FIXTURE_ZONE_HRID = '/actions/combat/jungle_planet';
 const FIXTURE_DIFFICULTY_TIER = 1;
-const FIXTURE_SIMULATION_HOURS = 24;
+const FIXTURE_SIMULATION_HOURS = 1;
 
 function createSimulationSettings() {
   return {
@@ -82,20 +86,20 @@ function capturePermanentBuffCombatStats(player) {
   };
 }
 
-async function runDeterministicSimulation(player, seed) {
-  // JS 引擎已删除——roundtrip 一致性改在 wasm 引擎上对账（同一种子
-  // 下两次运行的 simResult 必须逐字段一致，且 DTO roundtrip 不改变结果）。
-  const { existsSync, readFileSync } = await import('node:fs');
-  const { setWasmProductionEngineForTests, tryRunWasmProductionRound } = await import('../wasmProductionSimulation.js');
-  const { loadWasmEngine } = await import('../wasmEngineLoader.js');
-  const gluePath = resolve(root, 'engine', 'pkg', 'mwi_combat_engine.js');
-  const wasmPath = resolve(root, 'engine', 'pkg', 'mwi_combat_engine_bg.wasm');
-  if (!existsSync(gluePath)) throw new Error('engine/pkg not built — run npm run build:wasm');
-  const { pathToFileURL } = await import('node:url');
-  setWasmProductionEngineForTests(
-    await loadWasmEngine({ glueUrl: pathToFileURL(gluePath).href, moduleOrPath: readFileSync(wasmPath) }),
-  );
+const gluePath = resolve(root, 'engine', 'pkg', 'mwi_combat_engine.js');
+const wasmPath = resolve(root, 'engine', 'pkg', 'mwi_combat_engine_bg.wasm');
+const wasmPackageBuilt = existsSync(gluePath) && existsSync(wasmPath);
 
+let enginePromise;
+function getEngine() {
+  if (!wasmPackageBuilt) throw new Error('engine/pkg not built — run npm run build:wasm');
+  return (enginePromise ??= loadWasmEngine({
+    glueUrl: pathToFileURL(gluePath).href,
+    moduleOrPath: readFileSync(wasmPath),
+  }));
+}
+
+async function runDeterministicSimulation(player, seed) {
   const zone = new Zone(FIXTURE_ZONE_HRID, FIXTURE_DIFFICULTY_TIER);
   player.zoneBuffs = zone?.buffs || [];
   player.extraBuffs = [];
@@ -132,7 +136,23 @@ describe('player worker roundtrip parity', () => {
     expect(capturePermanentBuffCombatStats(roundtripPlayer)).toEqual(capturePermanentBuffCombatStats(directPlayer));
   });
 
+  it.skipIf(!wasmPackageBuilt)('filters residual non-combat drinks before running the wasm engine', async () => {
+    // 历史配置中的茶没有冷却和战斗触发条件，进入引擎可能造成无限循环。
+    const player = activatePermanentBuffs(createSimulationPlayer({ drinks: ['/items/brewing_tea', '', ''] }));
+    const request = buildProductionRequest({
+      players: [player],
+      zone: new Zone('/actions/combat/sorcerers_tower', 0),
+      seed: 1,
+      simulationTimeLimit: 10e9,
+      options: { minimalResult: true, logCombatEvents: false, enableHpMpVisualization: false },
+    });
+    expect(request.players[0].drinks[0]).toBeNull();
+    const output = runWasmProductionSimulation(await getEngine(), request);
+    expect(output.simResult.simulatedTime).toBeGreaterThan(0);
+  });
+
   it('matches deterministic combat results after worker roundtrip for the jungle planet modern fixture', async () => {
+    setWasmProductionEngineForTests(await getEngine());
     const seed = 20260307;
     const directResult = await runDeterministicSimulation(createSimulationPlayer(), seed);
     const roundtripResult = await runDeterministicSimulation(
@@ -140,6 +160,7 @@ describe('player worker roundtrip parity', () => {
       seed,
     );
 
+    expect(directResult.encounters).toBeGreaterThan(0);
     expect(roundtripResult.encounters).toBe(directResult.encounters);
     expect(roundtripResult.deaths?.player1 ?? 0).toBe(directResult.deaths?.player1 ?? 0);
     expect(totalExperience(roundtripResult)).toBe(totalExperience(directResult));

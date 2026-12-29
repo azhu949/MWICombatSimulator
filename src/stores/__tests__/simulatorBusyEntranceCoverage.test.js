@@ -62,7 +62,7 @@ function createLocalStorageMock() {
   };
 }
 
-describe('unified busy predicate entrance coverage (home multi-round handle)', () => {
+describe('simulator busy checks before and after loading player data', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     global.localStorage = createLocalStorageMock();
@@ -108,7 +108,25 @@ describe('unified busy predicate entrance coverage (home multi-round handle)', (
     expect(simulator.activeQueueState.isRunning).toBe(false);
   });
 
-  it('queue baseline second gate covers handles appearing inside the import window', async () => {
+  it('rejects a queue baseline before loading when a manual simulation is running', async () => {
+    const simulator = createStore();
+    simulator.setImportedProfileState(simulator.activePlayerId, true);
+    simulator.runtime.isRunning = true;
+    const loadPlayerMapperModule = vi.fn();
+    const actions = createQueueActions({
+      ensureQueueMarketPriceSnapshot: async () => {},
+      loadPlayerMapperModule,
+      workerClient: {},
+    });
+
+    await expect(actions.setQueueBaselineForActivePlayer.call(simulator, { runSimulation: true })).rejects.toThrow(
+      'common:queue.errorBusy',
+    );
+    expect(loadPlayerMapperModule).not.toHaveBeenCalled();
+    expect(simulator.activeQueueState.isRunning).toBe(false);
+  });
+
+  it.each(['manual', 'home multi-round'])('rechecks a %s run started during queue baseline loading', async (run) => {
     const simulator = createStore();
     simulator.setImportedProfileState(simulator.activePlayerId, true);
     let resolveLoader;
@@ -122,13 +140,16 @@ describe('unified busy predicate entrance coverage (home multi-round handle)', (
     });
 
     const pending = actions.setQueueBaselineForActivePlayer.call(simulator, { runSimulation: true });
-    // 动态导入窗口内多轮批运行开始：第一处检查已放行，第二处必须拦住。
-    startHangingHomeMultiRoundBatch();
+    if (run === 'manual') {
+      simulator.runtime.isRunning = true;
+    } else {
+      startHangingHomeMultiRoundBatch();
+    }
     resolveLoader({ buildPlayersForSimulation: () => [{}] });
 
     await expect(pending).rejects.toThrow('common:queue.errorBusy');
     expect(simulator.activeQueueState.isRunning).toBe(false);
-    expect(simulator.runtime.isRunning).toBe(false);
+    expect(simulator.runtime.isRunning).toBe(run === 'manual');
   });
 
   it('active queue run entry is rejected', async () => {

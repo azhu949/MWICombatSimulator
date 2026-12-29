@@ -37,10 +37,11 @@ function buildMultiRound(overrides = {}) {
     seeds: [111111, 222222, 333333],
     successCount: 2,
     failedCount: 1,
+    firstSuccessfulRound: 2,
     perRound: [
-      { round: 1, seed: 111111, failed: false, error: '' },
+      { round: 1, seed: 111111, failed: true, error: 'round exploded' },
       { round: 2, seed: 222222, failed: false, error: '' },
-      { round: 3, seed: 333333, failed: true, error: 'round exploded' },
+      { round: 3, seed: 333333, failed: false, error: '' },
     ],
     perPlayer: [
       {
@@ -49,7 +50,7 @@ function buildMultiRound(overrides = {}) {
         metrics: {
           simulatedTime: {
             values: [3600000000000, 3600000000000],
-            rounds: [1, 2],
+            rounds: [2, 3],
             sampleCount: 2,
             mean: 3600000000000,
             winsorizedMean: 3600000000000,
@@ -65,7 +66,7 @@ function buildMultiRound(overrides = {}) {
           },
           encountersPerHour: {
             values: [100, 120],
-            rounds: [1, 2],
+            rounds: [2, 3],
             sampleCount: 2,
             mean: 110,
             winsorizedMean: 110,
@@ -81,7 +82,7 @@ function buildMultiRound(overrides = {}) {
           },
           profitPerHour: {
             values: [1000, 2000],
-            rounds: [1, 2],
+            rounds: [2, 3],
             sampleCount: 2,
             mean: 1500,
             winsorizedMean: 1500,
@@ -108,8 +109,22 @@ function buildMultiRound(overrides = {}) {
 }
 
 describe('HomeMultiRoundPanel statistics', () => {
-  it('renders overview, formatted statistics and per-player metric rows', async () => {
-    const wrapper = mount(HomeMultiRoundPanel, { props: { multiRound: buildMultiRound() } });
+  it('shows statistics and expandable details only for multi-round results', async () => {
+    const wrapper = mount(HomeMultiRoundPanel, { props: { multiRound: null }, attachTo: document.body });
+    expect(wrapper.find('.surface-panel').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('Multi-round Statistics');
+    await wrapper.setProps({
+      multiRound: buildMultiRound({
+        rounds: 1,
+        firstSuccessfulRound: 1,
+        failedCount: 0,
+        perRound: [{ round: 1, seed: 111111, failed: false, error: '' }],
+      }),
+    });
+    expect(wrapper.find('.surface-panel').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('Multi-round Statistics');
+
+    await wrapper.setProps({ multiRound: buildMultiRound() });
     // useI18nText 在挂载时把语言刷成 i18next 当前语言：等待刷新后的重渲染再断言。
     await flushPromises();
     const text = wrapper.text();
@@ -133,52 +148,17 @@ describe('HomeMultiRoundPanel statistics', () => {
     expect(text).toContain('1.00 h');
     expect(text).not.toContain('3,600b');
 
-    wrapper.unmount();
-  });
-
-  it('stays empty when multiRound is null', () => {
-    const wrapper = mount(HomeMultiRoundPanel, { props: { multiRound: null } });
-
-    expect(wrapper.find('.surface-panel').exists()).toBe(false);
-    expect(wrapper.text()).not.toContain('Multi-round Statistics');
-
-    wrapper.unmount();
-  });
-
-  it('stays empty for single-round data (rounds <= 1)', () => {
-    const wrapper = mount(HomeMultiRoundPanel, {
-      props: {
-        multiRound: buildMultiRound({
-          rounds: 1,
-          failedCount: 0,
-          perRound: [{ round: 1, seed: 111111, failed: false, error: '' }],
-        }),
-      },
-    });
-
-    expect(wrapper.find('.surface-panel').exists()).toBe(false);
-    expect(wrapper.text()).not.toContain('Multi-round Statistics');
-
-    wrapper.unmount();
-  });
-
-  it('expands per-round details with each round seed and metric values', async () => {
-    const wrapper = mount(HomeMultiRoundPanel, {
-      props: { multiRound: buildMultiRound() },
-      attachTo: document.body,
-    });
-
-    expect(wrapper.text()).not.toContain('111111');
+    expect(text).not.toContain('111111');
     await wrapper.get('button').trigger('click');
     await flushPromises();
 
-    const text = wrapper.text();
-    expect(text).toContain('Per-round Details');
-    expect(text).toContain('111111');
-    expect(text).toContain('222222');
-    expect(text).toContain('333333');
-    expect(text).toContain('100');
-    expect(text).toContain('1k');
+    const details = wrapper.text();
+    expect(details).toContain('Per-round Details');
+    expect(details).toContain('111111');
+    expect(details).toContain('222222');
+    expect(details).toContain('333333');
+    expect(details).toContain('100');
+    expect(details).toContain('1k');
 
     wrapper.unmount();
   });
@@ -188,6 +168,7 @@ describe('HomeMultiRoundPanel statistics', () => {
       props: {
         multiRound: buildMultiRound({
           rounds: 4,
+          firstSuccessfulRound: 1,
           seeds: [111111, 222222, 333333, 444444],
           successCount: 3,
           failedCount: 1,
@@ -237,6 +218,7 @@ describe('HomeMultiRoundPanel statistics', () => {
     };
 
     // 默认按轮次序；未激活列指示符为 <>。
+    expect(wrapper.find('[data-per-round-sort="seed"]').exists()).toBe(true);
     expect(roundOrder()).toEqual(['1', '2', '3', '4']);
     expect(indicator(metricHeader())).toBe('<>');
 
@@ -268,22 +250,6 @@ describe('HomeMultiRoundPanel statistics', () => {
   });
 });
 
-describe('HomeMultiRoundPanel per-round sorting template', () => {
-  // 静态锚点：逐轮明细表头排序入口（与多轮结果页同一交互），防模板静默回退。
-  // jsdom 下 Vite 会把字面量 new URL('...', import.meta.url) 静态转换为 http 资源 URL，
-  // import.meta.url 本身仍是 file: —— 与 AdvisorPage.template.test.js 同惯例走项目根相对路径。
-  const source = readFileSync(resolve(process.cwd(), 'src/ui/components/home/HomeMultiRoundPanel.vue'), 'utf8');
-
-  it('routes every per-round header through togglePerRoundSort with indicators', () => {
-    expect(source).toContain('data-per-round-sort="round"');
-    expect(source).toContain('data-per-round-sort="seed"');
-    expect(source).toContain(':data-per-round-sort="metric.key"');
-    expect(source).toContain('@click="togglePerRoundSort(metric.key)"');
-    expect(source).toContain('getPerRoundSortIndicator(metric.key)');
-    expect(source).toContain('sortPerRoundRows(rows)');
-  });
-});
-
 describe('SimulationResultsView multi-round wiring', () => {
   it('renders the panel only when results.multiRound.rounds >= 2', async () => {
     const simulator = useSimulatorStore();
@@ -305,6 +271,7 @@ describe('SimulationResultsView multi-round wiring', () => {
 
     simulator.results.multiRound = buildMultiRound({
       rounds: 1,
+      firstSuccessfulRound: 1,
       failedCount: 0,
       perRound: [{ round: 1, seed: 111111, failed: false, error: '' }],
     });
@@ -314,11 +281,51 @@ describe('SimulationResultsView multi-round wiring', () => {
     simulator.results.multiRound = buildMultiRound();
     await nextTick();
     expect(wrapper.text()).toContain('Multi-round Statistics');
+    expect(wrapper.text()).toContain('round 2 of 3');
 
     simulator.results.multiRound = null;
     await nextTick();
     expect(wrapper.text()).not.toContain('Multi-round Statistics');
+    expect(wrapper.text()).not.toContain('round 2 of 3');
 
     wrapper.unmount();
+  });
+});
+
+const viewSource = readFileSync(resolve(process.cwd(), 'src/ui/components/SimulationResultsView.vue'), 'utf8');
+
+describe('SimulationResultsView presentation', () => {
+  it('uses official skill and combat-stat names throughout result views', () => {
+    expect(viewSource).toContain('getSkillName(column.skillHrid');
+    expect(viewSource).toContain("getCombatStatName('staminaExperience'");
+    expect(viewSource).toContain("getCombatStatName('retaliation'");
+    expect(viewSource).toContain("getBuffTypeName('/buff_types/damage'");
+    expect(viewSource).toContain("getOfficialGameText('combatUnit', 'autoAttack'");
+    expect(viewSource).toContain("getOfficialGameText('ability', 'ability', 'Ability')");
+  });
+
+  it('normalizes whole scroll minutes and distinguishes paused usage', () => {
+    expect(viewSource).toContain('const totalWholeMinutes = Math.floor(totalMinutes);');
+    expect(viewSource).toContain('const minutes = totalWholeMinutes % 60;');
+    expect(viewSource).not.toContain('Math.round(totalMinutes)');
+    expect(viewSource).toContain('activeScrollUsageDisabled.value || activeScrollUsageRows.value.length > 0');
+    expect(viewSource).toContain('activeScrollUsage.value?.root?.disabled === true');
+    expect(viewSource).toContain('common:vue.results.scrollsDisabled');
+  });
+
+  it('annotates both timeline and details and explains missing multi-round wipe logs', () => {
+    expect(viewSource.split('{{ firstRoundNoteText }}').length - 1).toBe(2);
+    expect(viewSource).toContain("'common:vue.results.multiRound.wipeEventsNotRecorded'");
+    expect(viewSource).toContain('const wipeEventsEmptyText = computed(');
+    expect(viewSource).toContain('multiRound && Number(multiRound.rounds) >= 2');
+    expect(viewSource).toContain('{{ wipeEventsEmptyText }}');
+  });
+
+  it('compacts encounter rates and keeps individual combat log values exact', () => {
+    expect(viewSource).toContain('${formatNumber(encountersPerHour)}/h');
+    expect(viewSource).toContain('${formatNumber(Number(deaths || 0) / hours)}/h');
+    expect(viewSource).not.toContain('.toFixed(1)}/h');
+    expect(viewSource.split('formatExactNumber(log.').length - 1).toBe(3);
+    expect(viewSource).not.toContain('formatNumber(log.');
   });
 });

@@ -7,41 +7,20 @@ import skillDetailMap from '../../combatsimulator/data/skillDetailMap.json';
 import { houseRoomHrids, resolveEquipmentComboboxItems, zoneMonsterSpawnIndex } from '../gameDataIndex.js';
 import { ensurePlayerAdvancedState, normalizePlayerLoadouts } from '../playerConfig.js';
 
-// 2026-10-03 合并：原 5 个 shared/ 侧薄测试文件（gameDataIndex.drinkOptions /
-// gameDataIndex.equipmentCombobox / gameDataIndex.zoneMonsterSpawn / gameDataIndex.charmOptions /
-// playerConfig）。用例、断言与注释逐字保留，仅减少测试文件数——全量墙钟瓶颈在文件数与
-// fork 启停。
 const COMBAT_ACTION_TYPE_HRID = '/action_types/combat';
 
 describe('gameDataIndex & shared option projections', () => {
-  describe('gameDataIndex drinkOptions combatUsable projection', () => {
-    // drinkOptions.combatUsable 是战斗模拟器饮品下拉过滤的唯一语义依据
-    // （simulatorStore.getConsumableOptions）。本测试锁定构建期投影：
-    // 1) 每条饮品都必须携带布尔 combatUsable；
-    // 2) 该字段必须与原始表 consumableDetail.usableInActionTypeMap['/action_types/combat']
-    //    保持一致，防止构建脚本投影漂移或字段缺失导致过滤退化。
-    it('projects a boolean combatUsable for every drink option', () => {
-      const drinks = gameDataIndex.drinkOptions;
-      expect(Array.isArray(drinks)).toBe(true);
-      expect(drinks.length).toBeGreaterThan(0);
-      for (const drink of drinks) {
-        expect(typeof drink.combatUsable).toBe('boolean');
-      }
-    });
-
-    it('stays consistent with itemDetailMap usableInActionTypeMap', () => {
-      for (const drink of gameDataIndex.drinkOptions) {
-        const expected =
-          itemDetailMap[drink.hrid]?.consumableDetail?.usableInActionTypeMap?.[COMBAT_ACTION_TYPE_HRID] === true;
-        expect(drink.combatUsable, `${drink.hrid} combatUsable mismatch`).toBe(expected);
-      }
-    });
-
-    it('contains both combat-usable and non-combat drinks in current game data', () => {
-      const drinks = gameDataIndex.drinkOptions;
-      expect(drinks.some((drink) => drink.combatUsable)).toBe(true);
-      expect(drinks.some((drink) => !drink.combatUsable)).toBe(true);
-    });
+  it('projects combatUsable from the source map for both combat and non-combat drinks', () => {
+    const drinks = gameDataIndex.drinkOptions;
+    expect(Array.isArray(drinks)).toBe(true);
+    const flags = new Set();
+    for (const drink of drinks) {
+      const expected =
+        itemDetailMap[drink.hrid]?.consumableDetail?.usableInActionTypeMap?.[COMBAT_ACTION_TYPE_HRID] === true;
+      expect(drink.combatUsable, `${drink.hrid} combatUsable mismatch`).toBe(expected);
+      flags.add(drink.combatUsable);
+    }
+    expect(flags).toEqual(new Set([true, false]));
   });
 
   describe('resolveEquipmentComboboxItems', () => {
@@ -234,15 +213,8 @@ describe('gameDataIndex & shared option projections', () => {
         .map(([hrid]) => hrid),
     );
 
-    it('projects a boolean isCombatInert for every charm option', () => {
+    it('flags exactly the charms with a declared but empty combatStats object', () => {
       expect(Array.isArray(charms)).toBe(true);
-      expect(charms.length).toBeGreaterThan(0);
-      for (const charm of charms) {
-        expect(typeof charm.isCombatInert, `${charm.hrid} isCombatInert`).toBe('boolean');
-      }
-    });
-
-    it('keeps combatStats declared as an object on every charm (premise input shape)', () => {
       for (const charm of charms) {
         const item = itemDetailMap[charm.hrid];
         expect(item, `${charm.hrid} 在 itemDetailMap 中缺失`).toBeTruthy();
@@ -251,28 +223,16 @@ describe('gameDataIndex & shared option projections', () => {
           combatStats !== null && typeof combatStats === 'object',
           `${charm.hrid} 缺少 combatStats 对象：引擎 getCombatStat/getFocusTraining 会抛错，构建期已按 fail-safe 投影 isCombatInert=true 并告警`,
         ).toBe(true);
-      }
-    });
-
-    it('flags exactly the charms whose combatStats is empty (engine premise)', () => {
-      let flaggedCount = 0;
-      for (const charm of charms) {
-        const expected = statKeysOf(charm, 'combatStats').length === 0;
-        if (expected) {
-          flaggedCount += 1;
-        }
+        const expected = Object.keys(combatStats).length === 0;
         expect(charm.isCombatInert, `${charm.hrid} 判定应等于「combatStats 为空」`).toBe(expected);
       }
-      expect(flaggedCount).toBeGreaterThan(0);
-      expect(flaggedCount).toBeLessThan(charms.length);
     });
 
     it('keeps the flagged charms free of combat effects and full of life-skill stats (current-data invariant)', () => {
       for (const charm of charms.filter((option) => option.isCombatInert)) {
         // 当前数据下「惰性」与「生活护符」恰好等价，所以顺带锁定生活护符的数据不变量：战斗强化
         // 加成只在 combatStats 有基值时才会被引擎取用，但生活护符本就不该携带任何战斗面字段；
-        // 漂移即人工复核（缺数据的战斗护符会同时触发本断言与上面的输入形态断言）。
-        expect(statKeysOf(charm, 'combatStats'), `${charm.hrid} combatStats`).toEqual([]);
+        // 漂移即人工复核。
         expect(statKeysOf(charm, 'combatEnhancementBonuses'), `${charm.hrid} combatEnhancementBonuses`).toEqual([]);
         expect(statKeysOf(charm, 'noncombatStats').length, `${charm.hrid} noncombatStats`).toBeGreaterThan(0);
       }
@@ -292,8 +252,6 @@ describe('gameDataIndex & shared option projections', () => {
     it('separates skilling charms from combat charms in current game data', () => {
       expect(charms.find((charm) => charm.hrid === '/items/trainee_milking_charm')?.isCombatInert).toBe(true);
       expect(charms.find((charm) => charm.hrid === '/items/trainee_attack_charm')?.isCombatInert).toBe(false);
-      expect(charms.some((charm) => charm.isCombatInert)).toBe(true);
-      expect(charms.some((charm) => !charm.isCombatInert)).toBe(true);
     });
 
     it('indexes every charm the slot mapping can identify (index completeness)', () => {

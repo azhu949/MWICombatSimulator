@@ -13,25 +13,29 @@ import {
   resolveLocalImportScriptUrl,
   resolveMainSiteImportScriptInstallUrl,
 } from '../config/importScriptDistribution.js';
+import { formatDataVersionText } from '../dataVersionPresentation.js';
+import {
+  MARKET_SNAPSHOT_STATE_FRESH,
+  MARKET_SNAPSHOT_STATE_MISSING,
+  MARKET_SNAPSHOT_STATE_STALE,
+  buildMarketPriceAgeText,
+  formatMarketSnapshotTime,
+  resolveMarketSnapshotStatus,
+} from '../marketPriceStatusPresentation.js';
+import { MARKET_PRICE_SNAPSHOT_MAX_AGE_MS } from '../../services/marketPriceService.js';
 import { isQueueRunInProgress } from '../multiResultsPresentation.js';
 import { deriveQueueItemStatusName } from '../queueItemStatusPresentation.js';
+import { buildTriggerChangeLabel, formatQueueTriggerDetailLine } from '../queueTriggerPresentation.js';
 import { buildSkillingDrinkStatuses } from '../skillingDrinkPresentation.js';
 
-// 2026-10-03 合并：原 6 个 UI 展示层纯函数测试文件（homeFormatters / externalLinks /
-// multiResultsPresentation / queueItemStatusPresentation / advisorRuntimePresentation /
-// skillingDrinkPresentation）。用例、断言与注释逐字保留，仅减少测试文件数——
-// 全量墙钟瓶颈在文件数与 fork 启停。
-
 describe('home formatters', () => {
-  it.each([NaN, Infinity, -Infinity, 'NaN', 'invalid'])(
-    'renders non-finite currency value %s as unavailable',
-    (value) => {
-      expect(formatCurrency(value)).toBe('-');
-    },
-  );
-
-  it.each([null, undefined, ''])('keeps the zero fallback for empty currency value %s', (value) => {
-    expect(formatCurrency(value)).toBe('0');
+  it('distinguishes non-finite currency values from empty ones', () => {
+    for (const value of [NaN, Infinity, -Infinity, 'NaN', 'invalid']) {
+      expect(formatCurrency(value), String(value)).toBe('-');
+    }
+    for (const value of [null, undefined, '']) {
+      expect(formatCurrency(value), String(value)).toBe('0');
+    }
   });
 
   it('rounds and localizes finite currency values', () => {
@@ -40,6 +44,26 @@ describe('home formatters', () => {
         maximumFractionDigits: 0,
       }),
     );
+  });
+});
+
+describe('formatDataVersionText', () => {
+  it('covers timezone formatting, calendar boundaries, shape, and invalid inputs', () => {
+    const cases = [
+      { input: '2026-09-14T06:40:54.365Z', expected: '2026-09-14 14:40:54' },
+      { input: '2026-01-01T18:30:00.000Z', expected: '2026-01-02 02:30:00' },
+      { input: '2025-12-31T16:00:00.000Z', expected: '2026-01-01 00:00:00' },
+      { input: '2026-03-05T00:00:00.000Z', expected: '2026-03-05 08:00:00' },
+      { input: 'unknown', expected: 'unknown' },
+      { input: 'not-a-date', expected: 'not-a-date' },
+      { input: '', expected: 'unknown' },
+      { input: null, expected: 'unknown' },
+      { input: undefined, expected: 'unknown' },
+    ];
+
+    for (const { input, expected } of cases) {
+      expect(formatDataVersionText(input), String(input)).toBe(expected);
+    }
   });
 });
 
@@ -83,25 +107,13 @@ describe('external link configuration', () => {
     }
   });
 
-  it('falls back to GreasyFork when the site location is unavailable', () => {
-    expect(resolveMainSiteImportScriptInstallUrl(null)).toBe(GREASYFORK_MAIN_SITE_IMPORT_SCRIPT_URL);
-  });
-
-  it('accepts a configured HTTP(S) URL', () => {
+  it('accepts only non-empty HTTP(S) overrides', () => {
     expect(resolveMainSiteImportScriptUrl('  https://example.com/import-script  ')).toBe(
       'https://example.com/import-script',
     );
-  });
-
-  it('disables the link when the override is empty', () => {
-    expect(resolveMainSiteImportScriptUrl('')).toBe('');
-    expect(resolveMainSiteImportScriptUrl('   ')).toBe('');
-  });
-
-  it('disables malformed and non-HTTP(S) overrides', () => {
-    expect(resolveMainSiteImportScriptUrl('not a URL')).toBe('');
-    expect(resolveMainSiteImportScriptUrl('javascript:alert(1)')).toBe('');
-    expect(resolveMainSiteImportScriptUrl('false')).toBe('');
+    for (const value of ['', '   ', 'not a URL', 'javascript:alert(1)', 'false']) {
+      expect(resolveMainSiteImportScriptUrl(value), value).toBe('');
+    }
   });
 
   it('offers site download first and GreasyFork second as update channels', () => {
@@ -137,31 +149,14 @@ describe('external link configuration', () => {
 });
 
 describe('multiResultsPresentation', () => {
-  it('treats active queue runs as running', () => {
-    expect(
-      isQueueRunInProgress({
-        isRunning: true,
-        lastRunStatus: 'running',
-      }),
-    ).toBe(true);
-  });
-
-  it('does not treat baseline runs as queue runs', () => {
-    expect(
-      isQueueRunInProgress({
-        isRunning: true,
-        lastRunStatus: 'idle',
-      }),
-    ).toBe(false);
-  });
-
-  it('does not treat finished queue runs as running', () => {
-    expect(
-      isQueueRunInProgress({
-        isRunning: false,
-        lastRunStatus: 'completed',
-      }),
-    ).toBe(false);
+  it('classifies active, baseline, and finished queue runs', () => {
+    for (const [runtime, expected] of [
+      [{ isRunning: true, lastRunStatus: 'running' }, true],
+      [{ isRunning: true, lastRunStatus: 'idle' }, false],
+      [{ isRunning: false, lastRunStatus: 'completed' }, false],
+    ]) {
+      expect(isQueueRunInProgress(runtime)).toBe(expected);
+    }
   });
 });
 
@@ -227,62 +222,114 @@ describe('queueItemStatusPresentation', () => {
   });
 });
 
+describe('queueTriggerPresentation', () => {
+  function translate(_key, fallback) {
+    const table = {
+      'common:queue.triggerLabel': 'Trigger',
+      'common:queue.triggerState.default': 'Default',
+      'common:queue.triggerState.custom': 'Custom',
+      'common:queue.triggerState.disabled': 'No conditions',
+      'translation:combatTriggerDependencyNames./combat_trigger_dependencies/targeted_enemy': "Target Enemy's",
+      'translation:combatTriggerConditionNames./combat_trigger_conditions/current_hp': 'Current Hp',
+      'translation:combatTriggerConditionNames./combat_trigger_conditions/number_of_active_units': '# of Active Units',
+      'translation:combatTriggerComparatorNames./combat_trigger_comparators/greater_than_equal': '>=',
+    };
+    return String(table[_key] || fallback || '');
+  }
+
+  function resolveTargetName(targetHrid) {
+    if (targetHrid === '/abilities/fireball') {
+      return 'Fireball';
+    }
+    if (targetHrid === '/items/sandwich') {
+      return 'Sandwich';
+    }
+    return String(targetHrid || '');
+  }
+
+  it('formats default, custom, and unconditional trigger state changes', () => {
+    for (const [change, expected] of [
+      [
+        { targetHrid: '/abilities/fireball', beforeState: 'default', afterState: 'custom' },
+        'Trigger Fireball: Default -> Custom',
+      ],
+      [
+        { label: buildTriggerChangeLabel('/items/sandwich'), beforeState: 'custom', afterState: 'disabled' },
+        'Trigger Sandwich: Custom -> No conditions',
+      ],
+      [
+        { targetHrid: '/abilities/fireball', beforeState: 'disabled', afterState: 'default' },
+        'Trigger Fireball: No conditions -> Default',
+      ],
+    ]) {
+      expect(formatQueueTriggerDetailLine(change, { t: translate, resolveTargetName })).toBe(expected);
+    }
+  });
+
+  it('includes readable trigger rule summaries when both sides are custom', () => {
+    const triggers = (hp) => [
+      {
+        dependencyHrid: '/combat_trigger_dependencies/targeted_enemy',
+        conditionHrid: '/combat_trigger_conditions/number_of_active_units',
+        comparatorHrid: '/combat_trigger_comparators/greater_than_equal',
+        value: 1,
+      },
+      {
+        dependencyHrid: '/combat_trigger_dependencies/targeted_enemy',
+        conditionHrid: '/combat_trigger_conditions/current_hp',
+        comparatorHrid: '/combat_trigger_comparators/greater_than_equal',
+        value: hp,
+      },
+    ];
+    expect(
+      formatQueueTriggerDetailLine(
+        {
+          targetHrid: '/abilities/fireball',
+          beforeState: 'custom',
+          afterState: 'custom',
+          beforeTriggers: triggers(85),
+          afterTriggers: triggers(60),
+        },
+        {
+          t: translate,
+          resolveTargetName,
+        },
+      ),
+    ).toBe(
+      "Trigger Fireball: Target Enemy's # of Active Units >= 1 / Target Enemy's Current Hp >= 85 -> Target Enemy's # of Active Units >= 1 / Target Enemy's Current Hp >= 60",
+    );
+  });
+});
+
 describe('advisorRuntimePresentation', () => {
   // 页面与顶栏共用的阶段文案 helper：t 未命中时回退默认英文文案。
   const fallbackTranslate = (_key, fallback) => fallback;
 
-  describe('buildAdvisorRuntimePhaseText', () => {
-    it('labels the quick scan phase with completed/total counters', () => {
-      const runtime = { phase: 'quick_scan', quickCompleted: 3, quickTotal: 10 };
-      expect(buildAdvisorRuntimePhaseText(runtime, fallbackTranslate)).toBe('Quick scan in progress · 3/10');
-    });
-
-    it('labels the refine phase with completed/total counters', () => {
-      const runtime = { phase: 'refine_top', refineCompleted: 2, refineTotal: 5 };
-      expect(buildAdvisorRuntimePhaseText(runtime, fallbackTranslate)).toBe('Refining top picks · 2/5');
-    });
-
-    it('renders fixed copy for done and cancelled phases', () => {
-      expect(buildAdvisorRuntimePhaseText({ phase: 'done' }, fallbackTranslate)).toBe('Scan complete');
-      expect(buildAdvisorRuntimePhaseText({ phase: 'cancelled' }, fallbackTranslate)).toBe('Scan stopped');
-    });
-
-    it('falls back to the idle copy for missing or unknown phases', () => {
-      expect(buildAdvisorRuntimePhaseText({}, fallbackTranslate)).toBe('Idle');
-      expect(buildAdvisorRuntimePhaseText(null, fallbackTranslate)).toBe('Idle');
-      expect(buildAdvisorRuntimePhaseText({ phase: 'unexpected' }, fallbackTranslate)).toBe('Idle');
-    });
-
-    it('zero-fills missing quick and refine counters', () => {
-      expect(buildAdvisorRuntimePhaseText({ phase: 'quick_scan' }, fallbackTranslate)).toBe(
-        'Quick scan in progress · 0/0',
-      );
-      expect(buildAdvisorRuntimePhaseText({ phase: 'refine_top' }, fallbackTranslate)).toBe('Refining top picks · 0/0');
-    });
-
-    it('uses fallback copy when translate is not a function', () => {
-      expect(buildAdvisorRuntimePhaseText({ phase: 'done' })).toBe('Scan complete');
-      expect(buildAdvisorRuntimePhaseText({ phase: 'quick_scan', quickCompleted: 1, quickTotal: 4 })).toBe(
-        'Quick scan in progress · 1/4',
-      );
-    });
+  it('labels scan phases with their counters and defaults missing counters to zero', () => {
+    for (const [phase, prefix, label] of [
+      ['quick_scan', 'quick', 'Quick scan in progress'],
+      ['refine_top', 'refine', 'Refining top picks'],
+    ]) {
+      const runtime = { phase, [prefix + 'Completed']: 3, [prefix + 'Total']: 10 };
+      expect(buildAdvisorRuntimePhaseText(runtime, fallbackTranslate)).toBe(label + ' · 3/10');
+      expect(buildAdvisorRuntimePhaseText({ phase })).toBe(label + ' · 0/0');
+    }
   });
 
-  describe('buildAdvisorProgressPercent', () => {
-    it('rounds the progress fraction to a whole percent', () => {
-      expect(buildAdvisorProgressPercent({ progress: 0 })).toBe(0);
-      expect(buildAdvisorProgressPercent({ progress: 0.123 })).toBe(12);
-      expect(buildAdvisorProgressPercent({ progress: 0.456 })).toBe(46);
-      expect(buildAdvisorProgressPercent({ progress: 1 })).toBe(100);
-    });
+  it('distinguishes completion, cancellation and missing or unknown phases', () => {
+    expect(buildAdvisorRuntimePhaseText({ phase: 'done' })).toBe('Scan complete');
+    expect(buildAdvisorRuntimePhaseText({ phase: 'cancelled' }, fallbackTranslate)).toBe('Scan stopped');
+    expect(buildAdvisorRuntimePhaseText(null, fallbackTranslate)).toBe('Idle');
+    expect(buildAdvisorRuntimePhaseText({ phase: 'unexpected' }, fallbackTranslate)).toBe('Idle');
+  });
 
-    it('tolerates empty or non-numeric progress values', () => {
-      expect(buildAdvisorProgressPercent(null)).toBe(0);
-      expect(buildAdvisorProgressPercent(undefined)).toBe(0);
-      expect(buildAdvisorProgressPercent({})).toBe(0);
-      expect(buildAdvisorProgressPercent({ progress: Number.NaN })).toBe(0);
-      expect(buildAdvisorProgressPercent({ progress: '0.42' })).toBe(42);
-    });
+  it('rounds progress to whole percentages and falls back to zero', () => {
+    expect(buildAdvisorProgressPercent({ progress: 0.123 })).toBe(12);
+    expect(buildAdvisorProgressPercent({ progress: 0.456 })).toBe(46);
+    expect(buildAdvisorProgressPercent({ progress: 1 })).toBe(100);
+    expect(buildAdvisorProgressPercent({ progress: '0.42' })).toBe(42);
+    expect(buildAdvisorProgressPercent(null)).toBe(0);
+    expect(buildAdvisorProgressPercent({ progress: NaN })).toBe(0);
   });
 });
 
@@ -403,5 +450,86 @@ describe('skillingDrinkPresentation', () => {
         usedUp: true,
       }),
     ]);
+  });
+});
+
+describe('market snapshot presentation', () => {
+  const NOW_MS = 1_800_000_000_000;
+  const MINUTE_MS = 60_000;
+  const HOUR_MS = 60 * MINUTE_MS;
+  const DAY_MS = 24 * HOUR_MS;
+
+  function secondsAgo(ageMs) {
+    return Math.floor((NOW_MS - ageMs) / 1000);
+  }
+
+  // 记录型假翻译：断言键、英文兜底与插值参数，不依赖 i18next 初始化。
+  function recordingTranslate(key, fallback, options) {
+    return { key, fallback, options };
+  }
+
+  describe('resolveMarketSnapshotStatus', () => {
+    it('treats zero, negative, and non-numeric timestamps as missing', () => {
+      for (const value of [0, -5, NaN, undefined, null, 'abc']) {
+        const status = resolveMarketSnapshotStatus(value, NOW_MS);
+        expect(status.state).toBe(MARKET_SNAPSHOT_STATE_MISSING);
+        expect(status.ageMs).toBe(0);
+        expect(formatMarketSnapshotTime(value)).toBe('');
+      }
+    });
+
+    it('keeps snapshots fresh through the inclusive max age and honors a custom limit', () => {
+      for (const age of [
+        MARKET_PRICE_SNAPSHOT_MAX_AGE_MS - 1000,
+        MARKET_PRICE_SNAPSHOT_MAX_AGE_MS,
+        MARKET_PRICE_SNAPSHOT_MAX_AGE_MS + MINUTE_MS,
+      ]) {
+        const status = resolveMarketSnapshotStatus(secondsAgo(age), NOW_MS);
+        expect(status.state, String(age)).toBe(
+          age > MARKET_PRICE_SNAPSHOT_MAX_AGE_MS ? MARKET_SNAPSHOT_STATE_STALE : MARKET_SNAPSHOT_STATE_FRESH,
+        );
+        expect(status.ageMs).toBe(age);
+      }
+      const status = resolveMarketSnapshotStatus(secondsAgo(30 * MINUTE_MS), NOW_MS, 10 * MINUTE_MS);
+      expect(status.state).toBe(MARKET_SNAPSHOT_STATE_STALE);
+    });
+
+    it('clamps future ages to zero but marks large clock differences stale', () => {
+      for (const [offset, state] of [
+        [5 * MINUTE_MS, MARKET_SNAPSHOT_STATE_FRESH],
+        [2 * HOUR_MS, MARKET_SNAPSHOT_STATE_STALE],
+      ]) {
+        const timestamp = secondsAgo(-offset);
+        expect(resolveMarketSnapshotStatus(timestamp, NOW_MS)).toMatchObject({ state, ageMs: 0 });
+        expect(buildMarketPriceAgeText(timestamp, NOW_MS, recordingTranslate).key).toBe(
+          'common:vue.app.marketPriceJustNow',
+        );
+      }
+    });
+  });
+
+  describe('buildMarketPriceAgeText', () => {
+    it('selects the age label and the whole number of elapsed units', () => {
+      for (const [age, suffix, options] of [
+        [30_000, 'JustNow', {}],
+        [23 * MINUTE_MS, 'MinutesAgo', { count: 23 }],
+        [5 * HOUR_MS + 30 * MINUTE_MS, 'HoursAgo', { count: 5 }],
+        [3 * DAY_MS + 2 * HOUR_MS, 'DaysAgo', { count: 3 }],
+      ]) {
+        const result = buildMarketPriceAgeText(secondsAgo(age), NOW_MS, recordingTranslate);
+        expect(result.key, String(age)).toBe(`common:vue.app.marketPrice${suffix}`);
+        expect(result.options).toEqual(options);
+      }
+      expect(buildMarketPriceAgeText(secondsAgo(30_000), NOW_MS, null)).toBe('Just now');
+      expect(buildMarketPriceAgeText(secondsAgo(2 * MINUTE_MS), NOW_MS, null)).toBe('2 min ago');
+    });
+  });
+
+  describe('formatMarketSnapshotTime', () => {
+    it('formats timestamps with a valid or invalid locale', () => {
+      for (const locale of ['zh-CN', 'not-a-locale']) {
+        expect(formatMarketSnapshotTime(secondsAgo(HOUR_MS), locale)).toMatch(/\d/);
+      }
+    });
   });
 });

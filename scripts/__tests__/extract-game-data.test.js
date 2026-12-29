@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
+import { hasRequiredClientDataKeys } from '../game-data-targets.js';
 
 const SCRIPT_PATH = path.resolve('scripts/extract-game-data.js');
 
@@ -322,7 +323,8 @@ describe('extract-game-data CLI', () => {
 
     delete incompleteClientData.enhancementLevelSuccessRateTable;
     fs.mkdirSync(outputDir, { recursive: true });
-    fs.writeFileSync(path.join(outputDir, 'enhancementLevelSuccessRateTable.json'), '[0.99]\n', 'utf8');
+    const existingTable = path.join(outputDir, 'enhancementLevelSuccessRateTable.json');
+    fs.writeFileSync(existingTable, '[0.99]\n', 'utf8');
     fs.writeFileSync(inputPath, `${JSON.stringify(incompleteClientData, null, 2)}\n`, 'utf8');
 
     expect(() =>
@@ -330,47 +332,18 @@ describe('extract-game-data CLI', () => {
         cwd: path.resolve('.'),
         stdio: 'pipe',
       }),
-    ).toThrow();
-  });
-
-  it.each(['guildBuffDetailMap', 'guildShrineDetailMap'])('rejects payloads that omit required %s', (requiredKey) => {
-    const tempDir = createTempDir();
-    const inputPath = path.join(tempDir, 'initClientData.json');
-    const outputDir = path.join(tempDir, 'maps');
-    const incompleteClientData = { ...BASE_CLIENT_DATA };
-
-    delete incompleteClientData[requiredKey];
-    fs.writeFileSync(inputPath, `${JSON.stringify(incompleteClientData, null, 2)}\n`, 'utf8');
-
-    expect(() =>
-      execFileSync(process.execPath, [SCRIPT_PATH, '--input', inputPath, '--output', outputDir], {
-        cwd: path.resolve('.'),
-        stdio: 'pipe',
-      }),
-    ).toThrow();
-    expect(fs.existsSync(path.join(outputDir, `${requiredKey}.json`))).toBe(false);
+    ).toThrow('Unable to resolve init client data');
+    expect(fs.readdirSync(outputDir)).toEqual(['enhancementLevelSuccessRateTable.json']);
+    expect(JSON.parse(fs.readFileSync(existingTable, 'utf8'))).toEqual([0.99]);
   });
 
   it.each(['guildBuffDetailMap', 'guildShrineDetailMap'])(
-    'rejects payloads that contain empty required %s',
+    'rejects missing and empty %s in the client data validator',
     (requiredKey) => {
-      const tempDir = createTempDir();
-      const inputPath = path.join(tempDir, 'initClientData.json');
-      const outputDir = path.join(tempDir, 'maps');
-      const incompleteClientData = {
-        ...BASE_CLIENT_DATA,
-        [requiredKey]: {},
-      };
-
-      fs.writeFileSync(inputPath, `${JSON.stringify(incompleteClientData, null, 2)}\n`, 'utf8');
-
-      expect(() =>
-        execFileSync(process.execPath, [SCRIPT_PATH, '--input', inputPath, '--output', outputDir], {
-          cwd: path.resolve('.'),
-          stdio: 'pipe',
-        }),
-      ).toThrow();
-      expect(fs.existsSync(path.join(outputDir, `${requiredKey}.json`))).toBe(false);
+      const clientData = { ...BASE_CLIENT_DATA };
+      delete clientData[requiredKey];
+      expect(hasRequiredClientDataKeys(clientData)).toBe(false);
+      expect(hasRequiredClientDataKeys({ ...clientData, [requiredKey]: {} })).toBe(false);
     },
   );
 
@@ -402,148 +375,39 @@ describe('extract-game-data CLI', () => {
     expect(JSON.parse(fs.readFileSync(allOutputPath, 'utf8'))).toEqual(BASE_CLIENT_DATA);
   });
 
-  it('skips tracked files that are missing from payload and still writes --all output', () => {
+  it('skips missing tracked files, resets stale optional maps and preserves the payload in --all output', () => {
     const tempDir = createTempDir();
     const inputPath = path.join(tempDir, 'initClientData.json');
     const outputDir = path.join(tempDir, 'maps');
     const allOutputPath = path.join(tempDir, 'initClientData.full.json');
-    const clientDataWithoutLevelExperienceTable = { ...BASE_CLIENT_DATA };
+    const clientData = { ...BASE_CLIENT_DATA };
+    const optionalMaps = ['communityBuffTypeDetailMap', 'buffTypeDetailMap', 'itemCategoryDetailMap', 'skillDetailMap'];
 
-    delete clientDataWithoutLevelExperienceTable.levelExperienceTable;
-
-    fs.writeFileSync(inputPath, `${JSON.stringify(clientDataWithoutLevelExperienceTable, null, 2)}\n`, 'utf8');
+    delete clientData.levelExperienceTable;
+    fs.mkdirSync(outputDir, { recursive: true });
+    for (const key of optionalMaps) {
+      fs.writeFileSync(path.join(outputDir, `${key}.json`), JSON.stringify(clientData[key]), 'utf8');
+      delete clientData[key];
+    }
+    fs.writeFileSync(inputPath, JSON.stringify(clientData), 'utf8');
 
     const output = execFileSync(
       process.execPath,
       [SCRIPT_PATH, '--input', inputPath, '--output', outputDir, '--all', '--all-output', allOutputPath],
-      {
-        cwd: path.resolve('.'),
-        stdio: 'pipe',
-      },
-    ).toString('utf8');
+      { encoding: 'utf8' },
+    );
 
     expect(fs.readdirSync(outputDir).sort()).toEqual(EXPECTED_OUTPUT_FILES_WITHOUT_LEVEL_EXPERIENCE_TABLE);
+    expect(JSON.parse(fs.readFileSync(allOutputPath, 'utf8'))).toEqual(clientData);
     expect(output).toContain('Skipped 1 tracked game-data file because the payload did not include it:');
     expect(output).toContain('levelExperienceTable.json');
-    expect(fs.existsSync(allOutputPath)).toBe(true);
-    expect(JSON.parse(fs.readFileSync(allOutputPath, 'utf8'))).toEqual(clientDataWithoutLevelExperienceTable);
-  });
-
-  it('resets optional community buff data to an empty object when the payload no longer includes it', () => {
-    const tempDir = createTempDir();
-    const inputPath = path.join(tempDir, 'initClientData.json');
-    const outputDir = path.join(tempDir, 'maps');
-    const clientDataWithoutCommunityBuffTypeDetailMap = { ...BASE_CLIENT_DATA };
-    const staleCommunityBuffPath = path.join(outputDir, 'communityBuffTypeDetailMap.json');
-
-    delete clientDataWithoutCommunityBuffTypeDetailMap.communityBuffTypeDetailMap;
-
-    fs.mkdirSync(outputDir, { recursive: true });
-    fs.writeFileSync(
-      staleCommunityBuffPath,
-      `${JSON.stringify(
-        {
-          '/community_buff_types/experience': {
-            buff: {
-              uniqueHrid: '/buff_uniques/stale_community_buff',
-              typeHrid: '/buff_types/wisdom',
-              flatBoost: 0.9,
-              flatBoostLevelBonus: 0.1,
-            },
-          },
-        },
-        null,
-        2,
-      )}\n`,
-      'utf8',
-    );
-    fs.writeFileSync(inputPath, `${JSON.stringify(clientDataWithoutCommunityBuffTypeDetailMap, null, 2)}\n`, 'utf8');
-
-    const output = execFileSync(process.execPath, [SCRIPT_PATH, '--input', inputPath, '--output', outputDir], {
-      cwd: path.resolve('.'),
-      stdio: 'pipe',
-    }).toString('utf8');
-
-    expect(JSON.parse(fs.readFileSync(staleCommunityBuffPath, 'utf8'))).toEqual({});
     expect(output).toContain(
-      'Reset 1 optional tracked game-data file to fallback because the payload did not include it:',
+      'Reset 4 optional tracked game-data file to fallback because the payload did not include it:',
     );
-    expect(output).toContain('communityBuffTypeDetailMap.json');
-  });
-
-  it('resets runtime label detail maps to empty objects when the payload no longer includes them', () => {
-    const tempDir = createTempDir();
-    const inputPath = path.join(tempDir, 'initClientData.json');
-    const outputDir = path.join(tempDir, 'maps');
-    const clientDataWithoutRuntimeLabelMaps = { ...BASE_CLIENT_DATA };
-    const staleFilePaths = {
-      buffTypeDetailMap: path.join(outputDir, 'buffTypeDetailMap.json'),
-      itemCategoryDetailMap: path.join(outputDir, 'itemCategoryDetailMap.json'),
-      skillDetailMap: path.join(outputDir, 'skillDetailMap.json'),
-    };
-
-    delete clientDataWithoutRuntimeLabelMaps.buffTypeDetailMap;
-    delete clientDataWithoutRuntimeLabelMaps.itemCategoryDetailMap;
-    delete clientDataWithoutRuntimeLabelMaps.skillDetailMap;
-
-    fs.mkdirSync(outputDir, { recursive: true });
-    fs.writeFileSync(
-      staleFilePaths.buffTypeDetailMap,
-      `${JSON.stringify(
-        {
-          '/buff_types/stale': {
-            hrid: '/buff_types/stale',
-            name: 'Stale Buff Type',
-          },
-        },
-        null,
-        2,
-      )}\n`,
-      'utf8',
-    );
-    fs.writeFileSync(
-      staleFilePaths.itemCategoryDetailMap,
-      `${JSON.stringify(
-        {
-          '/item_categories/stale': {
-            hrid: '/item_categories/stale',
-            name: 'Stale Item Category',
-          },
-        },
-        null,
-        2,
-      )}\n`,
-      'utf8',
-    );
-    fs.writeFileSync(
-      staleFilePaths.skillDetailMap,
-      `${JSON.stringify(
-        {
-          '/skills/stale': {
-            hrid: '/skills/stale',
-            name: 'Stale Skill',
-          },
-        },
-        null,
-        2,
-      )}\n`,
-      'utf8',
-    );
-    fs.writeFileSync(inputPath, `${JSON.stringify(clientDataWithoutRuntimeLabelMaps, null, 2)}\n`, 'utf8');
-
-    const output = execFileSync(process.execPath, [SCRIPT_PATH, '--input', inputPath, '--output', outputDir], {
-      cwd: path.resolve('.'),
-      stdio: 'pipe',
-    }).toString('utf8');
-
-    expect(JSON.parse(fs.readFileSync(staleFilePaths.buffTypeDetailMap, 'utf8'))).toEqual({});
-    expect(JSON.parse(fs.readFileSync(staleFilePaths.itemCategoryDetailMap, 'utf8'))).toEqual({});
-    expect(JSON.parse(fs.readFileSync(staleFilePaths.skillDetailMap, 'utf8'))).toEqual({});
-    expect(output).toContain(
-      'Reset 3 optional tracked game-data file to fallback because the payload did not include it:',
-    );
-    expect(output).toContain('buffTypeDetailMap.json');
-    expect(output).toContain('itemCategoryDetailMap.json');
-    expect(output).toContain('skillDetailMap.json');
+    for (const key of optionalMaps) {
+      const file = `${key}.json`;
+      expect(JSON.parse(fs.readFileSync(path.join(outputDir, file), 'utf8'))).toEqual({});
+      expect(output).toContain(file);
+    }
   });
 });

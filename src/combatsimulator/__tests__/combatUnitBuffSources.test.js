@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import Buff from '../buff.js';
+import { createCombatScrollBuff } from '../combatScrollBuff.js';
+import { COMBAT_SCROLL_DURATION_NS } from '../../shared/combatScrolls.js';
 import CombatUnit, { buffsAffectStatsEqually } from '../combatUnit.js';
 import abilityDetailMap from '../data/abilityDetailMap.json';
 import Player from '../player.js';
@@ -30,6 +32,20 @@ function addStrongestBuff(unit, buff, currentTime, sourceHrid) {
     sourcePolicy: BUFF_SOURCE_POLICY.STRONGEST,
   });
 }
+
+describe('createCombatScrollBuff', () => {
+  it('adapts a shared scroll template into a simulator Buff', () => {
+    const buff = createCombatScrollBuff('/items/seal_of_damage');
+
+    expect(buff).toBeInstanceOf(Buff);
+    expect(buff.uniqueHrid).toBe('/buff_uniques/personal_damage');
+    expect(buff.duration).toBe(COMBAT_SCROLL_DURATION_NS);
+  });
+
+  it('returns null for an unknown scroll', () => {
+    expect(createCombatScrollBuff('/items/not_a_scroll')).toBeNull();
+  });
+});
 
 describe('CombatUnit permanent buff defaults and shared-input contract', () => {
   it('generates permanent buffs without zone/extra buffs assigned (array-shaped defaults)', () => {

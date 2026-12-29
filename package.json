@@ -16,10 +16,10 @@
     "verify-pages-build": "node scripts/verify-pages-build.js",
     "preview": "vite preview",
     "start": "node scripts/sync-userscript-to-public.mjs && vite",
-    "test": "vitest run && prettier --check .",
+    "test": "vitest run && npm run format:check",
     "extract-game-data": "node scripts/extract-game-data.js",
     "extract-game-data:official": "node scripts/extract-game-data-from-official.js",
-    "format:check": "prettier --check .",
+    "format:check": "prettier --check . --cache",
     "format:fix": "prettier --write ."
   },
   "repository": {

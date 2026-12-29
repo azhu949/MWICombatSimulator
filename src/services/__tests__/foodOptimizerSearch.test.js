@@ -71,6 +71,19 @@ function setup({ onUpdate, failAfter = Infinity, items, workerLimit = 3 } = {}) 
 }
 
 describe('bounded exhaustive food search', () => {
+  it.each(['payload', 'simulation'])('refuses a labyrinth in %s before allocating any Worker', async (field) => {
+    const workerFactory = vi.fn();
+    const request = { rounds: 1, seeds: [1], [field]: { labyrinth: { labyrinthHrid: 'excluded' } } };
+    const report = await createFoodOptimizerSearch({ request, items: [], foodSlots: 3, workerLimit: 4, workerFactory })
+      .done;
+    expect(report).toMatchObject({
+      status: 'error',
+      complete: false,
+      error: 'common:foodOptimizer.labyrinthUnsupported',
+    });
+    expect(workerFactory).not.toHaveBeenCalled();
+  });
+
   it('counts actual simulations and reused rounds independently of logical progress', async () => {
     const items = [{ hrid: 'mana', kind: 'mp', restore: 50, price: 1, thresholds: [100, 50] }];
     const client = {
@@ -150,7 +163,6 @@ describe('bounded exhaustive food search', () => {
 
   it('prioritizes successful defaults without losing feasible lower thresholds in a failed two-mana-food combination', async () => {
     const calls = [];
-    let client;
     const request = {
       rounds: 1,
       seeds: [1],
@@ -161,7 +173,7 @@ describe('bounded exhaustive food search', () => {
       { hrid: 'mana-food', kind: 'mp', restore: 20, price: 1, thresholds: [100, 20, 10] },
       { hrid: 'other-mana-food', kind: 'mp', restore: 30, price: 1, thresholds: [100, 30] },
     ];
-    client = {
+    const client = {
       stop: vi.fn(),
       async call(message) {
         if (message.type === 'init') return;

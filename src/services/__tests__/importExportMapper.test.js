@@ -120,6 +120,23 @@ function createConfiguredPlayer(id = 1) {
 }
 
 describe('importExportMapper', () => {
+  it('clears known non-combat drinks on solo import and preserves combat and unknown entries', () => {
+    const base = createEmptyPlayerConfig('1');
+    for (const [drinks, expected] of [
+      [
+        ['/items/brewing_tea', '/items/attack_coffee', '/items/foraging_tea'],
+        ['', '/items/attack_coffee', ''],
+      ],
+      [
+        ['/items/not_a_real_drink', '', ''],
+        ['/items/not_a_real_drink', '', ''],
+      ],
+    ]) {
+      const payload = JSON.stringify({ version: 2, player: { ...base, drinks } });
+      expect(importSoloConfig(payload, base, createSimulationSettings()).player.drinks).toEqual(expected);
+    }
+  });
+
   it('exports modern group payload', () => {
     const players = [createConfiguredPlayer(1), createConfiguredPlayer(2)];
     const settings = createSimulationSettings();

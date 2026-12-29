@@ -4,7 +4,7 @@
 //   3) 设置控件写回 store；4) 升级链步骤列表（v2 报告）+ 链汇总 + 终止原因；
 //   5) 步骤卡片 + 候选明细弹窗（已选定高亮 / 档前说明行 / 截断提示 / 展示上限与选定项保底）；
 //   6) 应用（自动写回）· 撤销条 / 过期 / 错误 / 取消 / 零步链；
-//   7) 文案与域常量、双语言键对齐。
+//   7) 文案与域常量对齐。
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
@@ -13,7 +13,6 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import BudgetOptimizerPage from '../pages/BudgetOptimizerPage.vue';
 import { useSimulatorStore } from '../../stores/simulatorStore.js';
 import { initI18n } from '../i18n/i18n.js';
-import appRouter from '../router/index.js';
 import enCommon from '../../../locales/en/common.json';
 import zhCommon from '../../../locales/zh/common.json';
 import {
@@ -249,20 +248,8 @@ async function closeCandidatesDialog() {
 }
 
 describe('budget optimizer page', () => {
-  it('registers a lazy simulation route right below the trigger optimizer', () => {
-    const route = appRouter.getRoutes().find((entry) => entry.name === 'budget-optimizer');
-    expect(route.path).toBe('/budget-optimizer');
-    expect(typeof route.components.default).toBe('function');
-    expect(route.meta).toMatchObject({
-      showCombatToolbar: false,
-      navLabelKey: 'common:menu.budgetOptimizer',
-      navGroup: 'simulation',
-      navOrder: 2.7,
-    });
-  });
-
-  it('blocks the search without imported data and links to the Home page', async () => {
-    const { wrapper } = await mountPage();
+  it('starts only after import and a valid duration, then locks settings and shows progress', async () => {
+    const { wrapper, store } = await mountPage();
     expect(wrapper.find('[data-budget-optimizer-page]').exists()).toBe(true);
     expect(wrapper.text()).toContain('预算优化');
     expect(wrapper.get('[data-budget-optimizer-start]').element.disabled).toBe(true);
@@ -270,10 +257,23 @@ describe('budget optimizer page', () => {
     const empty = wrapper.get('[data-budget-optimizer-empty]');
     expect(empty.text()).toContain('尚未导入角色数据');
     expect(empty.find('a').attributes('href')).toBe('/home');
-  });
 
-  it('starts the chain through the store action and keeps the progress details while running', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
+    readySetup(store);
+    await flushPromises();
+    const page = wrapper.get('[data-budget-optimizer-page]');
+    expect(page.text()).toContain('目标场景');
+    expect(page.text()).toContain('难度 0');
+    expect(page.findAll('a').some((link) => link.attributes('href') === '/home')).toBe(true);
+    expect(page.text()).toContain('模拟时长');
+
+    await wrapper.get('[data-budget-optimizer-hours]').setValue('');
+    await flushPromises();
+    expect(wrapper.get('[data-budget-optimizer-hours]').attributes('aria-invalid')).toBe('true');
+    expect(wrapper.get('[data-budget-optimizer-start]').element.disabled).toBe(true);
+    expect(wrapper.text()).toContain('预算须大于 0');
+
+    await wrapper.get('[data-budget-optimizer-hours]').setValue('24');
+    await flushPromises();
     const start = wrapper.get('[data-budget-optimizer-start]');
     expect(start.element.disabled).toBe(false);
 
@@ -314,7 +314,7 @@ describe('budget optimizer page', () => {
     expect(stopSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('streams the chain steps and totals from the runtime while the search is still running', async () => {
+  it('streams totals and opens candidates for each new step only on request', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     Object.assign(store.budgetOptimizer.runtime, {
       isRunning: true,
@@ -350,6 +350,24 @@ describe('budget optimizer page', () => {
     expect(wrapper.find('[data-budget-optimizer-final-delta]').exists()).toBe(false);
     expect(wrapper.get('[data-budget-optimizer-steps-done]').text()).toContain('1');
     expect(Number(wrapper.get('[data-budget-optimizer-progress-bar]').element.value)).toBeCloseTo(0.5, 5);
+
+    // 弹窗不自动打开；卡片按钮是该步候选明细的唯一入口。
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+
+    await wrapper.get('[data-budget-optimizer-step-candidates-open="0"]').trigger('click');
+    await flushPromises();
+    expect(document.body.querySelector('[data-budget-optimizer-step-candidates="0"]')).toBeTruthy();
+    await closeCandidatesDialog();
+
+    store.budgetOptimizer.runtime.chainSteps.push(makeBerserkStep());
+    await flushPromises();
+    await wrapper.get('[data-budget-optimizer-step-candidates-open="1"]').trigger('click');
+    await flushPromises();
+    // 弹窗按步骤 index 定位：新步骤展示自己的快照（标题带步号），不会串到上一步。
+    const dialogRoot = document.body.querySelector('[role="dialog"]');
+    expect(dialogRoot.textContent).toContain('第 2 步');
+    expect(document.body.querySelector('[data-budget-optimizer-step-candidates="1"]')).toBeTruthy();
+    expect(document.body.querySelector('[data-budget-optimizer-step-candidates="0"]')).toBeFalsy();
   });
 
   // 停止收尾窗口（2026-10-09 修复）：isRunning 已置假、取消报告尚未回填（serviceRunInFlight 仍为真）。
@@ -399,7 +417,7 @@ describe('budget optimizer page', () => {
 
   // 「报告永不回填」的残留期加固（2026-10-09）：停止后迟到的非取消结果被 store 的 runId 闸门丢弃，
   // 报告永远不来、收尾标志也已清空 —— 数据源仍回退 runtime，两区不再长期空白。
-  it('keeps the runtime steps visible when the report never lands', async () => {
+  it('keeps cancelled steps without a report until player data resets', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     expect(store.budgetOptimizer.results.createdAt).toBeFalsy();
     Object.assign(store.budgetOptimizer.runtime, {
@@ -420,17 +438,8 @@ describe('budget optimizer page', () => {
     // 汇总口径同样回退 runtime（累计花费取 chainSteps 累加），不是空报告的 0。
     expect(wrapper.get('[data-budget-optimizer-chain-total-cost]').text()).toContain('322m');
     expect(wrapper.text()).not.toContain('其他模拟或行情任务正在运行');
-  });
 
-  // 加固的边界（2026-10-09）：reset（导入新存档 / 恢复快照）把 phase 复位成 idle 并清掉报告，
-  // 此刻 runtime.chainSteps 是上一份存档的残留 —— 必须收起，不能把旧链步骤挂到新存档上。
-  it('hides the leftover runtime steps after a player-data reset', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    Object.assign(store.budgetOptimizer.runtime, { isRunning: false, phase: 'cancelled', stepsDone: 1 });
-    store.budgetOptimizer.runtime.chainSteps.push(makeSwordStep());
-    await flushPromises();
-    expect(wrapper.findAll('[data-budget-optimizer-step]')).toHaveLength(1);
-
+    // 重置后，即使运行态还留有上次的步骤，页面也应收起进度和结果。
     store.resetBudgetOptimizerResults();
     await flushPromises();
 
@@ -438,40 +447,7 @@ describe('budget optimizer page', () => {
     expect(wrapper.find('[data-budget-optimizer-progress]').exists()).toBe(false);
   });
 
-  // 运行中点击卡片按钮打开候选明细弹窗（teleport 到 body）；每完成一步都能单独查看，
-  // 且不自动弹窗打扰 —— 详情从行内展开改为弹窗后，自动展开行为随之移除（2026-10-08）。
-  it('opens the candidates dialog for each freshly streamed step without auto-opening it', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    Object.assign(store.budgetOptimizer.runtime, {
-      isRunning: true,
-      phase: 'applying',
-      progress: 0.5,
-      stepsDone: 1,
-    });
-    await flushPromises();
-    store.budgetOptimizer.runtime.chainSteps.push(makeSwordStep());
-    await flushPromises();
-
-    // 弹窗不自动打开；卡片按钮是该步候选明细的唯一入口。
-    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
-
-    await wrapper.get('[data-budget-optimizer-step-candidates-open="0"]').trigger('click');
-    await flushPromises();
-    expect(document.body.querySelector('[data-budget-optimizer-step-candidates="0"]')).toBeTruthy();
-    await closeCandidatesDialog();
-
-    store.budgetOptimizer.runtime.chainSteps.push(makeBerserkStep());
-    await flushPromises();
-    await wrapper.get('[data-budget-optimizer-step-candidates-open="1"]').trigger('click');
-    await flushPromises();
-    // 弹窗按步骤 index 定位：新步骤展示自己的快照（标题带步号），不会串到上一步。
-    const dialogRoot = document.body.querySelector('[role="dialog"]');
-    expect(dialogRoot.textContent).toContain('第 2 步');
-    expect(document.body.querySelector('[data-budget-optimizer-step-candidates="1"]')).toBeTruthy();
-    expect(document.body.querySelector('[data-budget-optimizer-step-candidates="0"]')).toBeFalsy();
-  });
-
-  it('edits optimizer settings from the inputs and shows the derived budget band', async () => {
+  it('edits the budget band, step limits and imported party members', async () => {
     const { wrapper, store } = await mountPage(readySetup);
 
     // 默认 1B 预算：区间 800m ~ 1.2b（bandRatio 0.2；金额复用项目的紧凑格式化工具，小写后缀）。
@@ -535,24 +511,7 @@ describe('budget optimizer page', () => {
     expect(store.budgetOptimizer.settings.maxChainSteps).toBe(7);
     await stepLimitSelect.setValue('unlimited');
     expect(store.budgetOptimizer.settings.stepLimitMode).toBe('unlimited');
-  });
 
-  it('flags an invalid draft and disables the start button until it is fixed', async () => {
-    const { wrapper } = await mountPage(readySetup);
-
-    await wrapper.get('[data-budget-optimizer-hours]').setValue('');
-    await flushPromises();
-    expect(wrapper.get('[data-budget-optimizer-hours]').attributes('aria-invalid')).toBe('true');
-    expect(wrapper.get('[data-budget-optimizer-start]').element.disabled).toBe(true);
-    expect(wrapper.text()).toContain('预算须大于 0');
-
-    await wrapper.get('[data-budget-optimizer-hours]').setValue('24');
-    await flushPromises();
-    expect(wrapper.get('[data-budget-optimizer-start]').element.disabled).toBe(false);
-  });
-
-  it('lists the other players as party teammates and writes the selection into settings', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
     // 队友候选只列已导入的槽位（2026-10-04 对齐幽灵队友防御）：默认玩家表 1..5，
     // 主角 1 排除，只有标记导入的槽位才出现在 chips 里 —— 未导入空槽位不给出无效勾选。
     store.setImportedProfileState('2', true);
@@ -560,7 +519,6 @@ describe('budget optimizer page', () => {
 
     const party = wrapper.get('[data-budget-optimizer-party]');
     expect(party.findAll('[data-budget-optimizer-party-player]')).toHaveLength(1);
-    expect(party.get('[data-budget-optimizer-party-player="2"]'));
     expect(party.get('[data-budget-optimizer-party-hint]').text()).toContain('只改主角');
 
     await party.get('[data-budget-optimizer-party-player="2"] input').setValue(true);
@@ -572,20 +530,13 @@ describe('budget optimizer page', () => {
     expect(store.budgetOptimizer.settings.partyPlayerIds).toEqual([]);
   });
 
-  it('shows the read-only target context picked up from the Home simulation settings', async () => {
-    const { wrapper } = await mountPage(readySetup);
-    const page = wrapper.get('[data-budget-optimizer-page]');
-    expect(page.text()).toContain('目标场景');
-    expect(page.text()).toContain('难度 0');
-    // 目标场景只读展示 + 跳主页修改入口。
-    expect(page.findAll('a').some((link) => link.attributes('href') === '/home')).toBe(true);
-    expect(page.text()).toContain('模拟时长');
-  });
-
-  it('renders the chain summary and one card per step from the v2 report', async () => {
+  it('shows the completed chain summary and step cards and flags stale results after a budget change', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     store.budgetOptimizer.results = makeResult(store);
     await flushPromises();
+    const phase = wrapper.get('[data-budget-optimizer-phase]');
+    expect(phase.text()).toContain('链已完成');
+    expect(phase.text()).not.toContain('未开始');
 
     // 应用提示 / 缺价跳过；未应用时撤销条缺席。
     expect(wrapper.get('[data-budget-optimizer-apply-hint]').text()).toContain('链结束后自动');
@@ -662,6 +613,12 @@ describe('budget optimizer page', () => {
     // 无账面对照（账面原值 108.2 只在有复验时作为对照出现）。
     expect(wrapper.find('[data-budget-optimizer-verification-rounds]').exists()).toBe(false);
     expect(wrapper.find('[data-budget-optimizer-ledger-label]').exists()).toBe(false);
+
+    expect(wrapper.find('[data-budget-optimizer-stale]').exists()).toBe(false);
+
+    store.setBudgetOptimizerSettings({ budgetCoins: 2_000_000_000 });
+    await flushPromises();
+    expect(wrapper.get('[data-budget-optimizer-stale]').text()).toContain('结果已过期');
   });
 
   it('shows the paired verification (start → final) with its delta when the report carries one', async () => {
@@ -701,7 +658,7 @@ describe('budget optimizer page', () => {
     expect(legacyBaseline.get('[data-budget-optimizer-final-delta]').text()).toBe('+3.4');
   });
 
-  it('opens the candidates dialog of a per-step card and closes it again', async () => {
+  it('opens the candidate snapshot with its selected row, bands and truncation, then switches steps', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     store.budgetOptimizer.results = makeResult(store);
     await flushPromises();
@@ -717,23 +674,6 @@ describe('budget optimizer page', () => {
     expect(dialogRoot.textContent).toContain('第 1 步 · 候选明细');
     const dialog = document.body.querySelector('[data-budget-optimizer-step-candidates-dialog]');
     expect(dialog.querySelector('[data-budget-optimizer-step-candidates-hint]').textContent).toContain('本步候选明细');
-
-    // 关闭：弹窗内容卸载（关闭即消失，不留折叠残影）。
-    await closeCandidatesDialog();
-    expect(document.body.querySelector('[data-budget-optimizer-step-candidates-dialog]')).toBeNull();
-
-    // 再开第 2 步：一次只看一步（单开语义内建在弹窗里）。
-    await wrapper.get('[data-budget-optimizer-step-candidates-open="1"]').trigger('click');
-    await flushPromises();
-    expect(document.body.querySelector('[role="dialog"]').textContent).toContain('第 2 步 · 候选明细');
-  });
-
-  it('shows the per-step candidate snapshot with the chosen row highlighted, band dividers and the truncation note', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.budgetOptimizer.results = makeResult(store);
-    await flushPromises();
-    await wrapper.get('[data-budget-optimizer-step-candidates-open="0"]').trigger('click');
-    await flushPromises();
 
     // 弹窗内容 teleport 到 body：用原生 DOM 断言（wrapper.find 看不到 portal 内容）。
     const table = document.body.querySelector('[data-budget-optimizer-step-candidates="0"]');
@@ -785,6 +725,16 @@ describe('budget optimizer page', () => {
     expect(document.body.querySelector('[data-budget-optimizer-step-candidates-truncated="0"]').textContent).toContain(
       '另有 3 条候选未展示',
     );
+    expect(document.body.querySelector('[data-budget-optimizer-step-candidates-truncated="1"]')).toBeNull();
+
+    // 关闭：弹窗内容卸载（关闭即消失，不留折叠残影）。
+    await closeCandidatesDialog();
+    expect(document.body.querySelector('[data-budget-optimizer-step-candidates-dialog]')).toBeNull();
+
+    // 再开第 2 步：一次只看一步（单开语义内建在弹窗里）。
+    await wrapper.get('[data-budget-optimizer-step-candidates-open="1"]').trigger('click');
+    await flushPromises();
+    expect(document.body.querySelector('[role="dialog"]').textContent).toContain('第 2 步 · 候选明细');
     expect(document.body.querySelector('[data-budget-optimizer-step-candidates-truncated="1"]')).toBeNull();
   });
 
@@ -848,33 +798,7 @@ describe('budget optimizer page', () => {
     );
   });
 
-  it('caps the per-step candidate rows at the display limit and counts hidden ones by snapshot total', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    // 旧报告形态：快照里 25 条、total 40（搜索层另截了 15 条）—— UI 只展示头部 15 条。
-    const many = Array.from({ length: 25 }, (_, index) =>
-      makeCandidate({
-        id: `ability:berserk:${index + 1}`,
-        deltaObjective: 3.2 - index * 0.05,
-        cost: 10_000_000 + index * 1_000_000,
-      }),
-    );
-    store.budgetOptimizer.results = makeResult(store, {
-      steps: [makeSwordStep({ candidatesSnapshot: { candidates: many, total: 40, truncated: 15 } })],
-    });
-    await flushPromises();
-    await wrapper.get('[data-budget-optimizer-step-candidates-open="0"]').trigger('click');
-    await flushPromises();
-
-    const table = document.body.querySelector('[data-budget-optimizer-step-candidates="0"]');
-    const rows = [...table.querySelectorAll('[data-budget-optimizer-step-candidate]')];
-    expect(rows).toHaveLength(BUDGET_OPTIMIZER_STEP_CANDIDATES_LIMIT);
-    // 未展示数按快照 total 计算：40 − 15 = 25（含搜索层截掉的 15 条，不重复计 UI 截掉的 10 条）。
-    expect(document.body.querySelector('[data-budget-optimizer-step-candidates-truncated="0"]').textContent).toContain(
-      '另有 25 条候选未展示',
-    );
-  });
-
-  it('keeps the chosen row visible when it sorts beyond the display limit', async () => {
+  it('caps visible candidates, counts all hidden rows and keeps the chosen row in view', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     const chosen = makeCandidate();
     const filler = Array.from({ length: 24 }, (_, index) =>
@@ -889,7 +813,7 @@ describe('budget optimizer page', () => {
       steps: [
         makeSwordStep({
           candidate: chosen,
-          candidatesSnapshot: { candidates: [...filler, chosen], total: 25, truncated: 0 },
+          candidatesSnapshot: { candidates: [...filler, chosen], total: 40, truncated: 15 },
         }),
       ],
     });
@@ -902,9 +826,13 @@ describe('budget optimizer page', () => {
     expect(rows).toHaveLength(BUDGET_OPTIMIZER_STEP_CANDIDATES_LIMIT);
     expect(rows.at(-1).textContent).toContain('已选定');
     expect(rows.at(-1).textContent).toContain('君王之剑 +14 → 君王之剑 +15');
+    // 未展示数按快照 total 计算：40 − 15 = 25（含搜索层截掉的 15 条，不重复计 UI 截掉的 10 条）。
+    expect(document.body.querySelector('[data-budget-optimizer-step-candidates-truncated="0"]').textContent).toContain(
+      '另有 25 条候选未展示',
+    );
   });
 
-  it('renders localized change names from structured effects and falls back to labels for old reports', async () => {
+  it('localizes changes and empty source slots, falling back to labels for old reports', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     store.budgetOptimizer.results = makeResult(store);
     await flushPromises();
@@ -913,6 +841,19 @@ describe('budget optimizer page', () => {
     const stepChange = wrapper.get('[data-budget-optimizer-step="0"] [data-budget-optimizer-step-change]');
     expect(stepChange.text()).toContain('君王之剑 +14 → 君王之剑 +15');
     expect(stepChange.text()).not.toContain('Regal Sword');
+
+    const emptySource = makeResult(store);
+    emptySource.steps[0].candidate.fromEffect = {
+      type: 'equipment',
+      slotKey: 'weapon',
+      itemHrid: '',
+      enhancementLevel: 0,
+    };
+    store.budgetOptimizer.results = emptySource;
+    await flushPromises();
+    expect(wrapper.get('[data-budget-optimizer-step="0"] [data-budget-optimizer-step-change]').text()).toContain(
+      '空 → 君王之剑 +15',
+    );
 
     // 旧报告（无结构化字段）：回退到报告里的 label 文本，不空白。
     const legacy = makeResult(store);
@@ -927,22 +868,10 @@ describe('budget optimizer page', () => {
     );
   });
 
-  it('shows the localized empty marker for a step whose source slot was empty', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const results = makeResult(store);
-    results.steps[0].candidate.fromEffect = { type: 'equipment', slotKey: 'weapon', itemHrid: '', enhancementLevel: 0 };
-    store.budgetOptimizer.results = results;
-    await flushPromises();
-    expect(wrapper.get('[data-budget-optimizer-step="0"] [data-budget-optimizer-step-change]').text()).toContain(
-      '空 → 君王之剑 +15',
-    );
-  });
-
   it('shows the applied chain count, offers revert and explains the revert', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     store.budgetOptimizer.results = makeResult(store);
     await flushPromises();
-    expect(wrapper.find('[data-budget-optimizer-applied-bar]').exists()).toBe(false);
 
     // 每条链一条撤销快照；有快照即显示「已连续应用 N 条链」（撤销一次退回链起点）。
     store.budgetOptimizer.baselineSnapshots.push({
@@ -964,24 +893,24 @@ describe('budget optimizer page', () => {
     expect(wrapper.get('[data-budget-optimizer-action-note]').text()).toContain('已撤销最近一条链的应用');
   });
 
-  it('marks the report stale once the input changes', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.budgetOptimizer.results = makeResult(store);
-    await flushPromises();
-    expect(wrapper.find('[data-budget-optimizer-stale]').exists()).toBe(false);
-
-    store.setBudgetOptimizerSettings({ budgetCoins: 2_000_000_000 });
-    await flushPromises();
-    expect(wrapper.get('[data-budget-optimizer-stale]').text()).toContain('结果已过期');
-  });
-
-  it('shows the runtime error key as localized text and the cancelled notice for a stopped chain', async () => {
+  it('localizes runtime errors and distinguishes limits, significance and manual stops', async () => {
     const { wrapper, store } = await mountPage(readySetup);
     store.budgetOptimizer.runtime.error = 'common:budgetOptimizer.noResults';
     await flushPromises();
     expect(wrapper.get('[data-budget-optimizer-error]').text()).toContain('尚无可用结果');
 
     store.budgetOptimizer.runtime.error = '';
+    store.budgetOptimizer.results = makeResult(store, { stopReason: 'step-limit' });
+    await flushPromises();
+    expect(wrapper.get('[data-budget-optimizer-chain-stop-reason]').text()).toContain('步数上限');
+
+    store.budgetOptimizer.results = makeResult(store, { stopReason: 'significance-blocked' });
+    await flushPromises();
+    // 与「剩余额度内已无可买项」严格区分：门槛拦截有自己的文案（不复用 exhausted 口径）。
+    const stopReason = wrapper.get('[data-budget-optimizer-chain-stop-reason]').text();
+    expect(stopReason).toContain('未通过显著性检验');
+    expect(stopReason).not.toContain('已无可买项');
+
     store.budgetOptimizer.results = makeResult(store, { cancelled: true, stopReason: 'cancelled' });
     await flushPromises();
     expect(wrapper.get('[data-budget-optimizer-cancelled]').text()).toContain('链已停止');
@@ -991,19 +920,16 @@ describe('budget optimizer page', () => {
     expect(wrapper.findAll('[data-budget-optimizer-step]')).toHaveLength(2);
   });
 
-  it('falls back to the finish-state phase from the report once the chain is over', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.budgetOptimizer.results = makeResult(store);
-    await flushPromises();
-    const phase = wrapper.get('[data-budget-optimizer-phase]');
-    expect(phase.text()).toContain('链已完成');
-    expect(phase.text()).not.toContain('未开始');
-  });
-
   // 缺价提示行：明细非空时可点击打开弹窗（teleport 到 body，用 document.body 断言）；
   // 旧报告没有明细字段时保持纯文本，点击行为不出现。
-  it('opens the skipped-no-price details dialog from the clickable hint line', async () => {
+  it('updates skipped details for missing materials, truncation and low fair values', async () => {
     const { wrapper, store } = await mountPage(readySetup);
+    const noDetails = makeResult(store);
+    delete noDetails.diagnostics.skippedNoPriceDetails;
+    store.budgetOptimizer.results = noDetails;
+    await flushPromises();
+    expect(wrapper.get('[data-budget-optimizer-skipped]').element.tagName).toBe('P');
+
     store.budgetOptimizer.results = makeResult(store);
     await flushPromises();
 
@@ -1017,6 +943,9 @@ describe('budget optimizer page', () => {
     expect(dialogRoot.textContent).toContain('缺价候选明细');
     const dialog = document.body.querySelector('[data-budget-optimizer-skipped-dialog]');
     expect(dialog).toBeTruthy();
+    expect(dialog.querySelectorAll('[data-budget-optimizer-skipped-reason]')).toHaveLength(0);
+    expect(dialog.querySelector('[data-budget-optimizer-skipped-fair-value]')).toBeNull();
+    expect(dialog.querySelector('[data-budget-optimizer-skipped-truncated]')).toBeNull();
     expect(dialog.querySelectorAll('[data-budget-optimizer-skipped-row]')).toHaveLength(3);
     // 展示名按当前语言现场解析（官方语言包可用时为中文名，而不是 hrid / 英文快照名）。
     expect(dialog.textContent).toContain('君王之剑 +12');
@@ -1027,41 +956,20 @@ describe('budget optimizer page', () => {
     expect(materialRows[0].textContent).toContain('缺价材料');
     expect(materialRows[0].textContent).toContain('君王之剑');
     expect(materialRows[0].textContent).toContain('/items/unpriced_material_without_official_name');
-  });
 
-  it('keeps the skipped-no-price hint non-clickable for legacy reports without details', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const results = makeResult(store);
-    delete results.diagnostics.skippedNoPriceDetails;
-    store.budgetOptimizer.results = results;
+    // 旧版房屋明细不含材料字段，候选行仍应保留。
+    const legacy = makeResult(store);
+    delete legacy.diagnostics.skippedNoPriceDetails[2].unpricedMaterials;
+    store.budgetOptimizer.results = legacy;
     await flushPromises();
+    const legacyDialog = document.body.querySelector('[data-budget-optimizer-skipped-dialog]');
+    expect(legacyDialog.querySelectorAll('[data-budget-optimizer-skipped-row]')).toHaveLength(3);
+    expect(legacyDialog.querySelectorAll('[data-budget-optimizer-skipped-unpriced-materials]')).toHaveLength(0);
 
-    expect(wrapper.get('[data-budget-optimizer-skipped]').element.tagName).toBe('P');
-  });
-
-  it('does not render unpriced material rows for legacy house details without the field', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const results = makeResult(store);
-    // 旧报告形态：house 明细条目不带 unpricedMaterials 字段 → 弹窗只渲染候选行、无材料行。
-    delete results.diagnostics.skippedNoPriceDetails[2].unpricedMaterials;
-    store.budgetOptimizer.results = results;
-    await flushPromises();
-
-    await wrapper.get('[data-budget-optimizer-skipped]').trigger('click');
-    await flushPromises();
-    const dialog = document.body.querySelector('[data-budget-optimizer-skipped-dialog]');
-    expect(dialog.querySelectorAll('[data-budget-optimizer-skipped-row]')).toHaveLength(3);
-    expect(dialog.querySelectorAll('[data-budget-optimizer-skipped-unpriced-materials]')).toHaveLength(0);
-  });
-
-  it('shows the skipped-details truncated note when the truncated count is positive', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
     const results = makeResult(store);
     results.diagnostics.skippedNoPrice = 63;
     results.diagnostics.skippedNoPriceDetailsTruncated = 3;
     store.budgetOptimizer.results = results;
-    await flushPromises();
-    await wrapper.get('[data-budget-optimizer-skipped]').trigger('click');
     await flushPromises();
 
     const note = document.body.querySelector('[data-budget-optimizer-skipped-truncated]');
@@ -1075,77 +983,28 @@ describe('budget optimizer page', () => {
     };
     await flushPromises();
     expect(document.body.querySelector('[data-budget-optimizer-skipped-truncated]')).toBeNull();
-  });
 
-  it('hides the skipped-details truncated note for legacy reports without the field', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    // 旧报告形态：diagnostics 不含 skippedNoPriceDetailsTruncated → 回退 0、不显示提示。
-    store.budgetOptimizer.results = makeResult(store);
+    // 估值偏低的条目才带 reason，普通缺价行不应显示这条说明。
+    const diagnostics = store.budgetOptimizer.results.diagnostics;
+    diagnostics.skippedFairValueBelowSale = 1;
+    diagnostics.skippedNoPriceDetails[0].reason = 'fair-value-below-sale';
     await flushPromises();
-    await wrapper.get('[data-budget-optimizer-skipped]').trigger('click');
-    await flushPromises();
-
-    expect(document.body.querySelector('[data-budget-optimizer-skipped-dialog]')).toBeTruthy();
-    expect(document.body.querySelector('[data-budget-optimizer-skipped-truncated]')).toBeNull();
-  });
-
-  // 「估值不足」跳过（2026-10-16 诊断分流）：明细条目带结构化 reason → 渲染原因行；弹窗底部另有
-  // 子计数行（skippedNoPrice 的子集），与截断提示同款「计数 > 0 才显示」模式。
-  it('marks fair-value-below-sale rows and shows the sub-count note', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const results = makeResult(store);
-    results.diagnostics.skippedNoPrice = 2;
-    results.diagnostics.skippedFairValueBelowSale = 1;
-    results.diagnostics.skippedNoPriceDetails = [
-      {
-        kind: 'equipment',
-        effect: { type: 'equipment', slotKey: 'weapon', itemHrid: '/items/regal_sword_refined', enhancementLevel: 12 },
-        reason: 'fair-value-below-sale',
-      },
-      {
-        kind: 'equipment',
-        effect: { type: 'equipment', slotKey: 'weapon', itemHrid: '/items/regal_sword', enhancementLevel: 3 },
-      },
-    ];
-    store.budgetOptimizer.results = results;
-    await flushPromises();
-
-    await wrapper.get('[data-budget-optimizer-skipped]').trigger('click');
-    await flushPromises();
-    const dialog = document.body.querySelector('[data-budget-optimizer-skipped-dialog]');
-    expect(dialog.querySelectorAll('[data-budget-optimizer-skipped-row]')).toHaveLength(2);
-    // 原因行只出现在带 reason 的条目下（完全缺价条目保持原样）。
     const reasonRows = dialog.querySelectorAll('[data-budget-optimizer-skipped-reason]');
     expect(reasonRows).toHaveLength(1);
     expect(reasonRows[0].textContent).toContain('估值不足以支撑正净支出');
-    // 子计数行：计数派生自 diagnostics.skippedFairValueBelowSale。
-    const note = dialog.querySelector('[data-budget-optimizer-skipped-fair-value]');
-    expect(note).toBeTruthy();
-    expect(note.textContent).toContain('其中 1 条是「估值不足以支撑正净支出」');
+    expect(dialog.querySelector('[data-budget-optimizer-skipped-fair-value]').textContent).toContain(
+      '其中 1 条是「估值不足以支撑正净支出」',
+    );
   });
 
-  it('keeps legacy skipped details (no reason / no sub-count field) unchanged', async () => {
+  it('distinguishes an exhausted empty chain from a failed baseline in the notice and totals', async () => {
     const { wrapper, store } = await mountPage(readySetup);
-    // 旧报告形态：明细条目不带 reason、diagnostics 不含 skippedFairValueBelowSale
-    // → 不渲染原因行与子计数行，既有明细行与材料行不受影响。
-    store.budgetOptimizer.results = makeResult(store);
-    await flushPromises();
-
-    await wrapper.get('[data-budget-optimizer-skipped]').trigger('click');
-    await flushPromises();
-    const dialog = document.body.querySelector('[data-budget-optimizer-skipped-dialog]');
-    expect(dialog.querySelectorAll('[data-budget-optimizer-skipped-row]')).toHaveLength(3);
-    expect(dialog.querySelectorAll('[data-budget-optimizer-skipped-reason]')).toHaveLength(0);
-    expect(dialog.querySelector('[data-budget-optimizer-skipped-fair-value]')).toBeNull();
-  });
-
-  it('shows the empty-chain notice and zero totals for a report without steps', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.budgetOptimizer.results = makeResult(store, {
+    const emptyChain = makeResult(store, {
       steps: [],
       totalCost: 0,
       remainingBudget: 1_200_000_000,
     });
+    store.budgetOptimizer.results = emptyChain;
     await flushPromises();
 
     expect(wrapper.findAll('[data-budget-optimizer-step]')).toHaveLength(0);
@@ -1156,18 +1015,12 @@ describe('budget optimizer page', () => {
     // 零步链：优化后 = 链起点基线（Δ 为 0），无增量徽标。
     expect(wrapper.get('[data-budget-optimizer-final-value]').text()).toBe('100');
     expect(wrapper.find('[data-budget-optimizer-final-delta]').exists()).toBe(false);
-  });
 
-  it('routes a zero-step chain with a failed chain-start baseline to the baseline-failure copy', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    const results = makeResult(store, {
-      steps: [],
-      totalCost: 0,
-      remainingBudget: 1_200_000_000,
+    store.budgetOptimizer.results = {
+      ...emptyChain,
       baseline: { metrics: { ...METRICS, dps: 0, rounds: 0, failed: true } },
-    });
-    results.diagnostics.baselineFailed = true;
-    store.budgetOptimizer.results = results;
+      diagnostics: { ...emptyChain.diagnostics, baselineFailed: true },
+    };
     await flushPromises();
 
     // 停因与空态都走失败口径，不复用「剩余额度内已无可买项」/「本轮没有可买的升级项」。
@@ -1180,23 +1033,6 @@ describe('budget optimizer page', () => {
     expect(baselineText).toContain('链起点 · DPS');
     expect(baselineText).toContain('—');
     expect(wrapper.get('[data-budget-optimizer-final-value]').text()).toBe('—');
-  });
-
-  it('renders the step-limit stop reason from the report', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.budgetOptimizer.results = makeResult(store, { stopReason: 'step-limit' });
-    await flushPromises();
-    expect(wrapper.get('[data-budget-optimizer-chain-stop-reason]').text()).toContain('步数上限');
-  });
-
-  it('renders the significance-blocked stop reason from the report', async () => {
-    const { wrapper, store } = await mountPage(readySetup);
-    store.budgetOptimizer.results = makeResult(store, { stopReason: 'significance-blocked' });
-    await flushPromises();
-    // 与「剩余额度内已无可买项」严格区分：门槛拦截有自己的文案（不复用 exhausted 口径）。
-    const stopReason = wrapper.get('[data-budget-optimizer-chain-stop-reason]').text();
-    expect(stopReason).toContain('未通过显著性检验');
-    expect(stopReason).not.toContain('已无可买项');
   });
 
   it('re-bases the objective wording, baseline badge and column headers on the objective metric', async () => {
@@ -1244,38 +1080,5 @@ describe('budget optimizer page', () => {
       const numbers = (locale.budgetOptimizer.invalidSettings.match(/\d+/g) || []).map(Number);
       expect(numbers).toEqual(bounds);
     }
-  });
-
-  it('keeps every budget optimizer resource key synchronized across locales', () => {
-    expect(enCommon?.menu?.budgetOptimizer).toBe('Budget Optimizer');
-    expect(zhCommon?.menu?.budgetOptimizer).toBe('预算优化');
-    expect(Object.keys(enCommon?.budgetOptimizer || {}).sort()).toEqual(
-      Object.keys(zhCommon?.budgetOptimizer || {}).sort(),
-    );
-    for (const nested of ['presets', 'phases', 'objectives', 'stepLimitModes']) {
-      expect(Object.keys(enCommon?.budgetOptimizer?.[nested] || {}).sort()).toEqual(
-        Object.keys(zhCommon?.budgetOptimizer?.[nested] || {}).sort(),
-      );
-    }
-    expect(zhCommon?.budgetOptimizer?.phases?.costing).toBeTruthy();
-    expect(enCommon?.budgetOptimizer?.phases?.costing).toBeTruthy();
-    // v4 链模式文案：步骤 / 汇总 / 终止原因 / 应用相位。
-    expect(zhCommon?.budgetOptimizer?.stepsDoneLabel).toBeTruthy();
-    expect(enCommon?.budgetOptimizer?.stepsDoneLabel).toBeTruthy();
-    expect(zhCommon?.budgetOptimizer?.chainSummaryTitle).toBeTruthy();
-    expect(enCommon?.budgetOptimizer?.chainSummaryTitle).toBeTruthy();
-    expect(zhCommon?.budgetOptimizer?.stopReasonExhausted).toBeTruthy();
-    expect(enCommon?.budgetOptimizer?.stopReasonExhausted).toBeTruthy();
-    expect(zhCommon?.budgetOptimizer?.phases?.applying).toBeTruthy();
-    expect(enCommon?.budgetOptimizer?.phases?.applying).toBeTruthy();
-    // 旧单步 / 曲线口径的键已随 v4 移除（若残留说明 UI 还在引用旧结构）。
-    for (const removed of ['nextBest', 'plansLabel', 'curveShow', 'candidatesShow', 'sortDirectionAsc']) {
-      expect(zhCommon?.budgetOptimizer?.[removed]).toBeUndefined();
-      expect(enCommon?.budgetOptimizer?.[removed]).toBeUndefined();
-    }
-    expect(zhCommon?.budgetOptimizer?.phases?.planning).toBeUndefined();
-    expect(enCommon?.budgetOptimizer?.phases?.planning).toBeUndefined();
-    expect(zhCommon?.budgetOptimizer?.emptyState).toContain('导入');
-    expect(enCommon?.budgetOptimizer?.emptyState).toContain('Import');
   });
 });

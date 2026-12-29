@@ -13,67 +13,52 @@ describe('levelExperience', () => {
     expect(getSkillLevelExperience(getMaxSkillLevelWithExperienceTable())).toBe(100000000000);
   });
 
-  it('calculates ETA from current xp and xp rate', () => {
-    const result = calculateSkillUpgradeEta({
-      currentLevel: 10,
-      currentExperience: 900,
-      targetLevel: 11,
-      xpPerHour: 500,
-    });
+  it('covers valid, inapplicable, incomplete, and out-of-range ETA inputs', () => {
+    const cases = [
+      {
+        input: {
+          currentLevel: 10,
+          currentExperience: 900,
+          targetLevel: 11,
+          xpPerHour: 500,
+        },
+        expectedStatus: 'ok',
+        assertResult: (result) => {
+          expect(result.xpNeeded).toBe(964 - 900);
+          expect(result.hoursNeeded).toBeCloseTo((964 - 900) / 500, 10);
+        },
+      },
+      {
+        input: { currentLevel: 20, currentExperience: 40000, targetLevel: 20, xpPerHour: 1000 },
+        expectedStatus: 'not_applicable',
+      },
+      {
+        input: { currentLevel: 20, currentExperience: null, targetLevel: 21, xpPerHour: 1000 },
+        expectedStatus: 'missing_current_experience',
+      },
+      {
+        input: { currentLevel: 20, currentExperience: 50000, targetLevel: 21, xpPerHour: null },
+        expectedStatus: 'missing_xp_rate',
+      },
+      {
+        input: { currentLevel: 20, currentExperience: 50000, targetLevel: 21, xpPerHour: 0 },
+        expectedStatus: 'zero_xp_rate',
+      },
+      {
+        input: {
+          currentLevel: 199,
+          currentExperience: getSkillLevelExperience(199),
+          targetLevel: 400,
+          xpPerHour: 100000,
+        },
+        expectedStatus: 'target_out_of_range',
+      },
+    ];
 
-    expect(result.status).toBe('ok');
-    expect(result.xpNeeded).toBe(964 - 900);
-    expect(result.hoursNeeded).toBeCloseTo((964 - 900) / 500, 10);
-  });
-
-  it('does not calculate ETA when target level is not higher', () => {
-    const result = calculateSkillUpgradeEta({
-      currentLevel: 20,
-      currentExperience: 40000,
-      targetLevel: 20,
-      xpPerHour: 1000,
-    });
-
-    expect(result.status).toBe('not_applicable');
-  });
-
-  it('reports explicit status for missing progress and rate', () => {
-    expect(
-      calculateSkillUpgradeEta({
-        currentLevel: 20,
-        currentExperience: null,
-        targetLevel: 21,
-        xpPerHour: 1000,
-      }).status,
-    ).toBe('missing_current_experience');
-
-    expect(
-      calculateSkillUpgradeEta({
-        currentLevel: 20,
-        currentExperience: 50000,
-        targetLevel: 21,
-        xpPerHour: null,
-      }).status,
-    ).toBe('missing_xp_rate');
-
-    expect(
-      calculateSkillUpgradeEta({
-        currentLevel: 20,
-        currentExperience: 50000,
-        targetLevel: 21,
-        xpPerHour: 0,
-      }).status,
-    ).toBe('zero_xp_rate');
-  });
-
-  it('reports out of range target levels', () => {
-    const result = calculateSkillUpgradeEta({
-      currentLevel: 199,
-      currentExperience: getSkillLevelExperience(199),
-      targetLevel: 400,
-      xpPerHour: 100000,
-    });
-
-    expect(result.status).toBe('target_out_of_range');
+    for (const { input, expectedStatus, assertResult } of cases) {
+      const result = calculateSkillUpgradeEta(input);
+      expect(result.status).toBe(expectedStatus);
+      assertResult?.(result);
+    }
   });
 });

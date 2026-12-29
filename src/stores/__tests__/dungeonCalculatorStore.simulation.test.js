@@ -1,6 +1,6 @@
 // 地下城计算器「模拟每轮时长」链路测试：注入 playerMapper 桩与 WorkerClient 桩，
 // 走真实批量入口（simulatorWorkerRuns）与真实聚合/写回逻辑，不触 worker / wasm。
-// 覆盖面：全部 4 地牢 × T0/T1/T2（12 组合）的 payload 契约、跨组合种子唯一、按组合聚合写回、
+// 覆盖面：全部 地牢 × T0/T1/T2的 payload 契约、跨组合种子唯一、按组合聚合写回、
 // 零通关组合保留、失败轮剔除、空队伍 / 忙碌 / 重入 / 取消，以及每轮分钟映射的持久化与迁移。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
@@ -13,7 +13,7 @@ import { dungeonCalculatorRunInFlight } from '../../services/simulatorRunConflic
 const NANOSECONDS_PER_MINUTE = 60 * 1_000_000_000;
 const NANOSECONDS_PER_HOUR = 3_600 * 1_000_000_000;
 
-// 模拟目标数 = 4 地牢 × 3 档位；每目标轮数 = config.simulationRounds 默认 3。
+// 模拟目标数 = 5 地牢 × 3 档位；每目标轮数 = config.simulationRounds 默认 3。
 const EXPECTED_TARGETS = 15;
 const ROUNDS = 3;
 
@@ -21,6 +21,7 @@ const ROUNDS = 3;
 //（照 simulatorStore.test.js 的 HomeBatchWorkerClient 先例）。
 class StubBatchWorkerClient {
   static instances = [];
+  static onStart = null;
 
   constructor() {
     this.payloads = null;
@@ -32,6 +33,7 @@ class StubBatchWorkerClient {
   startSimulationBatch(payloads, handlers = {}) {
     this.payloads = Array.isArray(payloads) ? payloads : [];
     this.handlers = handlers;
+    StubBatchWorkerClient.onStart?.(this);
   }
 
   emitResult(simResult, index) {
@@ -99,13 +101,6 @@ function createStores() {
   return { simulator, calculator };
 }
 
-async function waitForBatchClient() {
-  await vi.waitFor(() => {
-    expect(StubBatchWorkerClient.instances.length).toBe(1);
-  });
-  return StubBatchWorkerClient.instances[0];
-}
-
 // 逐组合驱动结算：index 区间 [targetIndex × ROUNDS, (targetIndex + 1) × ROUNDS)；
 // resultFactory(targetIndex, roundIndex) 返回该轮结果，null 表示发 worker 错误。
 function settleAllTargets(client, resultFactory) {
@@ -132,6 +127,18 @@ function startSimulation(calculator) {
   });
 }
 
+async function startBatch(calculator) {
+  const started = new Promise((resolve) => {
+    StubBatchWorkerClient.onStart = resolve;
+  });
+  const pending = startSimulation(calculator);
+  // 入口提前返回或抛错时立即失败，避免一直等批次启动。
+  const client = await Promise.race([started, pending]);
+  expect(StubBatchWorkerClient.instances).toHaveLength(1);
+  expect(client).toBe(StubBatchWorkerClient.instances[0]);
+  return { pending, client };
+}
+
 describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons)', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -139,16 +146,16 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
   });
 
   afterEach(() => {
+    StubBatchWorkerClient.onStart = null;
     StubBatchWorkerClient.instances = [];
     cancelDedicatedWorkerRuns();
     vi.restoreAllMocks();
   });
 
-  it('builds one seeded 24h batch for all 12 dungeon x tier targets', async () => {
+  it('seeds one 24h batch for all dungeon tiers, blocks re-entry and cancels cleanly', async () => {
     const { calculator } = createStores();
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     // 顶栏模式闸门的响应式锚点必须覆盖整个批运行窗口（store 侧镜像 watch 的行为锁）。
     // 镜像 watch 默认 flush 'pre'，置位后需等一次 flush 才可见；运行期这条 true 是唯一能抓住
@@ -156,11 +163,11 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     await nextTick();
     expect(dungeonCalculatorRunInFlight.value).toBe(true);
 
-    // 批规模：12 组合 × 3 轮；总进度同步登记。
+    // 批规模：全部组合 × 3 轮；总进度同步登记。
     expect(calculator.simulation.totalRounds).toBe(EXPECTED_TARGETS * ROUNDS);
     expect(client.payloads).toHaveLength(EXPECTED_TARGETS * ROUNDS);
 
-    // 每个组合 3 轮、24h 窗口、副本模式、关日志；12 个组合键互不重复。
+    // 每个组合 3 轮、24h 窗口、副本模式、关日志；各组合键互不重复。
     const targetKeys = new Set();
     for (let targetIndex = 0; targetIndex < EXPECTED_TARGETS; targetIndex += 1) {
       const targetPayloads = targetPayloadsFor(client, targetIndex);
@@ -178,12 +185,18 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     }
     expect(targetKeys.size).toBe(EXPECTED_TARGETS);
 
-    // 跨组合种子全局唯一（12 × 3 = 36 个互不相同）。
+    // 跨组合种子全局唯一。
     const seeds = client.payloads.map((payload) => payload.seed);
     expect(new Set(seeds).size).toBe(seeds.length);
 
-    calculator.stopRunMinutesSimulation();
+    await expect(startSimulation(calculator)).resolves.toBe(false);
+    expect(StubBatchWorkerClient.instances).toHaveLength(1);
+
+    expect(calculator.stopRunMinutesSimulation()).toBe(true);
     await expect(pending).resolves.toBe(false);
+    expect(calculator.simulation.isRunning).toBe(false);
+    expect(calculator.simulation.lastResult).toBeNull();
+    expect(calculator.simulation.error).toBe('');
 
     // 运行区间收尾：锚点回落、顶栏按钮恢复可用（flush 'pre' 下同样需等一次 flush 才可见）。
     await nextTick();
@@ -193,8 +206,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
   it('writes back the per-target average minutes when every target clears', async () => {
     const { calculator } = createStores();
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     // 每个组合：3 轮 × 120 次通关 → 平均每轮 = 1440 / 120 = 12 分钟。
     settleAllTargets(client, () => createRoundResult({ completed: 120, failed: 5, maxWave: 50, fastestMinutes: 12 }));
@@ -228,8 +240,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     const zeroHrid = calculator.catalog[0].actionHrid;
     calculator.setRunMinutesOverride(zeroHrid, 0, 9);
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     // 组合 0（目录第一个地牢 × T0）三轮回团灭；其余组合正常通关（60 次/轮 → 24 分钟）。
     settleAllTargets(client, (targetIndex) =>
@@ -263,8 +274,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
   it('aggregates only the successful rounds of a target when some rounds fail with engine errors', async () => {
     const { calculator } = createStores();
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     // 组合 1：轮 0 成功（100 次通关）、轮 1 失败、轮 2 成功（50 次）；其余组合统一成功 120 次。
     settleAllTargets(client, (targetIndex, roundIndex) => {
@@ -290,8 +300,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
   it('fails the run when every round of every target reports an engine error', async () => {
     const { calculator } = createStores();
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     settleAllTargets(client, () => null);
     await expect(pending).resolves.toBe(false);
@@ -307,9 +316,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
       player.selected = false;
     });
 
-    await expect(calculator.simulateRunMinutes({ loadPlayerMapperModule: fakePlayerMapperLoader })).resolves.toBe(
-      false,
-    );
+    await expect(startSimulation(calculator)).resolves.toBe(false);
 
     expect(calculator.simulation.error).toBe('common:dungeonCalculator.simulateErrorNoPlayers');
     expect(calculator.simulation.isRunning).toBe(false);
@@ -324,10 +331,9 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
       simulator.setImportedProfileState(String(player.id), index === 0);
     });
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
-    // 全部 36 条 payload 的队伍都只含已导入的玩家 1；未导入空槽位不编入。
+    // 全部 payload 的队伍都只含已导入的玩家 1；未导入空槽位不编入。
     for (const payload of client.payloads) {
       expect(payload.players.map((player) => player.id)).toEqual(['1']);
     }
@@ -347,9 +353,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
       simulator.setImportedProfileState(String(player.id), false);
     });
 
-    await expect(calculator.simulateRunMinutes({ loadPlayerMapperModule: fakePlayerMapperLoader })).resolves.toBe(
-      false,
-    );
+    await expect(startSimulation(calculator)).resolves.toBe(false);
 
     expect(calculator.simulation.error).toBe('common:dungeonCalculator.simulateErrorNoPlayers');
     expect(calculator.simulation.isRunning).toBe(false);
@@ -369,11 +373,10 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     }
   });
 
-  it('keeps the last summary and write-backs when the run is rejected as busy', async () => {
+  it('keeps the last summary and write-backs after busy and empty-party rejections', async () => {
     const { simulator, calculator } = createStores();
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
     settleAllTargets(client, () => createRoundResult({ completed: 120, failed: 5, maxWave: 50, fastestMinutes: 12 }));
     await expect(pending).resolves.toBe(true);
 
@@ -393,27 +396,12 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     } finally {
       simulator.runtime.isRunning = false;
     }
-  });
-
-  it('keeps the last summary and write-backs when the run is rejected for an empty party', async () => {
-    const { simulator, calculator } = createStores();
-
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
-    settleAllTargets(client, () => createRoundResult({ completed: 120, failed: 5, maxWave: 50, fastestMinutes: 12 }));
-    await expect(pending).resolves.toBe(true);
-
-    const beforeResult = calculator.simulation.lastResult;
-    const beforeMinutes = JSON.parse(JSON.stringify(calculator.config.runMinutesByDungeonTier));
-    expect(beforeResult).not.toBeNull();
 
     simulator.players.forEach((player) => {
       player.selected = false;
     });
 
-    await expect(calculator.simulateRunMinutes({ loadPlayerMapperModule: fakePlayerMapperLoader })).resolves.toBe(
-      false,
-    );
+    await expect(startSimulation(calculator)).resolves.toBe(false);
 
     expect(calculator.simulation.error).toBe('common:dungeonCalculator.simulateErrorNoPlayers');
     expect(calculator.simulation.lastResult).toBe(beforeResult);
@@ -436,32 +424,6 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     // 门禁随 lastResult 清空自然解除。运行态字段不属于 resetConfig 管辖，此处不校验。
     calculator.resetConfig();
 
-    expect(calculator.simulation.lastResult).toBeNull();
-    expect(calculator.simulation.error).toBe('');
-  });
-
-  it('guards against re-entry while a run is in flight', async () => {
-    const { calculator } = createStores();
-
-    const first = startSimulation(calculator);
-    await waitForBatchClient();
-
-    await expect(startSimulation(calculator)).resolves.toBe(false);
-    expect(StubBatchWorkerClient.instances).toHaveLength(1);
-
-    calculator.stopRunMinutesSimulation();
-    await expect(first).resolves.toBe(false);
-  });
-
-  it('cancels the in-flight batch through stopRunMinutesSimulation', async () => {
-    const { calculator } = createStores();
-
-    const pending = startSimulation(calculator);
-    await waitForBatchClient();
-
-    expect(calculator.stopRunMinutesSimulation()).toBe(true);
-    await expect(pending).resolves.toBe(false);
-    expect(calculator.simulation.isRunning).toBe(false);
     expect(calculator.simulation.lastResult).toBeNull();
     expect(calculator.simulation.error).toBe('');
   });
@@ -499,9 +461,8 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     expect(calculator.simulation.error).toBe('');
     expect(calculator.simulation.lastResult).toBeNull();
 
-    // 回归锚点：取消意图不残留——下一次运行照常提交 12 组合 × 3 轮，并可被正常取消。
-    const next = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    // 回归锚点：取消意图不残留——下一次运行照常提交 全部组合，并可被正常取消。
+    const { pending: next, client } = await startBatch(calculator);
     expect(client.payloads).toHaveLength(EXPECTED_TARGETS * ROUNDS);
 
     expect(calculator.stopRunMinutesSimulation()).toBe(true);
@@ -511,8 +472,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
   it('counts only player deaths and derives the per-run average for every target', async () => {
     const { calculator } = createStores();
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     // 每轮：120 次通关；玩家死亡 30（player1）+ 6（player2，未勾选也计入模拟单位）+ 怪物键不计。
     settleAllTargets(client, () =>
@@ -543,8 +503,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     const { calculator } = createStores();
     const zeroHrid = calculator.catalog[0].actionHrid;
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     // 组合 0 回团灭（零通关）；组合 1 上报了消耗品但没上报 deaths（旧引擎）；其余正常上报。
     settleAllTargets(client, (targetIndex) => {
@@ -571,7 +530,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     expect(result.targets[1].deathsPerRun).toBeNull();
     // 正常组合：3 轮 × 60 ÷ 360 次通关 = 0.5。
     expect(result.targets[2].deathsPerRun).toBeCloseTo(0.5, 6);
-    // 汇总只累计有上报的组合（10 个 × 180 = 1800）。
+    // 汇总只累计有上报的组合。
     expect(result.playerDeaths).toBeCloseTo((EXPECTED_TARGETS - 2) * 180, 6);
   });
 
@@ -598,8 +557,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     calculator.setPriceOverride('/items/marsberry_cake', 'ask', 1500);
     calculator.setPriceOverride('/items/channeling_coffee', 'ask', 300);
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     // 每轮：120 次通关、整队（1 人）吃 57 蛋糕 + 14 咖啡 → 花费 = 57×1500 + 14×300 = 89,700。
     // 每轮摊薄 = 3 轮合计 269,100 ÷ 360 次通关 ÷ 1 人 = 747.5（单人单轮口径）。
@@ -645,8 +603,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     });
     calculator.setPriceOverride('/items/marsberry_cake', 'ask', 1500);
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     // 每轮 player1 吃 2 个、player2 吃 1 个：3 轮合计 6 个 / 3 个 × 1500 = 9,000 / 4,500；
     // 每轮值 = 该角色窗口内花费 ÷ 360 次通关 = 25 / 12.5（药钱归属吃药的该角色本人）。
@@ -689,8 +646,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     });
     calculator.setPriceOverride('/items/marsberry_cake', 'ask', 1500);
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     // 只有 player1 上报消耗品；player2 引擎未建键 = 窗口内没吃到 → 该角色实测 0（不回落摊薄）。
     settleAllTargets(client, () =>
@@ -720,8 +676,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     });
     calculator.setPriceOverride('/items/marsberry_cake', 'ask', 1500);
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     // 运行中把当前角色切到未参与模拟的 player3：写回仍覆盖参与模拟的 player1 / player2。
     simulator.setActivePlayer('3');
@@ -751,8 +706,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     const { calculator } = createStores();
     calculator.setDailyConsumablesCostMillions(11.52);
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     // 引擎上报了消耗品字段但为空表（未吃到任何消耗品）→ 实测值 0 是合法值。
     settleAllTargets(client, () => createRoundResult({ completed: 120, maxWave: 50, consumablesUsed: {} }));
@@ -772,8 +726,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     calculator.setRunMinutesOverride(zeroHrid, 0, 9);
     calculator.setPriceOverride('/items/marsberry_cake', 'ask', 1500);
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     settleAllTargets(client, (targetIndex) => {
       // 组合 0 回团灭（不写回）；组合 1 引擎未上报 consumablesUsed（跳过写回）；其余正常。
@@ -809,8 +762,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     calculator.setDailyConsumablesCostMillions(11.52);
     calculator.setPriceOverride('/items/marsberry_cake', 'ask', 1500);
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     // 键口径漂移守卫：引擎上报了 consumablesUsed，但键全是官方口径（/players/pN）而非本次
     // payload 玩家 hrid（playerN）。「上报了键但无一命中」视同未上报——跳过该组合整个实测
@@ -846,8 +798,7 @@ describe('dungeonCalculatorStore party simulation (minutes per run, all dungeons
     });
     calculator.setPriceOverride('/items/marsberry_cake', 'ask', 1500);
 
-    const pending = startSimulation(calculator);
-    const client = await waitForBatchClient();
+    const { pending, client } = await startBatch(calculator);
 
     // 部分命中（player1 命中、官方口径键未命中）：命中的玩家照常按真实值写回，漂移键不得
     // 触发整组合旁路；player2 的「未命中补 0」由既有用例（keeps a selected player ...）锁定。

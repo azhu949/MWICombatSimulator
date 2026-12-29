@@ -12,11 +12,12 @@ import {
 import { createSimulationActions } from '../simulatorSimulationActions.js';
 import { FOOD_OPTIMIZER_LABYRINTH_ERROR } from '../../services/foodOptimizerTarget.js';
 
-const controls = vi.hoisted(() => ({ calls: [], finish: null }));
+const controls = vi.hoisted(() => ({ calls: [], onStart: null, finish: null }));
 vi.mock('../../services/foodOptimizerSearch.js', () => ({
   createFoodOptimizerSearch(options) {
     controls.calls.push(options);
     const done = new Promise((resolve) => (controls.finish = resolve));
+    controls.onStart?.();
     return {
       done,
       cancel: () =>
@@ -44,6 +45,7 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', storageMock());
   setActivePinia(createPinia());
   controls.calls = [];
+  controls.onStart = null;
   controls.finish = null;
 });
 afterEach(() => {
@@ -111,12 +113,21 @@ function completedReportFor({ request, items, foodSlots }) {
   };
 }
 
-async function completeSearch(store, changes = {}) {
+async function startSearch(store) {
   const nextCall = controls.calls.length + 1;
+  const started = new Promise((resolve) => (controls.onStart = resolve));
   const pending = store.startFoodOptimizer();
-  await vi.waitFor(() => expect(controls.calls).toHaveLength(nextCall), { timeout: 10000 });
-  const report = { ...completedReportFor(controls.calls.at(-1)), ...changes };
-  controls.calls.at(-1).onUpdate(structuredClone(report), { phase: report.status, progress: 1, elapsedSeconds: 10 });
+  // 缓存命中或准备失败时，action 会先返回，直接检查调用次数，避免一直等搜索启动。
+  await Promise.race([started, pending]);
+  controls.onStart = null;
+  expect(controls.calls).toHaveLength(nextCall);
+  return { pending, call: controls.calls.at(-1) };
+}
+
+async function completeSearch(store, changes = {}) {
+  const { pending, call } = await startSearch(store);
+  const report = { ...completedReportFor(call), ...changes };
+  call.onUpdate(structuredClone(report), { phase: report.status, progress: 1, elapsedSeconds: 10 });
   controls.finish(report);
   await pending;
   return report;
@@ -124,7 +135,7 @@ async function completeSearch(store, changes = {}) {
 
 describe('food optimizer store', () => {
   it.each(['top10', 'complete'])(
-    'reuses an identical completed %s request before loading the mapper or search',
+    'reuses a completed %s request without preparation only when idle',
     async (searchMode) => {
       const store = importedStore();
       store.setFoodOptimizerSettings({ searchMode });
@@ -133,6 +144,13 @@ describe('food optimizer store', () => {
         throw new Error('A cache hit must not prepare a simulation.');
       });
       const actions = createFoodOptimizerActions({ loadPlayerMapperModule: loadMapper });
+      store.pricing.isLoading = true;
+      await actions.startFoodOptimizer.call(store);
+      expect(store.foodOptimizer.runtime.error).toBe('common:foodOptimizer.busy');
+      expect(store.foodOptimizer.report.fromCache).toBe(false);
+      expect(controls.calls).toHaveLength(1);
+      store.pricing.isLoading = false;
+
       await actions.startFoodOptimizer.call(store);
       expect(loadMapper).not.toHaveBeenCalled();
       expect(controls.calls).toHaveLength(1);
@@ -238,10 +256,13 @@ describe('food optimizer store', () => {
     (store) => {
       store.pricing.overrides['/items/donut'] = { ask: 2 };
     },
-  ])('runs a new search after a relevant input changes (%#)', async (mutate) => {
+  ])('blocks applying the old result and runs a new search after a relevant input changes (%#)', async (mutate) => {
     const store = importedStore();
-    await completeSearch(store);
+    const original = await completeSearch(store);
     mutate(store);
+    expect(store.foodOptimizerReportStale).toBe(true);
+    expect(store.applyFoodOptimizerResult(original.topResults[0].signature)).toBe(false);
+    expect(store.foodOptimizer.runtime.error).toBe('common:foodOptimizer.stale');
     await completeSearch(store);
     expect(controls.calls).toHaveLength(2);
     expect(controls.calls[1].request.inputSignature).not.toBe(controls.calls[0].request.inputSignature);
@@ -256,21 +277,6 @@ describe('food optimizer store', () => {
     expect(store.foodOptimizer.report.fromCache).toBe(false);
   });
 
-  it('does not cache a completed report that expired during its run', async () => {
-    const store = importedStore();
-    const pending = store.startFoodOptimizer();
-    await vi.waitFor(() => expect(controls.calls).toHaveLength(1));
-    const report = completedReportFor(controls.calls[0]);
-    controls.calls[0].onUpdate({ ...report, complete: false, status: 'running' }, { phase: 'searching' });
-    store.activePlayer.levels.stamina += 1;
-    store.activePlayer.levels.stamina -= 1;
-    controls.finish(report);
-    await pending;
-    expect(store.foodOptimizer.report.stale).toBe(true);
-    await completeSearch(store);
-    expect(controls.calls).toHaveLength(2);
-  });
-
   it('isolates report reuse between store instances and clears it on disposal', async () => {
     const first = importedStore();
     await completeSearch(first);
@@ -283,30 +289,17 @@ describe('food optimizer store', () => {
     expect(controls.calls).toHaveLength(3);
   });
 
-  it('still checks busy state before returning a cached report', async () => {
-    const store = importedStore();
-    await completeSearch(store);
-    store.pricing.isLoading = true;
-    await store.startFoodOptimizer();
-    expect(store.foodOptimizer.runtime.error).toBe('common:foodOptimizer.busy');
-    expect(store.foodOptimizer.report.fromCache).toBe(false);
-    expect(controls.calls).toHaveLength(1);
-    store.pricing.isLoading = false;
-    await store.startFoodOptimizer();
-    expect(store.foodOptimizer.report.fromCache).toBe(true);
-    expect(store.foodOptimizer.runtime.error).toBe('');
-  });
-
-  it('rejects labyrinth previews and starts before loading preparation modules, including a cached old preview', async () => {
+  it('rejects cached labyrinth previews, settings refreshes and starts before loading the mapper', async () => {
     const store = importedStore();
     store.setSimulationMode('labyrinth');
     const loadMapper = vi.fn();
     const actions = createFoodOptimizerActions({ loadPlayerMapperModule: loadMapper });
-    store.foodOptimizer.preview = {
+    const preview = {
       inputSignature: store.foodOptimizerInputSignature,
       totalCandidates: 100,
       resources: { maxHp: 110, maxMp: 110, foodSlots: 1 },
     };
+    store.foodOptimizer.preview = preview;
     store.foodOptimizer.previewPending = true;
 
     await actions.refreshFoodOptimizerPreview.call(store);
@@ -320,17 +313,8 @@ describe('food optimizer store', () => {
     expect(store.foodOptimizer.runtime.isRunning).toBe(false);
     expect(store.foodOptimizer.runtime.error).toBe(FOOD_OPTIMIZER_LABYRINTH_ERROR);
     expect(snapshotFoodOptimizerInput(store).simulation.labyrinth).not.toBeNull();
-  });
 
-  it('does not recreate a labyrinth preview when changing optimization settings', () => {
-    const store = importedStore();
-    store.setSimulationMode('labyrinth');
-    store.foodOptimizer.preview = {
-      inputSignature: store.foodOptimizerInputSignature,
-      totalCandidates: 100,
-      resources: { maxHp: 110, maxMp: 110, foodSlots: 1 },
-    };
-
+    store.foodOptimizer.preview = preview;
     expect(store.setFoodOptimizerSettings({ thresholdStepPercent: 50 })).toBe(true);
     expect(store.foodOptimizer.preview).toBeNull();
     expect(store.foodOptimizer.previewError).toBe(FOOD_OPTIMIZER_LABYRINTH_ERROR);
@@ -390,13 +374,16 @@ describe('food optimizer store', () => {
     },
   );
 
-  it('blocks applying an otherwise valid report while a labyrinth is selected', () => {
+  it('blocks both regular and forced application after switching to a labyrinth', () => {
     const store = importedStore();
     const candidate = attachReport(store);
     store.setSimulationMode('labyrinth');
 
     expect(store.applyFoodOptimizerResult(candidate.signature)).toBe(false);
     expect(store.foodOptimizer.runtime.error).toBe(FOOD_OPTIMIZER_LABYRINTH_ERROR);
+    expect(store.applyFoodOptimizerResult(candidate.signature, { force: true })).toBe(false);
+    expect(store.foodOptimizer.runtime.error).toBe(FOOD_OPTIMIZER_LABYRINTH_ERROR);
+    expect(store.foodOptimizer.report.appliedSignature).toBeNull();
   });
 
   it.each([false, true])(
@@ -406,9 +393,8 @@ describe('food optimizer store', () => {
       store.simulationSettings.useDungeon = useDungeon;
       await store.refreshFoodOptimizerPreview();
       expect(store.foodOptimizer.preview.totalCandidates).toBeGreaterThan(0);
-      const pending = store.startFoodOptimizer();
-      await vi.waitFor(() => expect(controls.calls).toHaveLength(1));
-      const payload = controls.calls[0].request.payload;
+      const { pending, call } = await startSearch(store);
+      const payload = call.request.payload;
       expect(payload.labyrinth).toBeNull();
       expect(payload.zone.zoneHrid).toBe(
         useDungeon ? store.simulationSettings.dungeonHrid : store.simulationSettings.zoneHrid,
@@ -485,7 +471,7 @@ describe('food optimizer store', () => {
     expect(input.players[1].food[0]).toBe('/items/donut');
   });
 
-  it('updates exact preview count with the selected step', async () => {
+  it('updates preview counts for threshold and food changes and searches only the selected foods', async () => {
     const store = importedStore();
     await store.refreshFoodOptimizerPreview();
     const before = store.foodOptimizer.preview.totalCandidates;
@@ -494,11 +480,7 @@ describe('food optimizer store', () => {
     await store.refreshFoodOptimizerPreview();
     expect(store.foodOptimizer.preview.totalCandidates).toBeLessThan(before);
     expect(store.foodOptimizer.preview.resources.foodSlots).toBe(1);
-  });
 
-  it('restricts the candidate domain and the search request to the selected foods', async () => {
-    const store = importedStore();
-    await store.refreshFoodOptimizerPreview();
     const fullCount = store.foodOptimizer.preview.totalCandidates;
     const [first, second, ...rest] = getFoodOptimizerCatalogHrids();
     expect(rest.length).toBeGreaterThan(0);
@@ -555,22 +537,7 @@ describe('food optimizer store', () => {
     expect(store.applyFoodOptimizerResult(candidate.signature)).toBe(false);
   });
 
-  it('marks a report stale across page changes and locks price mutations while searching', async () => {
-    const store = importedStore();
-    await store.refreshFoodOptimizerPreview();
-    const candidate = attachReport(store);
-    expect(store.applyFoodOptimizerResult(candidate.signature)).toBe(true);
-    expect(store.foodOptimizer.report.stale).toBe(false);
-    store.activePlayer.levels.stamina = 90;
-    expect(store.foodOptimizer.report.stale).toBe(true);
-    store.foodOptimizer.runtime.isRunning = true;
-    const before = JSON.parse(JSON.stringify(store.pricing));
-    store.setPriceOverride('/items/donut', { ask: 12345 });
-    expect(store.pricing.overrides).toEqual(before.overrides);
-    expect(store.pricing.priceTable).toEqual(before.priceTable);
-  });
-
-  it('locks synchronously during preparation, blocks other simulations, and can stop before workers load', async () => {
+  it('locks settings, prices and other simulations during preparation and stops before workers load', async () => {
     const store = importedStore();
     let resolveMapper;
     const actions = createFoodOptimizerActions({
@@ -580,6 +547,10 @@ describe('food optimizer store', () => {
     expect(store.foodOptimizer.runtime.isRunning).toBe(true);
     expect(store.setFoodOptimizerSettings({ rounds: 1 })).toBe(false);
     expect(store.setFoodOptimizerSettings({ searchMode: 'complete' })).toBe(false);
+    const before = JSON.parse(JSON.stringify(store.pricing));
+    store.setPriceOverride('/items/donut', { ask: 12345 });
+    expect(store.pricing.overrides).toEqual(before.overrides);
+    expect(store.pricing.priceTable).toEqual(before.priceTable);
     await store.startSimulation();
     expect(store.runtime.isRunning).toBe(false);
     await store.runAdvisorScan();
@@ -613,9 +584,8 @@ describe('food optimizer store', () => {
   it.each(['top10', 'complete'])('keeps the %s snapshot through page changes and cancellation', async (searchMode) => {
     const store = importedStore();
     store.setFoodOptimizerSettings({ searchMode });
-    const run = store.startFoodOptimizer();
-    await vi.waitFor(() => expect(controls.calls).toHaveLength(1));
-    const snapshot = controls.calls[0].request;
+    const { pending, call } = await startSearch(store);
+    const snapshot = call.request;
     expect(snapshot.searchMode).toBe(searchMode);
     expect(store.setFoodOptimizerSettings({ searchMode: searchMode === 'top10' ? 'complete' : 'top10' })).toBe(false);
     expect(store.foodOptimizer.settings.searchMode).toBe(searchMode);
@@ -626,41 +596,34 @@ describe('food optimizer store', () => {
     expect(snapshot.players[0].levels.stamina).toBe(1);
     expect(snapshot.prices.priceTable['/items/donut'].ask).not.toBe(99);
     store.stopFoodOptimizer();
-    await run;
+    await pending;
     expect(store.foodOptimizer.runtime.isRunning).toBe(false);
     expect(store.foodOptimizer.runtime.phase).toBe('cancelled');
     expect(store.foodOptimizer.report.request.searchMode).toBe(searchMode);
     expect(store.foodOptimizer.report.complete).toBe(false);
   });
 
-  it('keeps an expired report expired across screening updates, input reverts, and search completion', async () => {
+  it('never applies or caches a report that expired during screening even if the input is restored', async () => {
     const store = importedStore();
-    const run = store.startFoodOptimizer();
-    await vi.waitFor(() => expect(controls.calls).toHaveLength(1));
-    const { request, onUpdate } = controls.calls[0];
-    const candidate = attachReport(store);
-    const report = {
-      request,
-      inputSignature: request.inputSignature,
-      stale: false,
-      appliedSignature: null,
-      topResults: [{ ...candidate, feasible: true, roundsCompleted: request.rounds }],
-      status: 'running',
-      complete: false,
-    };
-    onUpdate(structuredClone(report), { phase: 'screening' });
+    const { pending, call } = await startSearch(store);
+    const completed = completedReportFor(call);
+    const report = { ...completed, complete: false, status: 'running' };
+    call.onUpdate(structuredClone(report), { phase: 'screening' });
     store.activePlayer.levels.stamina = 99;
     expect(store.foodOptimizer.report.stale).toBe(true);
     store.activePlayer.levels.stamina = 1;
-    onUpdate(structuredClone(report), { phase: 'searching' });
+    call.onUpdate(structuredClone(report), { phase: 'searching' });
     expect(store.foodOptimizer.report.stale).toBe(true);
-    controls.finish({ ...report, complete: true, status: 'completed' });
-    await run;
+    controls.finish(completed);
+    await pending;
     expect(store.foodOptimizer.report.stale).toBe(true);
-    expect(store.applyFoodOptimizerResult(candidate.signature)).toBe(false);
+    expect(store.applyFoodOptimizerResult(completed.topResults[0].signature)).toBe(false);
+    await completeSearch(store);
+    expect(controls.calls).toHaveLength(2);
+    expect(store.foodOptimizer.report.fromCache).toBe(false);
   });
 
-  it('applies only food and its triggers, preserves the report, and recognizes its own application', () => {
+  it('applies only food and its triggers and expires the report on a later player edit', () => {
     const store = importedStore();
     const candidate = attachReport(store);
     const before = JSON.parse(JSON.stringify(store.players));
@@ -673,31 +636,20 @@ describe('food optimizer store', () => {
     expect(store.activePlayer.drinks).toEqual(before[0].drinks);
     expect(store.foodOptimizer.report.appliedSignature).toBe(candidate.signature);
     expect(store.foodOptimizerReportStale).toBe(false);
+    expect(store.foodOptimizer.report.stale).toBe(false);
+    store.activePlayer.levels.stamina = 90;
+    expect(store.foodOptimizer.report.stale).toBe(true);
   });
 
-  it.each([
-    (store) => store.setActivePlayer('2'),
-    (store) => (store.players[1].selected = true),
-    (store) => (store.activePlayer.levels.stamina += 1),
-    (store) => (store.simulationSettings.difficultyTier += 1),
-    (store) => (store.simulationSettings.simulationTimeHours += 1),
-    (store) => (store.simulationSettings.mooPass = !store.simulationSettings.mooPass),
-    (store) => store.setFoodOptimizerSettings({ thresholdStepPercent: 15 }),
-    (store) => store.setFoodOptimizerSettings({ rounds: 4 }),
-    (store) => store.setFoodOptimizerSettings({ searchMode: 'complete' }),
-    (store) => store.setFoodOptimizerSettings({ requireZeroDeaths: true }),
-    (store) => (store.pricing.priceTable['/items/donut'].ask = 12345),
-    (store) => (store.pricing.consumableMode = 'vendor'),
-    (store) => (store.pricing.overrides['/items/donut'] = { ask: 2 }),
-  ])('prevents application after any relevant input changes (%#)', (mutate) => {
+  it('prevents applying a result after switching the active player', () => {
     const store = importedStore();
     const candidate = attachReport(store);
-    mutate(store);
+    store.setActivePlayer('2');
     expect(store.foodOptimizerReportStale).toBe(true);
     expect(store.applyFoodOptimizerResult(candidate.signature)).toBe(false);
   });
 
-  it('force-applies a stale report but never bypasses the labyrinth guard', () => {
+  it('allows a stale report to be applied only when forced', () => {
     const store = importedStore();
     const candidate = attachReport(store);
     store.activePlayer.levels.stamina += 1;
@@ -709,14 +661,6 @@ describe('food optimizer store', () => {
     expect(store.activePlayer.food).toEqual([candidate.food[0], '', '']);
     expect(store.activePlayer.triggerMap[candidate.food[0]]).toEqual(candidate.triggerMap[candidate.food[0]]);
     expect(store.foodOptimizer.report.appliedSignature).toBe(candidate.signature);
-
-    // force 只绕过「输入已变化」门禁，迷宫守卫不受影响。
-    const labyrinthStore = importedStore();
-    const labyrinthCandidate = attachReport(labyrinthStore);
-    labyrinthStore.setSimulationMode('labyrinth');
-    expect(labyrinthStore.applyFoodOptimizerResult(labyrinthCandidate.signature, { force: true })).toBe(false);
-    expect(labyrinthStore.foodOptimizer.runtime.error).toBe(FOOD_OPTIMIZER_LABYRINTH_ERROR);
-    expect(labyrinthStore.foodOptimizer.report.appliedSignature).toBeNull();
   });
 
   it('disables starts without an import or with batch mode, and cleans preparation errors', async () => {

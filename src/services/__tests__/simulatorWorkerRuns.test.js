@@ -89,13 +89,13 @@ class FakeSimulationWorker {
 }
 
 afterEach(() => {
-  FakeSimulationWorker.instances = [];
-  FakeWorkerClient.instances = [];
   cancelDedicatedWorkerRuns();
   cancelSharedWorkerRun();
-  // 池化（2026-10-04）：生产路径的批量/单场调用都会经 scope 级保活池，跨用例必须清池
-  // （终止池内 client），防模块级池状态泄漏到后续用例。
+  sharedWorkerClient.stopSimulation();
   resetDedicatedSingleClientPools();
+  vi.unstubAllGlobals();
+  FakeSimulationWorker.instances = [];
+  FakeWorkerClient.instances = [];
 });
 
 describe('simulatorWorkerRuns', () => {
@@ -435,32 +435,58 @@ describe('simulatorWorkerRuns', () => {
   });
 
   it('restarts with a fresh realm when the engine is unavailable mid-batch (§reuse)', async () => {
-    const originalWorker = global.Worker;
-    global.Worker = FakeSimulationWorker;
-    try {
-      const promise = runSimulationBatchWithDedicatedWorker([{ id: 1 }, { id: 2 }, { id: 3 }], vi.fn(), {});
-      const first = FakeSimulationWorker.instances[0];
+    vi.stubGlobal('Worker', FakeSimulationWorker);
+    const promise = runSimulationBatchWithDedicatedWorker([{ id: 1 }, { id: 2 }, { id: 3 }], vi.fn(), {});
+    const first = FakeSimulationWorker.instances[0];
 
-      // 第一场：wasm 引擎在本 realm 加载失败（realm 级 sticky）→ 该条记为失败，弃置 realm，
-      // 消费端 onAbort 通道自动换新 realm 续跑剩余条目（生产代码无需改动即对接）。
-      first.onmessage({ data: { type: 'simulation_error', error: 'engine down', errorCode: 'engine_unavailable' } });
-      expect(first.terminate).toHaveBeenCalledTimes(1);
+    // 第一场：wasm 引擎在本 realm 加载失败（realm 级 sticky）→ 该条记为失败，弃置 realm，
+    // 消费端 onAbort 通道自动换新 realm 续跑剩余条目（生产代码无需改动即对接）。
+    first.onmessage({ data: { type: 'simulation_error', error: 'engine down', errorCode: 'engine_unavailable' } });
+    expect(first.terminate).toHaveBeenCalledTimes(1);
 
-      const second = FakeSimulationWorker.instances[1];
-      second.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 2 } } });
-      second.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 3 } } });
+    const second = FakeSimulationWorker.instances[1];
+    second.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 2 } } });
+    second.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 3 } } });
 
-      await expect(promise).resolves.toEqual({
-        simResults: [null, { encounters: 2 }, { encounters: 3 }],
-        errors: ['engine down', null, null],
-      });
-      // 成功收尾的续跑 realm 保活（下次调用复用），不被弃置。
-      expect(second.terminate).not.toHaveBeenCalled();
-    } finally {
-      sharedWorkerClient.stopSimulation();
-      global.Worker = originalWorker;
-    }
+    await expect(promise).resolves.toEqual({
+      simResults: [null, { encounters: 2 }, { encounters: 3 }],
+      errors: ['engine down', null, null],
+    });
+    // 成功收尾的续跑 realm 保活（下次调用复用），不被弃置。
+    expect(second.terminate).not.toHaveBeenCalled();
   });
+
+  it('rejects the batch without leaking a synchronous Worker rebuild error from onerror', async () => {
+    class FailOnRebuildWorker extends FakeSimulationWorker {
+      constructor(...args) {
+        if (FakeSimulationWorker.instances.length) throw new Error('simulated resource exhaustion');
+        super(...args);
+      }
+    }
+
+    vi.stubGlobal('Worker', FailOnRebuildWorker);
+    const promise = runSimulationBatchWithDedicatedWorker([{ id: 1 }, { id: 2 }], vi.fn(), {
+      scope: DEDICATED_WORKER_SCOPE_HOME_MULTI_ROUND,
+    });
+    expect(() => FakeSimulationWorker.instances[0].onerror(new Error('realm crashed'))).not.toThrow();
+    await expect(promise).rejects.toThrow('simulated resource exhaustion');
+  }, 200);
+
+  it('rejects the batch when the injected client constructor fails during rebuild', async () => {
+    class FailOnRebuildClient extends FakeWorkerClient {
+      constructor() {
+        if (FakeWorkerClient.instances.length) throw new Error('stub client construction failed');
+        super();
+      }
+    }
+
+    const promise = runSimulationBatchWithDedicatedWorker([{ id: 1 }, { id: 2 }], vi.fn(), {
+      scope: DEDICATED_WORKER_SCOPE_HOME_MULTI_ROUND,
+      WorkerClientCtor: FailOnRebuildClient,
+    });
+    expect(() => FakeWorkerClient.instances[0].emitBatchAbort('realm exploded', 0)).not.toThrow();
+    await expect(promise).rejects.toThrow('stub client construction failed');
+  }, 200);
 
   it('cancels the whole batch through the scoped handle', async () => {
     const promise = runSimulationBatchWithDedicatedWorker([{ id: 1 }], vi.fn(), {
@@ -549,117 +575,97 @@ describe('simulatorWorkerRuns', () => {
 
   it('defaults to the scope keep-alive pool for batches and reuses the realm (§reuse)', async () => {
     vi.stubGlobal('Worker', FakeSimulationWorker);
-    try {
-      const scope = DEDICATED_WORKER_SCOPE_HOME_MULTI_ROUND;
-      const first = runSimulationBatchWithDedicatedWorker([{ id: 1 }, { id: 2 }], vi.fn(), { scope });
-      const firstWorker = FakeSimulationWorker.instances[0];
-      expect(firstWorker).toBeTruthy();
+    const scope = DEDICATED_WORKER_SCOPE_HOME_MULTI_ROUND;
+    const first = runSimulationBatchWithDedicatedWorker([{ id: 1 }, { id: 2 }], vi.fn(), { scope });
+    const firstWorker = FakeSimulationWorker.instances[0];
+    expect(firstWorker).toBeTruthy();
 
-      firstWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 1 } } });
-      firstWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 2 } } });
-      await expect(first).resolves.toEqual({
-        simResults: [{ encounters: 1 }, { encounters: 2 }],
-        errors: [null, null],
-      });
-      // 正常完成：realm 保活归还池（不 terminate）。
-      expect(firstWorker.terminate).not.toHaveBeenCalled();
+    firstWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 1 } } });
+    firstWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 2 } } });
+    await expect(first).resolves.toEqual({
+      simResults: [{ encounters: 1 }, { encounters: 2 }],
+      errors: [null, null],
+    });
+    // 正常完成：realm 保活归还池（不 terminate）。
+    expect(firstWorker.terminate).not.toHaveBeenCalled();
 
-      // 第二个串行批量：复用归还的空闲 realm，不新建 worker。
-      const second = runSimulationBatchWithDedicatedWorker([{ id: 3 }], vi.fn(), { scope });
-      expect(FakeSimulationWorker.instances).toHaveLength(1);
-      firstWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 3 } } });
-      await expect(second).resolves.toEqual({ simResults: [{ encounters: 3 }], errors: [null] });
-      expect(firstWorker.terminate).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    // 第二个串行批量：复用归还的空闲 realm，不新建 worker。
+    const second = runSimulationBatchWithDedicatedWorker([{ id: 3 }], vi.fn(), { scope });
+    expect(FakeSimulationWorker.instances).toHaveLength(1);
+    firstWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 3 } } });
+    await expect(second).resolves.toEqual({ simResults: [{ encounters: 3 }], errors: [null] });
+    expect(firstWorker.terminate).not.toHaveBeenCalled();
   });
 
   it('isolates concurrent batch calls on the production pool (no cross-supersede) (§pool)', async () => {
     vi.stubGlobal('Worker', FakeSimulationWorker);
-    try {
-      // 同一 scope 的两个并发批量调用各自持有一实例：后到的绝不抢占先到的
-      //（池化前二者共享「共享保活单例」，后者会把前者以 cancelled supersede 掉）。
-      const scope = 'test-batch-concurrency';
-      const promiseA = runSimulationBatchWithDedicatedWorker([{ id: 1 }], vi.fn(), { scope });
-      const promiseB = runSimulationBatchWithDedicatedWorker([{ id: 2 }], vi.fn(), { scope });
+    // 同一 scope 的两个并发批量调用各自持有一实例：后到的绝不抢占先到的
+    //（池化前二者共享「共享保活单例」，后者会把前者以 cancelled supersede 掉）。
+    const scope = 'test-batch-concurrency';
+    const promiseA = runSimulationBatchWithDedicatedWorker([{ id: 1 }], vi.fn(), { scope });
+    const promiseB = runSimulationBatchWithDedicatedWorker([{ id: 2 }], vi.fn(), { scope });
 
-      const workerA = FakeSimulationWorker.instances[0];
-      const workerB = FakeSimulationWorker.instances[1];
-      expect(workerA).toBeTruthy();
-      expect(workerB).toBeTruthy();
+    const workerA = FakeSimulationWorker.instances[0];
+    const workerB = FakeSimulationWorker.instances[1];
+    expect(workerA).toBeTruthy();
+    expect(workerB).toBeTruthy();
 
-      workerA.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 1 } } });
-      workerB.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 2 } } });
+    workerA.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 1 } } });
+    workerB.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 2 } } });
 
-      await expect(promiseA).resolves.toEqual({ simResults: [{ encounters: 1 }], errors: [null] });
-      await expect(promiseB).resolves.toEqual({ simResults: [{ encounters: 2 }], errors: [null] });
-      // 两个运行都没有被对方抢占终止。
-      expect(workerA.terminate).not.toHaveBeenCalled();
-      expect(workerB.terminate).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    await expect(promiseA).resolves.toEqual({ simResults: [{ encounters: 1 }], errors: [null] });
+    await expect(promiseB).resolves.toEqual({ simResults: [{ encounters: 2 }], errors: [null] });
+    // 两个运行都没有被对方抢占终止。
+    expect(workerA.terminate).not.toHaveBeenCalled();
+    expect(workerB.terminate).not.toHaveBeenCalled();
   });
 
   it('settles a superseded batch promise with cancellation instead of hanging (§supersede)', async () => {
-    const originalWorker = global.Worker;
-    global.Worker = FakeSimulationWorker;
-    try {
-      // 注入路径显式共享同一实例：锚定「同一实例被两个运行先后使用」时旧 promise 被显式取消
-      // 收尾、绝不挂起（生产路径已池化，并发批量不再共享实例——见并发隔离用例）。
-      const options = { workerClient: sharedWorkerClient };
-      const firstPromise = runSimulationBatchWithDedicatedWorker([{ id: 1 }], vi.fn(), options);
-      const firstWorker = FakeSimulationWorker.instances[0];
-      // 后到的运行（同一实例）抢占：旧 promise 必须被显式取消收尾，而不是永久挂起。
-      const secondPromise = runSimulationBatchWithDedicatedWorker([{ id: 2 }, { id: 3 }], vi.fn(), options);
+    vi.stubGlobal('Worker', FakeSimulationWorker);
+    // 注入路径显式共享同一实例：锚定「同一实例被两个运行先后使用」时旧 promise 被显式取消
+    // 收尾、绝不挂起（生产路径已池化，并发批量不再共享实例——见并发隔离用例）。
+    const options = { workerClient: sharedWorkerClient };
+    const firstPromise = runSimulationBatchWithDedicatedWorker([{ id: 1 }], vi.fn(), options);
+    const firstWorker = FakeSimulationWorker.instances[0];
+    // 后到的运行（同一实例）抢占：旧 promise 必须被显式取消收尾，而不是永久挂起。
+    const secondPromise = runSimulationBatchWithDedicatedWorker([{ id: 2 }, { id: 3 }], vi.fn(), options);
 
-      await expect(firstPromise).rejects.toMatchObject({ code: 'cancelled' });
-      expect(firstWorker.terminate).toHaveBeenCalledTimes(1);
+    await expect(firstPromise).rejects.toMatchObject({ code: 'cancelled' });
+    expect(firstWorker.terminate).toHaveBeenCalledTimes(1);
 
-      // 新 batch 继续正常完成，且不被旧运行的收尾误杀。
-      const secondWorker = FakeSimulationWorker.instances[1];
-      secondWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 2 } } });
-      secondWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 3 } } });
-      await expect(secondPromise).resolves.toEqual({
-        simResults: [{ encounters: 2 }, { encounters: 3 }],
-        errors: [null, null],
-      });
-      expect(secondWorker.terminate).not.toHaveBeenCalled();
-    } finally {
-      sharedWorkerClient.stopSimulation();
-      global.Worker = originalWorker;
-    }
+    // 新 batch 继续正常完成，且不被旧运行的收尾误杀。
+    const secondWorker = FakeSimulationWorker.instances[1];
+    secondWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 2 } } });
+    secondWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 3 } } });
+    await expect(secondPromise).resolves.toEqual({
+      simResults: [{ encounters: 2 }, { encounters: 3 }],
+      errors: [null, null],
+    });
+    expect(secondWorker.terminate).not.toHaveBeenCalled();
   });
 
   it('settles a superseded multi promise with cancellation instead of hanging (§supersede)', async () => {
-    const originalWorker = global.Worker;
-    global.Worker = FakeSimulationWorker;
-    try {
-      const firstPromise = runMultiSimulationPayloadWithDedicatedWorker(
-        { type: 'start_simulation_all_zones' },
-        vi.fn(),
-        {},
-      );
-      const firstWorker = FakeSimulationWorker.instances[0];
-      // 注入路径显式共享同一实例发起后续运行：多区域入口仍走共享保活单例（批量生产路径已
-      // 池化、不再与多区域共享实例），本用例锚定「共享实例被抢占」的 supersede 防御。
-      const secondPromise = runSimulationBatchWithDedicatedWorker([{ id: 1 }], vi.fn(), {
-        workerClient: sharedWorkerClient,
-      });
+    vi.stubGlobal('Worker', FakeSimulationWorker);
+    const firstPromise = runMultiSimulationPayloadWithDedicatedWorker(
+      { type: 'start_simulation_all_zones' },
+      vi.fn(),
+      {},
+    );
+    const firstWorker = FakeSimulationWorker.instances[0];
+    // 注入路径显式共享同一实例发起后续运行：多区域入口仍走共享保活单例（批量生产路径已
+    // 池化、不再与多区域共享实例），本用例锚定「共享实例被抢占」的 supersede 防御。
+    const secondPromise = runSimulationBatchWithDedicatedWorker([{ id: 1 }], vi.fn(), {
+      workerClient: sharedWorkerClient,
+    });
 
-      await expect(firstPromise).rejects.toMatchObject({ code: 'cancelled' });
-      expect(firstWorker.terminate).toHaveBeenCalledTimes(1);
+    await expect(firstPromise).rejects.toMatchObject({ code: 'cancelled' });
+    expect(firstWorker.terminate).toHaveBeenCalledTimes(1);
 
-      // 抢占者的 realm 不被旧运行的取消收尾误杀（不能走 discardRealm 分支）。
-      const secondWorker = FakeSimulationWorker.instances[1];
-      secondWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 9 } } });
-      await expect(secondPromise).resolves.toEqual({ simResults: [{ encounters: 9 }], errors: [null] });
-      expect(secondWorker.terminate).not.toHaveBeenCalled();
-    } finally {
-      sharedWorkerClient.stopSimulation();
-      global.Worker = originalWorker;
-    }
+    // 抢占者的 realm 不被旧运行的取消收尾误杀（不能走 discardRealm 分支）。
+    const secondWorker = FakeSimulationWorker.instances[1];
+    secondWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 9 } } });
+    await expect(secondPromise).resolves.toEqual({ simResults: [{ encounters: 9 }], errors: [null] });
+    expect(secondWorker.terminate).not.toHaveBeenCalled();
   });
 });
 
@@ -667,123 +673,102 @@ describe('simulatorWorkerRuns', () => {
 // 失败域弃置；注入桩路径语义不变（不进池）。生产路径不注入任何 Ctor / 实例，
 // 经 vi.stubGlobal('Worker') 用 FakeSimulationWorker 统计真实 realm 创建数。
 describe('dedicated single run keep-alive pool', () => {
-  afterEach(() => {
-    // 跨用例清池：终止池内残留 client，防模块级池状态泄漏到其它用例。
-    resetDedicatedSingleClientPools();
-  });
-
   it('reuses the same realm across sequential production runs (§reuse)', async () => {
     vi.stubGlobal('Worker', FakeSimulationWorker);
-    try {
-      const scope = DEDICATED_WORKER_SCOPE_QUEUE;
-      const first = runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope });
-      const firstWorker = FakeSimulationWorker.instances[0];
-      firstWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 1 } } });
-      await expect(first).resolves.toEqual({ encounters: 1 });
+    const scope = DEDICATED_WORKER_SCOPE_QUEUE;
+    const first = runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope });
+    const firstWorker = FakeSimulationWorker.instances[0];
+    firstWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 1 } } });
+    await expect(first).resolves.toEqual({ encounters: 1 });
 
-      // 正常完成：realm 归还池保活（不 terminate），下一场复用同一 realm。
-      const second = runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope });
-      expect(FakeSimulationWorker.instances.length).toBe(1);
-      firstWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 2 } } });
-      await expect(second).resolves.toEqual({ encounters: 2 });
+    // 正常完成：realm 归还池保活（不 terminate），下一场复用同一 realm。
+    const second = runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope });
+    expect(FakeSimulationWorker.instances.length).toBe(1);
+    firstWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 2 } } });
+    await expect(second).resolves.toEqual({ encounters: 2 });
 
-      expect(FakeSimulationWorker.instances.length).toBe(1);
-      expect(firstWorker.terminate).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    expect(FakeSimulationWorker.instances.length).toBe(1);
+    expect(firstWorker.terminate).not.toHaveBeenCalled();
   });
 
   it('discards the realm on failure and acquires a fresh one for the next run', async () => {
     vi.stubGlobal('Worker', FakeSimulationWorker);
-    try {
-      const scope = DEDICATED_WORKER_SCOPE_QUEUE;
-      const first = runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope });
-      const firstWorker = FakeSimulationWorker.instances[0];
-      // 真 client 在 onError 前已 finishRun(healthy:false) terminate；settle 侧的
-      // stopSimulation 是幂等空操作（保留调用以与注入路径收尾语义统一）。
-      firstWorker.onmessage({ data: { type: 'simulation_error', error: 'boom' } });
+    const scope = DEDICATED_WORKER_SCOPE_QUEUE;
+    const first = runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope });
+    const firstWorker = FakeSimulationWorker.instances[0];
+    // 真 client 在 onError 前已 finishRun(healthy:false) terminate；settle 侧的
+    // stopSimulation 是幂等空操作（保留调用以与注入路径收尾语义统一）。
+    firstWorker.onmessage({ data: { type: 'simulation_error', error: 'boom' } });
 
-      await expect(first).rejects.toBe('boom');
-      expect(firstWorker.terminate).toHaveBeenCalledTimes(1);
+    await expect(first).rejects.toBe('boom');
+    expect(firstWorker.terminate).toHaveBeenCalledTimes(1);
 
-      // 失败域不归还：下一场 acquire 池空，新建 realm。
-      const second = runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope });
-      expect(FakeSimulationWorker.instances.length).toBe(2);
-      const secondWorker = FakeSimulationWorker.instances[1];
-      secondWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 3 } } });
-      await expect(second).resolves.toEqual({ encounters: 3 });
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    // 失败域不归还：下一场 acquire 池空，新建 realm。
+    const second = runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope });
+    expect(FakeSimulationWorker.instances.length).toBe(2);
+    const secondWorker = FakeSimulationWorker.instances[1];
+    secondWorker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 3 } } });
+    await expect(second).resolves.toEqual({ encounters: 3 });
   });
 
   it('scales out for concurrent runs and reuses pooled realms afterwards', async () => {
     vi.stubGlobal('Worker', FakeSimulationWorker);
-    try {
-      const scope = DEDICATED_WORKER_SCOPE_QUEUE;
-      // 并发两场：池空各自 new（绝不向同一 realm 并发投递两场）。
-      const firstWave = [
-        runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope }),
-        runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope }),
-      ];
-      expect(FakeSimulationWorker.instances.length).toBe(2);
-      FakeSimulationWorker.instances[0].onmessage({
-        data: { type: 'simulation_result', simResult: { encounters: 1 } },
-      });
-      FakeSimulationWorker.instances[1].onmessage({
-        data: { type: 'simulation_result', simResult: { encounters: 2 } },
-      });
-      await Promise.all(firstWave);
+    const scope = DEDICATED_WORKER_SCOPE_QUEUE;
+    // 并发两场：池空各自 new（绝不向同一 realm 并发投递两场）。
+    const firstWave = [
+      runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope }),
+      runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope }),
+    ];
+    expect(FakeSimulationWorker.instances.length).toBe(2);
+    FakeSimulationWorker.instances[0].onmessage({
+      data: { type: 'simulation_result', simResult: { encounters: 1 } },
+    });
+    FakeSimulationWorker.instances[1].onmessage({
+      data: { type: 'simulation_result', simResult: { encounters: 2 } },
+    });
+    await Promise.all(firstWave);
 
-      // 第二波同样并发两场：全部命中池内复用，不再新建 realm。
-      const secondWave = [
-        runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope }),
-        runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope }),
-      ];
-      expect(FakeSimulationWorker.instances.length).toBe(2);
-      FakeSimulationWorker.instances[0].onmessage({
-        data: { type: 'simulation_result', simResult: { encounters: 3 } },
-      });
-      FakeSimulationWorker.instances[1].onmessage({
-        data: { type: 'simulation_result', simResult: { encounters: 4 } },
-      });
-      await Promise.all(secondWave);
+    // 第二波同样并发两场：全部命中池内复用，不再新建 realm。
+    const secondWave = [
+      runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope }),
+      runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope }),
+    ];
+    expect(FakeSimulationWorker.instances.length).toBe(2);
+    FakeSimulationWorker.instances[0].onmessage({
+      data: { type: 'simulation_result', simResult: { encounters: 3 } },
+    });
+    FakeSimulationWorker.instances[1].onmessage({
+      data: { type: 'simulation_result', simResult: { encounters: 4 } },
+    });
+    await Promise.all(secondWave);
 
-      expect(FakeSimulationWorker.instances.length).toBe(2);
-      expect(FakeSimulationWorker.instances[0].terminate).not.toHaveBeenCalled();
-      expect(FakeSimulationWorker.instances[1].terminate).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    expect(FakeSimulationWorker.instances.length).toBe(2);
+    expect(FakeSimulationWorker.instances[0].terminate).not.toHaveBeenCalled();
+    expect(FakeSimulationWorker.instances[1].terminate).not.toHaveBeenCalled();
   });
 
   it('raises the per-scope idle capacity to the configured parallel limit', async () => {
     vi.stubGlobal('Worker', FakeSimulationWorker);
-    try {
-      const scope = DEDICATED_WORKER_SCOPE_EXPERIMENTAL;
-      const poolCapacity = DEDICATED_SINGLE_POOL_MAX_IDLE_PER_SCOPE + 4;
-      const runWave = async () => {
-        const promises = Array.from({ length: poolCapacity }, () =>
-          runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope, poolCapacity }),
-        );
-        expect(FakeSimulationWorker.instances.length).toBe(poolCapacity);
-        for (const worker of Array.from(FakeSimulationWorker.instances)) {
-          worker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 1 } } });
-        }
-        await Promise.all(promises);
-      };
-
-      await runWave();
+    const scope = DEDICATED_WORKER_SCOPE_EXPERIMENTAL;
+    const poolCapacity = DEDICATED_SINGLE_POOL_MAX_IDLE_PER_SCOPE + 4;
+    const runWave = async () => {
+      const promises = Array.from({ length: poolCapacity }, () =>
+        runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope, poolCapacity }),
+      );
       expect(FakeSimulationWorker.instances.length).toBe(poolCapacity);
-      expect(FakeSimulationWorker.instances.filter((worker) => worker.terminate.mock.calls.length > 0)).toHaveLength(0);
+      for (const worker of Array.from(FakeSimulationWorker.instances)) {
+        worker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 1 } } });
+      }
+      await Promise.all(promises);
+    };
 
-      await runWave();
-      expect(FakeSimulationWorker.instances.length).toBe(poolCapacity);
-      expect(FakeSimulationWorker.instances.filter((worker) => worker.terminate.mock.calls.length > 0)).toHaveLength(0);
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    await runWave();
+    expect(FakeSimulationWorker.instances.length).toBe(poolCapacity);
+    expect(FakeSimulationWorker.instances.filter((worker) => worker.terminate.mock.calls.length > 0)).toHaveLength(0);
+
+    await runWave();
+    expect(FakeSimulationWorker.instances.length).toBe(poolCapacity);
+    expect(FakeSimulationWorker.instances.filter((worker) => worker.terminate.mock.calls.length > 0)).toHaveLength(0);
   });
 
   it('keeps the injected stub path out of the pool (regression anchor)', async () => {
@@ -812,39 +797,33 @@ describe('dedicated single run keep-alive pool', () => {
 
   it('caps the idle pool per scope and releases excess realms immediately (no parked realms)', async () => {
     vi.stubGlobal('Worker', FakeSimulationWorker);
-    try {
-      const scope = DEDICATED_WORKER_SCOPE_EXPERIMENTAL;
-      // 2026-10-04 修复锚定：超限归还者必须立即终止回收，不再"既不复用也不终止"地
-      // 悬挂等待 5min 空闲自燃（大批量运行下那会造成未终止 realm 无界累积）。
-      const poolLimit = DEDICATED_SINGLE_POOL_MAX_IDLE_PER_SCOPE;
-      const waveSize = poolLimit + 1;
-      const runWave = async () => {
-        const promises = [];
-        for (let index = 0; index < waveSize; index += 1) {
-          promises.push(
-            runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope }),
-          );
-        }
-        // 给当前全部实例派发 result：在跑的各自结算；已终止 / 未进池的旧实例已被
-        // settled 幂等防护挡住，重复消息只会空转。
-        for (const worker of Array.from(FakeSimulationWorker.instances)) {
-          worker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 1 } } });
-        }
-        await Promise.all(promises);
-      };
+    const scope = DEDICATED_WORKER_SCOPE_EXPERIMENTAL;
+    // 2026-10-04 修复锚定：超限归还者必须立即终止回收，不再"既不复用也不终止"地
+    // 悬挂等待 5min 空闲自燃（大批量运行下那会造成未终止 realm 无界累积）。
+    const poolLimit = DEDICATED_SINGLE_POOL_MAX_IDLE_PER_SCOPE;
+    const waveSize = poolLimit + 1;
+    const runWave = async () => {
+      const promises = [];
+      for (let index = 0; index < waveSize; index += 1) {
+        promises.push(runSingleSimulationPayloadWithDedicatedWorker({ type: 'start_simulation' }, vi.fn(), { scope }));
+      }
+      // 给当前全部实例派发 result：在跑的各自结算；已终止 / 未进池的旧实例已被
+      // settled 幂等防护挡住，重复消息只会空转。
+      for (const worker of Array.from(FakeSimulationWorker.instances)) {
+        worker.onmessage({ data: { type: 'simulation_result', simResult: { encounters: 1 } } });
+      }
+      await Promise.all(promises);
+    };
 
-      await runWave();
-      expect(FakeSimulationWorker.instances.length).toBe(waveSize);
-      // 第一波恰好 1 个超限归还者被立即终止（其余全部进池保活）。
-      expect(FakeSimulationWorker.instances.filter((worker) => worker.terminate.mock.calls.length > 0).length).toBe(1);
+    await runWave();
+    expect(FakeSimulationWorker.instances.length).toBe(waveSize);
+    // 第一波恰好 1 个超限归还者被立即终止（其余全部进池保活）。
+    expect(FakeSimulationWorker.instances.filter((worker) => worker.terminate.mock.calls.length > 0).length).toBe(1);
 
-      // 第二波同量并发：poolLimit 次复用 + 1 次新建（新者完成后再被回收），池容量保持。
-      await runWave();
-      expect(FakeSimulationWorker.instances.length).toBe(waveSize + 1);
-      expect(FakeSimulationWorker.instances.filter((worker) => worker.terminate.mock.calls.length > 0).length).toBe(2);
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    // 第二波同量并发：poolLimit 次复用 + 1 次新建（新者完成后再被回收），池容量保持。
+    await runWave();
+    expect(FakeSimulationWorker.instances.length).toBe(waveSize + 1);
+    expect(FakeSimulationWorker.instances.filter((worker) => worker.terminate.mock.calls.length > 0).length).toBe(2);
   });
 
   it('releases an idle-expired pooled realm immediately on acquire (lazy expiry path)', async () => {
@@ -873,7 +852,6 @@ describe('dedicated single run keep-alive pool', () => {
       await expect(second).resolves.toEqual({ encounters: 2 });
     } finally {
       vi.useRealTimers();
-      vi.unstubAllGlobals();
     }
   });
 });

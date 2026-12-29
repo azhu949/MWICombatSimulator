@@ -3,7 +3,11 @@ import {
   TRIGGER_OPTIMIZER_REPORT_EXPORT_BASENAME,
   buildTriggerOptimizerReportSheets,
 } from '../components/triggerOptimizerExport.js';
-import { createTriggerOptimizerText } from '../components/triggerOptimizerText.js';
+import {
+  createTriggerOptimizerText,
+  resolveBestTriggers,
+  resolveOriginalTriggers,
+} from '../components/triggerOptimizerText.js';
 
 // 依赖注入的最小实现：t = fallback 优先（断言英文 fallback 就是断言「界面同款文案」），
 // 游戏文本取 hrid 尾段（触发器行内容可断言）。
@@ -20,6 +24,7 @@ const SELF = '/combat_trigger_dependencies/self';
 const CURRENT_HP = '/combat_trigger_conditions/current_hp';
 const LTE = '/combat_trigger_comparators/less_than_equal';
 const ABILITY_HRID = '/abilities/fake_ability';
+const OTHER_HRID = '/abilities/other_ability';
 
 function customTrigger(value) {
   return { dependencyHrid: SELF, conditionHrid: CURRENT_HP, comparatorHrid: LTE, value };
@@ -31,8 +36,7 @@ const BEST_TRIGGERS = [customTrigger(500)];
 const BEST_SIGNATURE = JSON.stringify(BEST_TRIGGERS);
 const metrics = { dps: 100, dailyNoRngProfit: 5, xpPerHour: 1000, killsPerHour: 60, deathsPerHour: 0 };
 
-// 夹具形状对齐 TriggerOptimizerPage.template.test 的 makeResult，另加「当前配置」锚点候选
-//（真实报告必然有它 —— resolveOriginalTriggers 靠它定位搜索起点，勿改读玩家当前 triggerMap）。
+// Reports without a baseline snapshot fall back to the current configuration candidate.
 function makeReport() {
   const candidates = [
     {
@@ -189,5 +193,48 @@ describe('triggerOptimizerReport export sheets', () => {
     expect(sheets[1].rows).toEqual([]);
     expect(sheets[2].rows).toEqual([]);
     expect(TRIGGER_OPTIMIZER_REPORT_EXPORT_BASENAME).toBe('mwi-trigger-optimizer-report');
+  });
+});
+
+// 候选表里带「当前配置」锚点的形态（生成器对非空自定义配置产出）。
+function currentAnchorChoice(triggers) {
+  return {
+    slotIndex: 1,
+    abilityHrid: ABILITY_HRID,
+    candidates: [
+      { labelKey: 'common:triggerOptimizer.candidate.default', state: 'default', triggers: null },
+      { labelKey: 'common:triggerOptimizer.candidate.current', state: 'custom', triggers },
+    ],
+  };
+}
+
+describe('triggerOptimizerText.resolveOriginalTriggers', () => {
+  it('restores the search-start setup from the report baseline snapshot, [] included', () => {
+    const choice = { slotIndex: 4, abilityHrid: ABILITY_HRID, candidates: [] };
+    expect(resolveOriginalTriggers(choice, { [ABILITY_HRID]: [] })).toEqual([]);
+    expect(resolveOriginalTriggers(choice, { [ABILITY_HRID]: [customTrigger(750)] })).toEqual([customTrigger(750)]);
+    // 快照里没有该技能键 = 搜索起点就是游戏默认触发器（删键语义）。
+    expect(resolveOriginalTriggers(choice, { [OTHER_HRID]: [] })).toBeNull();
+  });
+
+  it('prefers the baseline snapshot over the candidate anchor', () => {
+    const choice = currentAnchorChoice([customTrigger(750)]);
+    expect(resolveOriginalTriggers(choice, { [ABILITY_HRID]: [] })).toEqual([]);
+    expect(resolveOriginalTriggers(choice, { [ABILITY_HRID]: [customTrigger(500)] })).toEqual([customTrigger(500)]);
+  });
+
+  it('falls back to the candidate anchor for reports without a baseline snapshot', () => {
+    expect(resolveOriginalTriggers(currentAnchorChoice([customTrigger(750)]))).toEqual([customTrigger(750)]);
+    expect(resolveOriginalTriggers({ slotIndex: 1, abilityHrid: ABILITY_HRID, candidates: [] })).toBeNull();
+    expect(resolveOriginalTriggers(null)).toBeNull();
+    // 非法快照（数组 / 字符串）同样回退到锚点路径。
+    expect(resolveOriginalTriggers(currentAnchorChoice([customTrigger(750)]), [])).toEqual([customTrigger(750)]);
+  });
+
+  // 「最优配置」与「原始配置」是对称口径：键不存在 = 删键回落默认；[] = 立即释放。
+  it('keeps resolveBestTriggers symmetric for deleted and [] keys', () => {
+    expect(resolveBestTriggers({ [ABILITY_HRID]: [] }, ABILITY_HRID)).toEqual([]);
+    expect(resolveBestTriggers({}, ABILITY_HRID)).toBeNull();
+    expect(resolveBestTriggers(null, ABILITY_HRID, [customTrigger(1)])).toEqual([customTrigger(1)]);
   });
 });

@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EnhancementWorkerClient } from '../enhancementWorkerClient.js';
+import { SKILLING_OPTIMIZATION_MODE_BALANCED } from '../skillingPlanner.js';
+import { SkillingWorkerClient } from '../skillingWorkerClient.js';
 import { WorkerClient } from '../workerClient.js';
 
 class FakeWorker {
@@ -19,12 +22,16 @@ class FakeWorker {
   }
 }
 
-describe('workerClient', () => {
-  beforeEach(() => {
-    FakeWorker.instances = [];
-    global.Worker = FakeWorker;
-  });
+beforeEach(() => {
+  FakeWorker.instances = [];
+  vi.stubGlobal('Worker', FakeWorker);
+});
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('workerClient', () => {
   it('routes single simulation messages', () => {
     const client = new WorkerClient();
     const onProgress = vi.fn();
@@ -140,12 +147,16 @@ describe('workerClient', () => {
         zones: [{ zoneHrid: '/actions/combat/fly', difficultyTier: 0 }],
         simulationTimeLimit: 100,
         extra: { mooPass: false, comExp: 0, comDrop: 0, enableHpMpVisualization: false },
+        parallelWorkerLimit: 3,
       },
       { onItemResult, onBatchResult },
     );
 
     expect(FakeWorker.instances).toHaveLength(1);
 
+    expect(FakeWorker.instances[0].postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ parallelWorkerLimit: 3 }),
+    );
     FakeWorker.instances[0].emit({
       type: 'simulation_item_result',
       index: 0,
@@ -163,42 +174,6 @@ describe('workerClient', () => {
       simResult: { encounters: 1 },
     });
     expect(onBatchResult).toHaveBeenCalledWith([{ encounters: 2 }], 'simulation_result_allZones');
-  });
-
-  it('passes parallelWorkerLimit to the multi worker payload', () => {
-    const client = new WorkerClient();
-
-    client.startMultiSimulation(
-      {
-        type: 'start_simulation_all_zones',
-        players: [],
-        zones: [{ zoneHrid: '/actions/combat/fly', difficultyTier: 0 }],
-        simulationTimeLimit: 100,
-        extra: { mooPass: false, comExp: 0, comDrop: 0, enableHpMpVisualization: false },
-        parallelWorkerLimit: 3,
-      },
-      {},
-    );
-
-    expect(FakeWorker.instances).toHaveLength(1);
-    expect(FakeWorker.instances[0].postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        parallelWorkerLimit: 3,
-      }),
-    );
-  });
-
-  it('reuses an idle healthy realm for the next single run (§reuse)', () => {
-    const client = new WorkerClient();
-    client.startSimulation({ workerId: 'w1' }, {});
-    FakeWorker.instances[0].emit({ type: 'simulation_result', simResult: { encounters: 1 } });
-
-    client.startSimulation({ workerId: 'w2' }, {});
-
-    expect(FakeWorker.instances).toHaveLength(1);
-    expect(FakeWorker.instances[0].terminate).not.toHaveBeenCalled();
-    expect(FakeWorker.instances[0].postMessage).toHaveBeenCalledTimes(2);
-    client.stopSimulation();
   });
 
   it('discards the realm on user stop, then rebuilds on the next run (§reuse)', () => {
@@ -242,18 +217,6 @@ describe('workerClient', () => {
     client.stopSimulation();
   });
 
-  it('never posts into a busy realm: a second start terminates and rebuilds (§reuse)', () => {
-    const client = new WorkerClient();
-    client.startSimulation({ workerId: 'w1' }, {});
-    // 第一条还没结算就再点「开始」：终止旧 realm 重建（与旧行为一致），绝不并发投递。
-    client.startSimulation({ workerId: 'w2' }, {});
-
-    expect(FakeWorker.instances).toHaveLength(2);
-    expect(FakeWorker.instances[0].terminate).toHaveBeenCalledTimes(1);
-    expect(FakeWorker.instances[1].postMessage).toHaveBeenCalledTimes(1);
-    client.stopSimulation();
-  });
-
   it('settles the superseded single run with a cancellation error instead of hanging (§supersede)', () => {
     const client = new WorkerClient();
     const onError = vi.fn();
@@ -265,6 +228,7 @@ describe('workerClient', () => {
     expect(onError.mock.calls[0][0]).toMatchObject({ code: 'cancelled' });
     expect(FakeWorker.instances).toHaveLength(2);
     expect(FakeWorker.instances[0].terminate).toHaveBeenCalledTimes(1);
+    expect(FakeWorker.instances[1].postMessage).toHaveBeenCalledTimes(1);
     client.stopSimulation();
   });
 
@@ -341,24 +305,6 @@ describe('workerClient', () => {
     client.stopSimulation();
   });
 
-  it('evicts the realm after the idle window, then rebuilds on the next run (§reuse)', () => {
-    vi.useFakeTimers();
-    try {
-      const client = new WorkerClient({ idleEvictMs: 1000 });
-      client.startSimulation({ workerId: 'w1' }, {});
-      FakeWorker.instances[0].emit({ type: 'simulation_result', simResult: {} });
-
-      vi.advanceTimersByTime(1000);
-      expect(FakeWorker.instances[0].terminate).toHaveBeenCalledTimes(1);
-
-      client.startSimulation({ workerId: 'w2' }, {});
-      expect(FakeWorker.instances).toHaveLength(2);
-      client.stopSimulation();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it('clears the pending idle timer when a run reuses the realm (§reuse)', () => {
     vi.useFakeTimers();
     try {
@@ -368,12 +314,16 @@ describe('workerClient', () => {
 
       vi.advanceTimersByTime(500);
       client.startSimulation({ workerId: 'w2' }, {}); // 复用：清除旧定时器
+      expect(FakeWorker.instances).toHaveLength(1);
+      expect(FakeWorker.instances[0].postMessage).toHaveBeenCalledTimes(2);
       vi.advanceTimersByTime(600); // 越过原定时器到期点
       expect(FakeWorker.instances[0].terminate).not.toHaveBeenCalled();
 
       FakeWorker.instances[0].emit({ type: 'simulation_result', simResult: {} });
       vi.advanceTimersByTime(1000); // 新定时器到期
       expect(FakeWorker.instances[0].terminate).toHaveBeenCalledTimes(1);
+      client.startSimulation({ workerId: 'w3' }, {});
+      expect(FakeWorker.instances).toHaveLength(2);
       client.stopSimulation();
     } finally {
       vi.useRealTimers();
@@ -474,5 +424,97 @@ describe('workerClient', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('SkillingWorkerClient', () => {
+  it('routes only active-run progress and results', () => {
+    const client = new SkillingWorkerClient();
+    const onProgress = vi.fn();
+    const onResult = vi.fn();
+    client.start(
+      {
+        runId: 'active',
+        optimizationMode: SKILLING_OPTIMIZATION_MODE_BALANCED,
+        balancedCostTolerance: 0.2,
+      },
+      { onProgress, onResult },
+    );
+    const worker = FakeWorker.instances[0];
+
+    expect(worker.postMessage).toHaveBeenCalledWith({
+      type: 'skilling_run',
+      runId: 'active',
+      optimizationMode: SKILLING_OPTIMIZATION_MODE_BALANCED,
+      balancedCostTolerance: 0.2,
+    });
+
+    worker.emit({ type: 'skilling_progress', runId: 'stale', overallProgress: 0.5 });
+    worker.emit({ type: 'skilling_progress', runId: 'active', overallProgress: 0.5 });
+    const result = {
+      optimizationMode: SKILLING_OPTIMIZATION_MODE_BALANCED,
+      overview: [{ skillHrid: '/skills/cooking' }],
+    };
+    worker.emit({ type: 'skilling_result', runId: 'active', result });
+
+    expect(onProgress).toHaveBeenCalledOnce();
+    expect(onResult).toHaveBeenCalledWith(result);
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+
+  it('posts cancellation and ignores queued messages after termination', () => {
+    const client = new SkillingWorkerClient();
+    const onResult = vi.fn();
+    client.start({ runId: 'cancelled' }, { onResult });
+    const worker = FakeWorker.instances[0];
+
+    client.cancel();
+    worker.emit({ type: 'skilling_result', runId: 'cancelled', result: {} });
+
+    expect(worker.postMessage).toHaveBeenLastCalledWith({ type: 'skilling_cancel', runId: 'cancelled' });
+    expect(onResult).not.toHaveBeenCalled();
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+});
+
+describe('EnhancementWorkerClient', () => {
+  it('routes only messages belonging to the active run', () => {
+    const client = new EnhancementWorkerClient();
+    const onProgress = vi.fn();
+    const onResult = vi.fn();
+    client.start({ runId: 'active', strategy: {} }, { onProgress, onResult });
+    const worker = FakeWorker.instances[0];
+
+    worker.emit({ type: 'enhancement_progress', runId: 'stale', progress: 0.5 });
+    worker.emit({ type: 'enhancement_result', runId: 'stale', result: { mean: 1 } });
+    worker.emit({ type: 'enhancement_progress', runId: 'active', progress: 0.75 });
+    worker.emit({ type: 'enhancement_result', runId: 'active', result: { mean: 2 } });
+
+    expect(onProgress).toHaveBeenCalledTimes(1);
+    expect(onResult).toHaveBeenCalledWith({ mean: 2 });
+    expect(worker.terminate).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends cancellation and ignores results queued after the request', () => {
+    const client = new EnhancementWorkerClient();
+    const onProgress = vi.fn();
+    const onResult = vi.fn();
+    const onCancelled = vi.fn();
+    client.start({ runId: 'cancelled' }, { onProgress, onResult, onCancelled });
+    const worker = FakeWorker.instances[0];
+
+    client.cancel();
+    worker.emit({ type: 'enhancement_progress', runId: 'cancelled', progress: 1 });
+    worker.emit({ type: 'enhancement_result', runId: 'cancelled', result: { mean: 2 } });
+    worker.emit({ type: 'enhancement_cancelled', runId: 'cancelled', reason: 'requested' });
+
+    expect(worker.postMessage).toHaveBeenLastCalledWith({
+      type: 'enhancement_cancel',
+      runId: 'cancelled',
+    });
+    expect(onProgress).not.toHaveBeenCalled();
+    expect(onResult).not.toHaveBeenCalled();
+    expect(onCancelled).toHaveBeenCalledWith(expect.objectContaining({ runId: 'cancelled' }));
+    expect(worker.terminate).toHaveBeenCalledTimes(1);
   });
 });

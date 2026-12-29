@@ -8,7 +8,14 @@ import {
   getComparableTriggerTargetHrids,
   getDefaultTriggerDtosForHrid,
   getEffectiveTriggerState,
+  sanitizeTriggerList,
+  sanitizeTriggerMap,
+  toTriggerInstances,
 } from '../triggerMapper.js';
+import Ability from '../../combatsimulator/ability.js';
+import { createEmptyPlayerConfig } from '../../shared/playerConfig.js';
+import { buildPlayersForSimulation } from '../playerMapper.js';
+import { buildSingleSimulationPayload, ONE_HOUR } from '../simulationDomain.js';
 
 function findFirstFoodWithDefaultTriggers() {
   const item = Object.values(itemDetailMap).find(
@@ -67,56 +74,17 @@ describe('triggerMapper', () => {
     const defaultTriggers = getDefaultTriggerDtosForHrid(abilityHrid);
     expect(defaultTriggers.length).toBeGreaterThan(0);
 
-    expect(
-      getEffectiveTriggerState(
-        {
-          [abilityHrid]: defaultTriggers,
-        },
-        abilityHrid,
-      ),
-    ).toEqual({
-      targetHrid: abilityHrid,
-      state: 'default',
-      triggers: defaultTriggers,
-      signature: JSON.stringify(defaultTriggers),
-    });
-    expect(
-      buildTriggerChangeDescriptor(
-        {},
-        {
-          [abilityHrid]: defaultTriggers,
-        },
-        abilityHrid,
-      ),
-    ).toBeNull();
-    expect(
-      buildTriggerChangeDescriptor(
-        {
-          [abilityHrid]: defaultTriggers,
-        },
-        {
-          [abilityHrid]: [],
-        },
-        abilityHrid,
-      ),
-    ).toMatchObject({
-      targetHrid: abilityHrid,
-      beforeState: 'default',
-      afterState: 'disabled',
-    });
-    expect(
-      buildTriggerChangeDescriptor(
-        {},
-        {
-          [abilityHrid]: [],
-        },
-        abilityHrid,
-      ),
-    ).toMatchObject({
-      targetHrid: abilityHrid,
-      beforeState: 'default',
-      afterState: 'disabled',
-    });
+    const explicit = { [abilityHrid]: defaultTriggers };
+    const disabled = { [abilityHrid]: [] };
+    expect(getEffectiveTriggerState(explicit, abilityHrid)).toEqual(getEffectiveTriggerState({}, abilityHrid));
+    expect(buildTriggerChangeDescriptor({}, explicit, abilityHrid)).toBeNull();
+    for (const before of [{}, explicit]) {
+      expect(buildTriggerChangeDescriptor(before, disabled, abilityHrid)).toMatchObject({
+        targetHrid: abilityHrid,
+        beforeState: 'default',
+        afterState: 'disabled',
+      });
+    }
   });
 
   it('normalizes reactive trigger entries before comparing signatures', () => {
@@ -158,71 +126,130 @@ describe('triggerMapper', () => {
     expect(abilityHrid).toBeTruthy();
     expect(otherAbilityHrid).toBeTruthy();
 
-    const baseline = {
-      food: [foodHrid, '', ''],
-      drinks: ['', '', ''],
-      abilities: [
-        createAbilityEntry(abilityHrid),
-        createAbilityEntry(),
-        createAbilityEntry(),
-        createAbilityEntry(),
-        createAbilityEntry(),
-      ],
-    };
-    const candidate = {
-      food: [foodHrid, '', ''],
-      drinks: ['', '', ''],
-      abilities: [
-        createAbilityEntry(otherAbilityHrid),
-        createAbilityEntry(),
-        createAbilityEntry(),
-        createAbilityEntry(),
-        createAbilityEntry(),
-      ],
-    };
-
+    const baseline = { food: [foodHrid], abilities: [createAbilityEntry(abilityHrid)] };
+    const candidate = { food: [foodHrid], abilities: [createAbilityEntry(otherAbilityHrid)] };
     expect(getComparableTriggerTargetHrids(baseline, candidate)).toEqual([foodHrid, otherAbilityHrid]);
+    expect(getComparableTriggerTargetHrids(baseline, { food: [], abilities: [] })).toEqual([]);
+  });
+});
+
+const SELF = '/combat_trigger_dependencies/self';
+const CURRENT_HP = '/combat_trigger_conditions/current_hp';
+const LTE = '/combat_trigger_comparators/less_than_equal';
+const GTE = '/combat_trigger_comparators/greater_than_equal';
+
+// 技能槽 1 的智力要求是 abilitySlotsLevelRequirementList[2] === 1，
+// createEmptyPlayerConfig 的全 1 等级即可让它进入模拟。
+const ABILITY_SLOT = 1;
+
+const ABILITY_HRID = findFirstAbilityWithDefaultTriggers();
+
+function customTrigger(value) {
+  return { dependencyHrid: SELF, conditionHrid: CURRENT_HP, comparatorHrid: LTE, value };
+}
+
+function buildPlayerConfig(triggerMap) {
+  const config = createEmptyPlayerConfig('1');
+  config.abilities[ABILITY_SLOT] = { abilityHrid: ABILITY_HRID, level: 1 };
+  config.triggerMap = triggerMap;
+  return config;
+}
+
+describe('trigger optimizer mapping', () => {
+  describe('triggerMap 四态在 sanitize 层的保持', () => {
+    it('保留空数组键（hasOwnProperty 分叉点）', () => {
+      // 空数组必须被原样保留：playerMapper 用 hasOwnProperty 判定走自定义分支。
+      expect(sanitizeTriggerMap({})).toEqual({});
+      expect(sanitizeTriggerMap({ [ABILITY_HRID]: [] })).toEqual({ [ABILITY_HRID]: [] });
+      expect(sanitizeTriggerMap({ [ABILITY_HRID]: [customTrigger(500)] })).toEqual({
+        [ABILITY_HRID]: [customTrigger(500)],
+      });
+      // sanitize 不与默认值比较，写默认值不会被折叠。
+      const defaults = getDefaultTriggerDtosForHrid(ABILITY_HRID);
+      expect(defaults.length).toBeGreaterThan(0);
+      expect(sanitizeTriggerMap({ [ABILITY_HRID]: defaults })).toEqual({ [ABILITY_HRID]: defaults });
+    });
+
+    it('丢弃非法键与非法触发器条目', () => {
+      expect(sanitizeTriggerMap({ '': [customTrigger(1)] })).toEqual({});
+      // sanitize 只校验触发器条目内容，不校验 target hrid 是否存在于游戏数据：
+      // 未知 hrid 的键被保留，其合法触发器条目也原样保留。
+      expect(sanitizeTriggerMap({ '/abilities/nonexistent': [customTrigger(1)] })).toEqual({
+        '/abilities/nonexistent': [customTrigger(1)],
+      });
+      // 多目标 condition 配单目标 dependency → 非法，条目被丢弃。
+      expect(
+        sanitizeTriggerList([
+          {
+            dependencyHrid: SELF,
+            conditionHrid: '/combat_trigger_conditions/number_of_active_units',
+            comparatorHrid: GTE,
+            value: 2,
+          },
+        ]),
+      ).toEqual([]);
+      // 缺字段 / 非法 comparator → 丢弃。
+      expect(sanitizeTriggerList([{ dependencyHrid: SELF, conditionHrid: CURRENT_HP }])).toEqual([]);
+    });
   });
 
-  it('ignores removed targets when the edited build has no active trigger owners', () => {
-    const abilityHrid = findFirstAbilityWithDefaultTriggers();
-    expect(abilityHrid).toBeTruthy();
+  it('round-trips custom, unconditional and default rules through the trigger map', () => {
+    const map = {};
+    for (const empty of [null, undefined, []]) expect(toTriggerInstances(empty)).toEqual([]);
 
-    const baseline = {
-      food: ['', '', ''],
-      drinks: ['', '', ''],
-      abilities: [
-        createAbilityEntry(abilityHrid),
-        createAbilityEntry(),
-        createAbilityEntry(),
-        createAbilityEntry(),
-        createAbilityEntry(),
-      ],
-    };
-    const candidate = {
-      food: ['', '', ''],
-      drinks: ['', '', ''],
-      abilities: [
-        createAbilityEntry(),
-        createAbilityEntry(),
-        createAbilityEntry(),
-        createAbilityEntry(),
-        createAbilityEntry(),
-      ],
-    };
+    applyTriggerStateToTriggerMap(map, ABILITY_HRID, 'custom', [customTrigger('500')]);
+    expect(map).toEqual({ [ABILITY_HRID]: [customTrigger(500)] });
+    expect(getEffectiveTriggerState(map, ABILITY_HRID)).toMatchObject({
+      state: 'custom',
+      triggers: [customTrigger(500)],
+    });
+    const instances = toTriggerInstances(map[ABILITY_HRID]);
+    expect(instances).toMatchObject([customTrigger(500)]);
+    expect(typeof instances[0].isActive).toBe('function');
 
-    expect(getComparableTriggerTargetHrids(baseline, candidate)).toEqual([]);
+    applyTriggerStateToTriggerMap(map, ABILITY_HRID, 'disabled');
+    expect(map).toEqual({ [ABILITY_HRID]: [] });
+    expect(getEffectiveTriggerState(map, ABILITY_HRID).state).toBe('disabled');
+    applyTriggerStateToTriggerMap(map, ABILITY_HRID, 'default');
+    expect(map).toEqual({});
+    expect(getEffectiveTriggerState(map, ABILITY_HRID).state).toBe('default');
   });
 
-  it('applies default trigger state by removing explicit trigger map entries', () => {
-    const foodHrid = findFirstFoodWithDefaultTriggers();
-    expect(foodHrid).toBeTruthy();
+  it('uses default ability triggers for null and fires unconditionally for an empty list', () => {
+    const defaults = getDefaultTriggerDtosForHrid(ABILITY_HRID);
+    expect(new Ability(ABILITY_HRID, 1, null).triggers).toMatchObject(defaults);
+    expect(new Ability(ABILITY_HRID, 1, []).triggers).toEqual([]);
+  });
 
-    const triggerMap = {
-      [foodHrid]: [],
+  it('changes only the selected ability triggers in the simulation payload', () => {
+    const settings = {
+      mode: 'zone',
+      zoneHrid: '/actions/combat/green_slimes',
+      difficultyTier: 0,
+      simulationTimeHours: 24,
     };
+    function payloadFor(map) {
+      const players = buildPlayersForSimulation([buildPlayerConfig(map)]);
+      return buildSingleSimulationPayload(players, settings);
+    }
 
-    applyTriggerStateToTriggerMap(triggerMap, foodHrid, 'default');
-    expect(triggerMap).toEqual({});
+    const baseline = payloadFor({});
+    const abilities = baseline.players[0].abilities;
+    const defaults = getDefaultTriggerDtosForHrid(ABILITY_HRID);
+    expect(defaults.length).toBeGreaterThan(0);
+    expect(abilities[ABILITY_SLOT].triggers).toMatchObject(defaults);
+    expect(baseline).toMatchObject({ type: 'start_simulation', simulationTimeLimit: 24 * ONE_HOUR });
+
+    for (const triggers of [[], [customTrigger(500)]]) {
+      const payload = payloadFor({ [ABILITY_HRID]: triggers });
+      expect(payload.zone).toEqual(baseline.zone);
+      expect(payload.extra).toEqual(baseline.extra);
+      expect(payload.simulationTimeLimit).toBe(baseline.simulationTimeLimit);
+      const changed = payload.players[0].abilities;
+      expect(changed[ABILITY_SLOT].triggers).toMatchObject(triggers);
+      expect(changed[ABILITY_SLOT].triggers).not.toEqual(abilities[ABILITY_SLOT].triggers);
+      const otherSlots = (slots) => slots.map((ability, index) => (index === ABILITY_SLOT ? null : ability?.triggers));
+      expect(otherSlots(changed)).toEqual(otherSlots(abilities));
+    }
   });
 });

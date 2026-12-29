@@ -20,6 +20,31 @@ function withAura(config, abilityHrid, level = 1) {
 }
 
 describe('Party aura combat preview', () => {
+  it('evaluates hero all-allies triggers against the selected party', () => {
+    const heroConfig = withAura(emptyConfig('1'), '/abilities/speed_aura');
+    const teammateConfig = emptyConfig('2');
+    heroConfig.triggerMap['/abilities/speed_aura'] = [
+      {
+        dependencyHrid: '/combat_trigger_dependencies/all_allies',
+        conditionHrid: '/combat_trigger_conditions/number_of_active_units',
+        comparatorHrid: '/combat_trigger_comparators/greater_than_equal',
+        value: 2,
+      },
+    ];
+
+    const soloPreview = buildCombatPreviewData(heroConfig);
+    expect(soloPreview.finalPlayer.combatBuffs['/buff_uniques/speed_aura_attack_speed']).toBeFalsy();
+
+    const partyPreview = buildCombatPreviewData(heroConfig, null, null, {
+      partyPlayerConfigs: [heroConfig, teammateConfig],
+    });
+
+    expect(partyPreview.finalPlayer.combatBuffs['/buff_uniques/speed_aura_attack_speed']).toBeTruthy();
+    expect(partyPreview.highlightSources.some((source) => source.sourceKey === 'ability-1-/abilities/speed_aura')).toBe(
+      true,
+    );
+  });
+
   it('does not skip an earlier continuously-triggered attack to preview a later aura', () => {
     const heroConfig = emptyConfig('opener-order-hero');
     const teammateConfig = emptyConfig('opener-order-mate');
@@ -384,6 +409,96 @@ describe('Party aura combat preview', () => {
     expect(withParty.finalPlayer.combatBuffs['/buff_uniques/speed_aura_attack_speed']).toBeFalsy();
   });
 
+  it('attributes a recast aura to a single source spanning the whole effective change', () => {
+    const heroConfig = emptyConfig('1');
+    const teammateConfig = withAura(emptyConfig('2'), '/abilities/speed_aura');
+    teammateConfig.abilities[1] = { abilityHrid: '/abilities/fireball', level: 1 };
+    teammateConfig.name = 'RecastMate';
+    teammateConfig.levels = { ...teammateConfig.levels, attack: 100, intelligence: 200 };
+    // 移除默认的 is_inactive 自屏蔽，使光环在其 120 秒
+    // 冷却于回放窗口内结束后可以被重新施放。
+    teammateConfig.triggerMap = { '/abilities/speed_aura': [] };
+    // 攻击咖啡强化第二次施放：它在战斗中触发
+    // （魔法值 <= 1500，约 6 个火球术后），而不是在第一次施放之前。
+    teammateConfig.drinks[0] = '/items/attack_coffee';
+    teammateConfig.triggerMap['/items/attack_coffee'] = [
+      {
+        dependencyHrid: '/combat_trigger_dependencies/self',
+        conditionHrid: '/combat_trigger_conditions/current_mp',
+        comparatorHrid: '/combat_trigger_comparators/less_than_equal',
+        value: 1500,
+      },
+    ];
+
+    const preview = buildCombatPreviewData(heroConfig, null, null, {
+      partyPlayerConfigs: [heroConfig, teammateConfig],
+    });
+
+    const uniqueHrid = '/buff_uniques/speed_aura_attack_speed';
+    // 第二次（饮品强化后的）施放在最终状态中拥有该增益。
+    expect(preview.finalPlayer.activeBuffSourceKeys[uniqueHrid]).toBe('player2');
+    // 等级 109 → ratioBoost = 0.03 * (1 + 109 * 0.005) = 0.04635。
+    expect(preview.finalPlayer.combatBuffs[uniqueHrid].ratioBoost).toBeCloseTo(0.04635, 10);
+
+    // 重新施放的光环只存在一个源，而非每次施放一行。
+    const auraSources = preview.highlightSources.filter((source) => source.sourceKey?.startsWith('teammate-aura-'));
+    expect(auraSources).toHaveLength(1);
+    expect(auraSources[0].sourceKey).toBe('teammate-aura-player2-/abilities/speed_aura');
+    expect(auraSources[0].sourceName).toContain('RecastMate');
+
+    // 单个源涵盖完整变化：无光环 → 最终（等级 109）
+    // 施放，而不只是第二次施放的微小差值。
+    const castSpeedSource = auraSources[0].changedStats.find((stat) => stat.key === 'castSpeed');
+    expect(castSpeedSource).toBeTruthy();
+    expect(castSpeedSource.deltaValue).toBeCloseTo(0.04635, 10);
+
+    // 拆解只列出光环源一次，并干净地对账。
+    const intervalBreakdown = Object.values(preview.statBreakdowns).find((entry) =>
+      entry?.sources?.some((source) => source.sourceKey === 'teammate-aura-player2-/abilities/speed_aura'),
+    );
+    expect(intervalBreakdown).toBeTruthy();
+    expect(intervalBreakdown.sources).toHaveLength(1);
+    expect(intervalBreakdown.sources[0].sourceKey).toBe('teammate-aura-player2-/abilities/speed_aura');
+  });
+
+  it("drops the hero's own aura source when a teammate's stronger aura owns the buff", () => {
+    const heroConfig = withAura(emptyConfig('1'), '/abilities/speed_aura');
+    heroConfig.levels = { ...heroConfig.levels, attack: 1 };
+    const teammateConfig = {
+      ...withAura(emptyConfig('2'), '/abilities/speed_aura'),
+      name: 'StrongMate',
+    };
+    teammateConfig.levels = { ...teammateConfig.levels, attack: 800 };
+
+    const preview = buildCombatPreviewData(heroConfig, null, null, {
+      partyPlayerConfigs: [heroConfig, teammateConfig],
+    });
+
+    const uniqueHrid = '/buff_uniques/speed_aura_attack_speed';
+    // 更强的队友施放是最终状态中的生效源。
+    expect(preview.finalPlayer.activeBuffSourceKeys[uniqueHrid]).toBe('player2');
+    // 主角自身被覆盖的施放不得被归因为源...
+    expect(preview.highlightSources.some((source) => source.sourceKey === 'ability-1-/abilities/speed_aura')).toBe(
+      false,
+    );
+    // ...而队友的生效施放保持可见。
+    const teammateSource = preview.highlightSources.find(
+      (source) => source.sourceKey === 'teammate-aura-player2-/abilities/speed_aura',
+    );
+    expect(teammateSource).toBeTruthy();
+    expect(teammateSource.sourceName).toContain('StrongMate');
+
+    // 拆解只将间隔差值归因于队友源，
+    // 不留任何对账缺口。
+    const intervalBreakdown = Object.values(preview.statBreakdowns).find((entry) =>
+      entry?.sources?.some((source) => source.sourceKey === 'teammate-aura-player2-/abilities/speed_aura'),
+    );
+    expect(intervalBreakdown).toBeTruthy();
+    expect(intervalBreakdown.sources).toHaveLength(1);
+    expect(intervalBreakdown.sources[0].sourceKey).toBe('teammate-aura-player2-/abilities/speed_aura');
+    expect(intervalBreakdown.reconciliationDelta).toBe(0);
+  });
+
   it('uses the stronger version when the hero and a teammate both provide an aura', () => {
     const strongHero = withAura(emptyConfig('1'), '/abilities/speed_aura');
     strongHero.levels = { ...strongHero.levels, attack: 800 };
@@ -407,6 +522,11 @@ describe('Party aura combat preview', () => {
     expect(withParty.finalPlayer.combatBuffs['/buff_uniques/speed_aura_attack_speed'].ratioBoost).toBeCloseTo(
       0.03 * (1 + 800 * 0.005),
       10,
+    );
+    // 主角自身更强的施放保持生效，且仍必须显示。
+    expect(withParty.finalPlayer.activeBuffSourceKeys['/buff_uniques/speed_aura_attack_speed']).toBe('player1');
+    expect(withParty.highlightSources.some((source) => source.sourceKey === 'ability-1-/abilities/speed_aura')).toBe(
+      true,
     );
     // 由于较弱的光环不产生净变化，因此不会生成队友光环源条目。
     expect(withParty.highlightSources.some((source) => source.sourceKey?.startsWith('teammate-aura-'))).toBe(false);

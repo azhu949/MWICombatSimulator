@@ -19,15 +19,20 @@ import {
   MISSING_TRIGGER_MAP_ERROR,
   SHARED_RUN_BUSY_ERROR,
   TRIGGER_OPTIMIZER_BUSY_ERROR,
+  appendTriggerOptimizerRobustness,
+  appendTriggerOptimizerVerification,
   cancelTriggerOptimizerRun,
   hasTriggerOptimizerRunInProgress,
   optimizeTriggers,
   verifyTriggerOptimizerRobustness,
 } from '../triggerOptimizerSearch.js';
 import {
+  DEDICATED_WORKER_SCOPE_HOME_MULTI_ROUND,
   cancelDedicatedWorkerRuns,
   cancelSharedWorkerRun,
   runSharedSingleSimulationPayload,
+  runSimulationBatchWithDedicatedWorker,
+  stopHomeMultiRoundWorkerRuns,
 } from '../simulatorWorkerRuns.js';
 
 // 技能槽 1 的智力要求是 abilitySlotsLevelRequirementList[2] === 1。
@@ -95,6 +100,17 @@ class SimulatedWorkerClient {
       return;
     }
     handlers.onResult?.(response.simResult);
+  }
+}
+
+async function expectBusyEntrances(error) {
+  await expect(optimizeTriggers(createInput())).rejects.toThrow(error);
+  for (const entry of [
+    verifyTriggerOptimizerRobustness,
+    appendTriggerOptimizerVerification,
+    appendTriggerOptimizerRobustness,
+  ]) {
+    await expect(entry({}), entry.name).rejects.toThrow(error);
   }
 }
 
@@ -500,18 +516,36 @@ describe('triggerOptimizerSearch', () => {
       workerClient: new SimulatedWorkerClient(),
     });
 
-    await expect(optimizeTriggers(createInput())).rejects.toThrow(SHARED_RUN_BUSY_ERROR);
+    await expectBusyEntrances(SHARED_RUN_BUSY_ERROR);
     expect(hasTriggerOptimizerRunInProgress()).toBe(false);
 
     cancelSharedWorkerRun();
     await expect(sharedPromise).rejects.toMatchObject({ code: 'cancelled' });
   });
 
+  it('首页多轮批处理期间禁止搜索、复核和追加验证', async () => {
+    class HangingBatchWorkerClient {
+      startSimulationBatch() {}
+      stopSimulation() {}
+    }
+
+    const batch = runSimulationBatchWithDedicatedWorker([{ id: 1 }], () => {}, {
+      scope: DEDICATED_WORKER_SCOPE_HOME_MULTI_ROUND,
+      WorkerClientCtor: HangingBatchWorkerClient,
+    });
+    try {
+      await expectBusyEntrances(SHARED_RUN_BUSY_ERROR);
+    } finally {
+      stopHomeMultiRoundWorkerRuns();
+      await batch.catch(() => {});
+    }
+  });
+
   it('重入：同一时刻只允许一个搜索', async () => {
     SimulatedWorkerClient.responder = () => null;
     const first = optimizeTriggers(createInput());
 
-    await expect(optimizeTriggers(createInput())).rejects.toThrow(TRIGGER_OPTIMIZER_BUSY_ERROR);
+    await expectBusyEntrances(TRIGGER_OPTIMIZER_BUSY_ERROR);
 
     cancelTriggerOptimizerRun();
     const result = await first;

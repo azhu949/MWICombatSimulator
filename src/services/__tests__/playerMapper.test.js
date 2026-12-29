@@ -181,14 +181,13 @@ describe('playerMapper', () => {
 
     expect(drink).toBeTruthy();
 
-    player.drinks[0] = drink.hrid;
-
-    const players = buildPlayersForSimulation([player]);
-
-    // 现实数据中，所有无默认战斗触发器的饮品都是战斗不可用的 *_tea
-    // （usableInActionTypeMap 不含 combat）。它们不得进入引擎：
-    // 零冷却恒触发会造成 checkTriggers 死循环（模拟永久挂起）。
-    expect(players[0].drinks[0]).toBeNull();
+    // 用已开放的首槽逐个验证，防止槽位上限掩盖战斗不可用饮品的过滤。
+    for (const hrid of new Set([drink.hrid, '/items/brewing_tea', '/items/attack_coffee'])) {
+      player.drinks[0] = hrid;
+      const [mapped] = buildPlayersForSimulation([player]);
+      if (hrid === '/items/attack_coffee') expect(mapped.drinks[0]?.hrid).toBe(hrid);
+      else expect(mapped.drinks[0], hrid).toBeNull();
+    }
   });
 
   it('applies housing permanent buffs only in combat preview builds', () => {

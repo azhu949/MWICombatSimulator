@@ -208,18 +208,15 @@ describe('official translation AST extraction', () => {
       en: JSON.parse(await fs.readFile(path.join(rootDir, GENERATED_TRANSLATION_PATHS.en), 'utf8')),
       zh: JSON.parse(await fs.readFile(path.join(rootDir, GENERATED_TRANSLATION_PATHS.zh), 'utf8')),
     };
-    const itemHrid = Object.keys(resources.zh.itemNames)[0];
-    const nonStringResources = structuredClone(resources);
-    nonStringResources.zh.itemNames[itemHrid] = null;
-    await expect(validateTranslationResources(nonStringResources, { rootDir })).rejects.toThrow(
+    // Abilities are checked first, so both failures occur before reading unrelated data maps.
+    const abilityHrid = Object.keys(resources.zh.abilityNames)[0];
+    resources.zh.abilityNames[abilityHrid] = null;
+    await expect(validateTranslationResources(resources, { rootDir })).rejects.toThrow(
       /must contain string values for tracked HRIDs/i,
     );
 
-    const blankNameResources = structuredClone(resources);
-    blankNameResources.zh.itemNames[itemHrid] = '   ';
-    await expect(validateTranslationResources(blankNameResources, { rootDir })).rejects.toThrow(
-      /contains blank tracked names/i,
-    );
+    resources.zh.abilityNames[abilityHrid] = '   ';
+    await expect(validateTranslationResources(resources, { rootDir })).rejects.toThrow(/contains blank tracked names/i);
   });
 
   it('installs every prepared snapshot and removes transaction files', async () => {

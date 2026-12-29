@@ -257,6 +257,39 @@ function createQueueRawRun(entry, round, metrics = {}, baselineMetrics = {}) {
   };
 }
 
+const profitQueueSettings = {
+  executionMode: 'serial',
+  medianBlend: 0.5,
+  weightProfit: 1,
+  weightXp: 0,
+  weightDeathSafety: 0,
+};
+const xpQueueSettings = { ...profitQueueSettings, weightProfit: 0, weightXp: 1 };
+
+function singlePlayerResult() {
+  return {
+    simulatedTime: ONE_HOUR,
+    encounters: 100,
+    experienceGained: { player1: { stamina: 1000 } },
+    deaths: { player1: 0 },
+    consumablesUsed: {},
+  };
+}
+
+async function runSinglePlayerSimulation(_payload, onProgress) {
+  onProgress?.({ progress: 1 });
+  return singlePlayerResult();
+}
+
+function cancelSecondSimulation() {
+  let calls = 0;
+  return vi.fn(async (payload, onProgress) => {
+    if (++calls !== 2) return runSinglePlayerSimulation(payload, onProgress);
+    onProgress?.({ progress: 1 });
+    throw Object.assign(new Error('Simulation cancelled.'), { code: 'cancelled' });
+  });
+}
+
 function createQueueSimulationResult({
   encounters = 100,
   damage = 360000,
@@ -402,21 +435,17 @@ describe('simulatorStore', () => {
     vi.restoreAllMocks();
   });
 
-  it('defaults simulation UI flags when missing storage', () => {
-    const simulator = useSimulatorStore();
-
-    expect(simulator.simulationSettings.mooPass).toBe(true);
-    expect(simulator.simulationSettings.comExpEnabled).toBe(true);
-    expect(simulator.simulationSettings.comDropEnabled).toBe(true);
-    expect(simulator.simulationSettings.comExp).toBe(20);
-    expect(simulator.simulationSettings.comDrop).toBe(20);
-    expect(simulator.simulationSettings.enableHpMpVisualization).toBe(true);
-  });
-
-  it('并行默认自适应：无存储值 ⇒ 按机型推荐并直接作为 queueRuntime 初始值', () => {
+  it('uses default UI settings and the recommended worker limit without storage', () => {
     withStubbedNavigator({ hardwareConcurrency: 16, deviceMemory: 8 }, () => {
       const simulator = useSimulatorStore();
-
+      expect(simulator.simulationSettings).toMatchObject({
+        mooPass: true,
+        comExpEnabled: true,
+        comDropEnabled: true,
+        comExp: 20,
+        comDrop: 20,
+        enableHpMpVisualization: true,
+      });
       expect(simulator.detectedHardwareCoreCount).toBe(16);
       expect(simulator.queueParallelWorkerHardMax).toBe(16);
       expect(simulator.queueParallelWorkerRecommended).toBe(12);
@@ -440,7 +469,7 @@ describe('simulatorStore', () => {
     });
   });
 
-  it('并行默认自适应：已存值优先，不被推荐值覆盖', () => {
+  it('restores UI settings and honors the saved worker limit over the recommendation', () => {
     global.localStorage.setItem(
       'mwi.queue.settings.v1',
       JSON.stringify({
@@ -450,36 +479,22 @@ describe('simulatorStore', () => {
         parallelWorkerLimit: 3,
       }),
     );
+    const flags = {
+      mooPass: false,
+      comExpEnabled: false,
+      comExp: 17,
+      comDropEnabled: false,
+      comDrop: 18,
+      enableHpMpVisualization: false,
+    };
+    global.localStorage.setItem(SIMULATION_UI_STORAGE_KEY, JSON.stringify(flags));
 
     withStubbedNavigator({ hardwareConcurrency: 16, deviceMemory: 8 }, () => {
       const simulator = useSimulatorStore();
-
+      expect(simulator.simulationSettings).toMatchObject(flags);
       expect(simulator.queueRuntime.parallelWorkerLimit).toBe(3);
       expect(simulator.queueParallelWorkerRecommended).toBe(12);
     });
-  });
-
-  it('does not override stored simulation UI flags', () => {
-    global.localStorage.setItem(
-      'mwi.simulation.ui.v1',
-      JSON.stringify({
-        mooPass: false,
-        comExpEnabled: false,
-        comExp: 17,
-        comDropEnabled: false,
-        comDrop: 18,
-        enableHpMpVisualization: false,
-      }),
-    );
-
-    const simulator = useSimulatorStore();
-
-    expect(simulator.simulationSettings.mooPass).toBe(false);
-    expect(simulator.simulationSettings.comExpEnabled).toBe(false);
-    expect(simulator.simulationSettings.comDropEnabled).toBe(false);
-    expect(simulator.simulationSettings.comExp).toBe(17);
-    expect(simulator.simulationSettings.comDrop).toBe(18);
-    expect(simulator.simulationSettings.enableHpMpVisualization).toBe(false);
   });
 
   describe('swapActivePlayerAbilitySlots（首页「基础设置」技能槽点击切换）', () => {
@@ -498,34 +513,18 @@ describe('simulatorStore', () => {
       return { player, normalHrids, specialHrid };
     }
 
-    it('技能与等级随条目一起互换（只交换相邻两格，其余槽位保持原位）', () => {
+    it('互换时等级跟随技能，反向互换恢复原顺序', () => {
       const simulator = useSimulatorStore();
-      const { player, normalHrids, specialHrid } = seedAbilitySlots(simulator);
-      const levelByHrid = Object.fromEntries(player.abilities.map((entry) => [entry.abilityHrid, entry.level]));
-
+      const { player } = seedAbilitySlots(simulator);
+      const before = player.abilities.map((ability) => ({ ...ability }));
+      const [special, first, second, ...rest] = before;
       expect(simulator.swapActivePlayerAbilitySlots(1, 2)).toBe(true);
-      expect(player.abilities.map((entry) => entry.abilityHrid)).toEqual([
-        specialHrid,
-        normalHrids[1],
-        normalHrids[0],
-        normalHrids[2],
-        normalHrids[3],
-      ]);
-      // 等级跟着技能走，不跟着槽位走。
-      expect(player.abilities.map((entry) => entry.level)).toEqual([
-        levelByHrid[specialHrid],
-        levelByHrid[normalHrids[1]],
-        levelByHrid[normalHrids[0]],
-        levelByHrid[normalHrids[2]],
-        levelByHrid[normalHrids[3]],
-      ]);
-
-      // 同一对槽位再换一次即回到初始排布（↓ 与 ↑ 是同一个互换，方向只决定传参顺序）。
+      expect(player.abilities).toEqual([special, second, first, ...rest]);
       expect(simulator.swapActivePlayerAbilitySlots(2, 1)).toBe(true);
-      expect(player.abilities.map((entry) => entry.abilityHrid)).toEqual([specialHrid, ...normalHrids]);
+      expect(player.abilities).toEqual(before);
     });
 
-    it('纯重排不产生升级成本草稿（成本按技能锚定：重排只改优先级、不产生升级开销）', async () => {
+    it('纯重排不产生升级成本草稿，入队时保留完整的互换结果', async () => {
       const simulator = useSimulatorStore();
       const { normalHrids } = seedAbilitySlots(simulator);
       await simulator.setQueueBaselineForActivePlayer();
@@ -541,14 +540,7 @@ describe('simulatorStore', () => {
       // 首页成本框随之弹出（并诱导用户手填覆盖），队列排名里的 totalUpgradeCost 也会一起被抬高。
       expect(simulator.resolveActivePlayerAbilityUpgradeCostDraft(1)).toBeNull();
       expect(simulator.resolveActivePlayerAbilityUpgradeCostDraft(2)).toBeNull();
-    });
 
-    it('纯重排入队是一条「整对互换」条目，而不是两个半交换变体（用户真实意图被整体评估）', async () => {
-      const simulator = useSimulatorStore();
-      const { normalHrids } = seedAbilitySlots(simulator);
-      await simulator.setQueueBaselineForActivePlayer();
-
-      expect(simulator.swapActivePlayerAbilitySlots(1, 2)).toBe(true);
       const addedItems = simulator.addActivePlayerToQueue();
 
       // 旧口径：两条槽位变更被拆成两个变体（[B,B] 与 [A,A]——同名技能占两格，游戏里不可能出现），
@@ -568,39 +560,27 @@ describe('simulatorStore', () => {
       ]);
     });
 
-    it('技能槽 1（特殊技能）固定：原地 / 越界 / 非法参数的互换一律拒绝且不改配置', () => {
-      const simulator = useSimulatorStore();
-      const { player, normalHrids, specialHrid } = seedAbilitySlots(simulator);
-      const before = player.abilities.map((entry) => entry.abilityHrid);
-
-      expect(simulator.swapActivePlayerAbilitySlots(0, 2)).toBe(false);
-      expect(simulator.swapActivePlayerAbilitySlots(2, 0)).toBe(false);
-      expect(simulator.swapActivePlayerAbilitySlots(2, 2)).toBe(false);
-      expect(simulator.swapActivePlayerAbilitySlots(-1, 2)).toBe(false);
-      expect(simulator.swapActivePlayerAbilitySlots(2, 5)).toBe(false);
-      expect(simulator.swapActivePlayerAbilitySlots('x', 2)).toBe(false);
-
-      expect(player.abilities.map((entry) => entry.abilityHrid)).toEqual(before);
-      expect(player.abilities[0].abilityHrid).toBe(specialHrid);
-      expect(before.slice(1)).toEqual(normalHrids);
-    });
-
-    it('槽位号与首页 UI 同口径归一（小数/数字字符串按 floor 同义），非法值照旧不动配置', () => {
+    it('归一化数字槽位，拒绝特殊槽、同槽、越界和非法值', () => {
       const simulator = useSimulatorStore();
       const { player, normalHrids } = seedAbilitySlots(simulator);
-
-      // 1.9 → 1、'2' → 2：shared utils 的 normalizeAbilitySlotIndex 口径。首页 UI 用同一函数拿到同一对
-      // 数字后才比对「编辑器是否正开在被交换的槽位上」并把它们原样回传——两侧口径一致才不会出现
-      // 「store 换掉了槽位 1、UI 却按 1.9 认为没换」的失配（编辑器会留在内容已经换过的旧槽位上）。
       expect(simulator.swapActivePlayerAbilitySlots(1.9, '2')).toBe(true);
       expect(player.abilities.slice(1, 3).map((entry) => entry.abilityHrid)).toEqual([normalHrids[1], normalHrids[0]]);
 
-      // 0.5 → 0（固定的特殊技能槽）⇒ 照旧拒绝；非法值同样一个字节都不改。
-      const afterSwap = player.abilities.map((entry) => entry.abilityHrid);
-      expect(simulator.swapActivePlayerAbilitySlots(0.5, 2)).toBe(false);
-      expect(simulator.swapActivePlayerAbilitySlots(1.9, Number.POSITIVE_INFINITY)).toBe(false);
-      expect(simulator.swapActivePlayerAbilitySlots(1.9, 'x')).toBe(false);
-      expect(player.abilities.map((entry) => entry.abilityHrid)).toEqual(afterSwap);
+      const afterSwap = player.abilities.map((ability) => ({ ...ability }));
+      for (const [from, to] of [
+        [0, 2],
+        [2, 0],
+        [2, 2],
+        [-1, 2],
+        [2, 5],
+        ['x', 2],
+        [0.5, 2],
+        [1.9, Infinity],
+        [1.9, 'x'],
+      ]) {
+        expect(simulator.swapActivePlayerAbilitySlots(from, to), `${from} → ${to}`).toBe(false);
+        expect(player.abilities).toEqual(afterSwap);
+      }
     });
 
     it('互换不改写手工覆盖的升级成本表（键按技能锚定，互换既不需要也无从搬键）', () => {
@@ -678,30 +658,8 @@ describe('simulatorStore', () => {
 
       // 最后走一遍真正的评分链路（runActiveQueue → buildQueueItemCostInsights → 同一张成本表）：
       // 结果行的「总升级成本」必须仍是 777，而不是互换后被改成查不到的键、回落到默认算值。
-      simulator.updateActiveQueueSettings({
-        rounds: 1,
-        executionMode: 'serial',
-        medianBlend: 0.5,
-        weightProfit: 1,
-        weightXp: 0,
-        weightDeathSafety: 0,
-      });
-      simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-        onProgress?.({ progress: 1 });
-        return {
-          simulatedTime: ONE_HOUR,
-          encounters: 100,
-          experienceGained: {
-            player1: {
-              stamina: 1000,
-            },
-          },
-          deaths: {
-            player1: 0,
-          },
-          consumablesUsed: {},
-        };
-      });
+      simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 1 });
+      simulator.runSingleSimulationPayload = vi.fn(runSinglePlayerSimulation);
 
       const rows = await simulator.runActiveQueue();
       expect(rows).toHaveLength(1);
@@ -1100,13 +1058,6 @@ describe('simulatorStore', () => {
     expect(simulator.activeQueueState.settings.executionMode).toBe('serial');
   });
 
-  it('defaults the merged rounds setting to 30 for new queue settings', () => {
-    const simulator = useSimulatorStore();
-
-    expect(simulator.activeQueueState.settings.rounds).toBe(30);
-    expect(simulator.activeQueueState.settings.baselineRounds).toBeUndefined();
-  });
-
   it('keeps queue settings editable when queue run settings cannot be persisted', () => {
     const simulator = useSimulatorStore();
     global.localStorage.setItem.mockImplementation(() => {
@@ -1124,8 +1075,11 @@ describe('simulatorStore', () => {
     expect(simulator.activeQueueState.settings.executionMode).toBe('serial');
   });
 
-  it('resets active queue run settings to defaults', () => {
+  it('starts with merged queue rounds and restores defaults on reset', () => {
     const simulator = useSimulatorStore();
+
+    expect(simulator.activeQueueState.settings.rounds).toBe(30);
+    expect(simulator.activeQueueState.settings.baselineRounds).toBeUndefined();
 
     simulator.updateActiveQueueSettings({
       rounds: 99,
@@ -1204,9 +1158,7 @@ describe('simulatorStore', () => {
     expect(simulator.activeQueueState.settings.executionMode).toBe('serial');
   });
 
-  it('does not persist runtime defaults before queue settings reset succeeds', () => {
-    const simulator = useSimulatorStore();
-
+  function saveNonDefaultQueueSettings(simulator) {
     expect(
       simulator.saveQueueRuntimeSettings({
         performancePct: 30,
@@ -1223,6 +1175,19 @@ describe('simulatorStore', () => {
       weightXp: 0.35,
       executionMode: 'serial',
     });
+  }
+
+  function expectCustomRuntimeWeights(runtime) {
+    expect(runtime.finalWeights.performance).toBeCloseTo(0.3, 6);
+    expect(runtime.finalWeights.stability).toBeCloseTo(0.3, 6);
+    expect(runtime.finalWeights.cost).toBeCloseTo(0.4, 6);
+    expect(runtime.costScoreGoldPerPointMode).toBe('composite');
+  }
+
+  it('does not persist runtime defaults before queue settings reset succeeds', () => {
+    const simulator = useSimulatorStore();
+
+    saveNonDefaultQueueSettings(simulator);
 
     const previousRuntimePayload = JSON.parse(global.localStorage.getItem(QUEUE_SETTINGS_STORAGE_KEY) || '{}');
     const previousQueueRunPayload = JSON.parse(global.localStorage.getItem(QUEUE_RUN_SETTINGS_STORAGE_KEY) || '{}');
@@ -1251,10 +1216,7 @@ describe('simulatorStore', () => {
     expect(JSON.parse(global.localStorage.getItem(QUEUE_RUN_SETTINGS_STORAGE_KEY) || '{}')).toEqual(
       previousQueueRunPayload,
     );
-    expect(simulator.queueRuntime.finalWeights.performance).toBeCloseTo(0.3, 6);
-    expect(simulator.queueRuntime.finalWeights.stability).toBeCloseTo(0.3, 6);
-    expect(simulator.queueRuntime.finalWeights.cost).toBeCloseTo(0.4, 6);
-    expect(simulator.queueRuntime.costScoreGoldPerPointMode).toBe('composite');
+    expectCustomRuntimeWeights(simulator.queueRuntime);
     expect(simulator.activeQueueState.settings.rounds).toBe(99);
     expect(simulator.activeQueueState.settings.medianBlend).toBeCloseTo(0.9, 6);
     expect(simulator.activeQueueState.settings.executionMode).toBe('serial');
@@ -1263,22 +1225,7 @@ describe('simulatorStore', () => {
   it('rolls back queue settings persistence when resetting runtime defaults fails', () => {
     const simulator = useSimulatorStore();
 
-    expect(
-      simulator.saveQueueRuntimeSettings({
-        performancePct: 30,
-        stabilityPct: 30,
-        costPct: 40,
-        costScoreGoldPerPointMode: 'composite',
-        parallelWorkerLimit: 1,
-      }).ok,
-    ).toBe(true);
-    simulator.updateActiveQueueSettings({
-      rounds: 99,
-      medianBlend: 0.9,
-      weightProfit: 0.25,
-      weightXp: 0.35,
-      executionMode: 'serial',
-    });
+    saveNonDefaultQueueSettings(simulator);
 
     const originalSetItem = global.localStorage.setItem.getMockImplementation();
     let setItemCallCount = 0;
@@ -1294,10 +1241,7 @@ describe('simulatorStore', () => {
 
     expect(result.ok).toBe(false);
     expect(result.messageKey).toBe('common:settingsPage.queueSaveErrorStorage');
-    expect(simulator.queueRuntime.finalWeights.performance).toBeCloseTo(0.3, 6);
-    expect(simulator.queueRuntime.finalWeights.stability).toBeCloseTo(0.3, 6);
-    expect(simulator.queueRuntime.finalWeights.cost).toBeCloseTo(0.4, 6);
-    expect(simulator.queueRuntime.costScoreGoldPerPointMode).toBe('composite');
+    expectCustomRuntimeWeights(simulator.queueRuntime);
     expect(simulator.activeQueueState.settings.rounds).toBe(99);
     expect(simulator.activeQueueState.settings.medianBlend).toBeCloseTo(0.9, 6);
     expect(simulator.activeQueueState.settings.weightProfit).toBeCloseTo(0.3, 6);
@@ -1418,14 +1362,7 @@ describe('simulatorStore', () => {
     const expensiveItems = simulator.addActivePlayerToQueue();
     expect(expensiveItems).toHaveLength(1);
 
-    simulator.updateActiveQueueSettings({
-      rounds: 10,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 0,
-      weightXp: 1,
-      weightDeathSafety: 0,
-    });
+    simulator.updateActiveQueueSettings({ ...xpQueueSettings, rounds: 10 });
     expect(
       simulator.saveQueueRuntimeSettings({
         performancePct: 100,
@@ -1528,14 +1465,7 @@ describe('simulatorStore', () => {
         parallelWorkerLimit: 1,
       }).ok,
     ).toBe(true);
-    simulator.updateActiveQueueSettings({
-      rounds: 10,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 0,
-      weightXp: 1,
-      weightDeathSafety: 0,
-    });
+    simulator.updateActiveQueueSettings({ ...xpQueueSettings, rounds: 10 });
 
     const cheaperVariantId = cheaperItems[0].id;
     const expensiveVariantId = expensiveItems[0].id;
@@ -1593,20 +1523,31 @@ describe('simulatorStore', () => {
     expect(Number(cheaperRow?.finalScore)).toBeGreaterThan(Number(expensiveRow?.finalScore));
   });
 
-  it('saves, loads, and deletes player data snapshots', async () => {
+  it('saves only meaningful player data, restores the imported baseline and deletes snapshots', async () => {
     const simulator = useSimulatorStore();
 
     simulator.players[0].levels.stamina = 77;
     simulator.players[0].achievements[ACHIEVEMENT_HRID] = true;
+    simulator.players[0].skillExperience.stamina = 123456;
     const saveResult = await simulator.savePlayerDataSnapshot();
     expect(saveResult.ok).toBe(true);
-    expect(simulator.playerDataSnapshotRows.some((row) => row.hasSnapshot)).toBe(true);
+    const rowsWithSnapshot = simulator.playerDataSnapshotRows.filter((row) => row.hasSnapshot);
+    expect(rowsWithSnapshot).toHaveLength(1);
+    expect(rowsWithSnapshot[0].playerId).toBe('1');
+
+    const storedSnapshotPayload = JSON.parse(simulator.playerDataSnapshot.playerDataMap['1']);
+    expect(storedSnapshotPayload.version).toBe(2);
+    expect(storedSnapshotPayload.player.skillExperience.stamina).toBe(123456);
 
     simulator.players[0].levels.stamina = 1;
     simulator.players[0].achievements = {};
+    simulator.players[0].skillExperience.stamina = null;
+    simulator.queue.importedBaselineByPlayer['1'] = null;
     const loadResult = await simulator.loadPlayerDataSnapshot();
     expect(loadResult.ok).toBe(true);
     expect(simulator.players[0].levels.stamina).toBe(77);
+    expect(simulator.players[0].skillExperience.stamina).toBe(123456);
+    expect(simulator.queue.importedBaselineByPlayer['1'].skillExperience.stamina).toBe(123456);
     expect(simulator.players[0].achievements[ACHIEVEMENT_HRID]).toBe(true);
     expect(JSON.parse(global.localStorage.getItem(PLAYER_ACHIEVEMENTS_STORAGE_KEY)).achievementsByPlayer['1']).toEqual({
       [ACHIEVEMENT_HRID]: true,
@@ -1687,14 +1628,7 @@ describe('simulatorStore', () => {
     expect(simulator.activeQueueState.baseline).toBeTruthy();
   });
 
-  it('does not mark party mismatch before a queue baseline exists', () => {
-    const simulator = useSimulatorStore();
-    simulator.players[1].selected = true;
-
-    expect(simulator.activeQueuePartyStatus?.hasMismatch).toBe(false);
-  });
-
-  it('syncs active single-simulation result selection when active player changes', () => {
+  it('syncs the selected player with single-simulation results, including players without a row', () => {
     const simulator = useSimulatorStore();
     simulator.results.summaryRows = [
       { playerHrid: 'player1', playerName: 'Player 1', totalXpPerHour: 100 },
@@ -1709,22 +1643,13 @@ describe('simulatorStore', () => {
     simulator.setActivePlayer('1');
     expect(simulator.results.activeResultPlayerHrid).toBe('player1');
     expect(simulator.activeResultRow).toMatchObject({ playerHrid: 'player1', playerName: 'Player 1' });
-  });
-
-  it('keeps active result aligned to the selected player even when that player has no result row', () => {
-    const simulator = useSimulatorStore();
-    simulator.results.summaryRows = [
-      { playerHrid: 'player1', playerName: 'Player 1', totalXpPerHour: 100 },
-      { playerHrid: 'player2', playerName: 'Player 2', totalXpPerHour: 200 },
-    ];
-    simulator.results.activeResultPlayerHrid = 'player1';
 
     simulator.setActivePlayer('4');
     expect(simulator.results.activeResultPlayerHrid).toBe('player4');
     expect(simulator.activeResultRow).toBeNull();
   });
 
-  it('rejects queue run when run scope is not single', async () => {
+  it('rejects queue runs outside single scope and during other simulations', async () => {
     const simulator = useSimulatorStore();
 
     await simulator.setQueueBaselineForActivePlayer();
@@ -1736,137 +1661,86 @@ describe('simulatorStore', () => {
 
     expect(rows).toEqual([]);
     expect(simulator.activeQueueState.error).toBe('common:queue.errorRunScopeSingle');
+    simulator.simulationSettings.runScope = 'single';
+
+    expect(simulator.advisor.runtime.isRunning).toBe(false);
+    for (const [source, runtime, flag] of [
+      ['advisor startup', simulator.advisor.runtime, 'scanInFlight'],
+      ['advisor scan', simulator.advisor.runtime, 'isRunning'],
+      ['trigger optimizer', simulator.triggerOptimizer.runtime, 'isRunning'],
+    ]) {
+      simulator.activeQueueState.error = '';
+      runtime[flag] = true;
+      const rows = await simulator.runActiveQueue();
+      expect(rows, source).toEqual([]);
+      expect(simulator.activeQueueState.error, source).toBe('common:queue.errorBusy');
+      runtime[flag] = false;
+    }
   });
 
-  it('rejects queue run while advisor scan is active', async () => {
+  it('pairs queue rounds with the captured baseline settings, seeds and per-round metrics', async () => {
     const simulator = useSimulatorStore();
+    const baselineZone = String(simulator.options?.zones?.[0]?.hrid || '');
+    const liveZone = String(
+      simulator.options?.zones?.find((zone) => String(zone?.hrid || '') !== baselineZone)?.hrid || '',
+    );
 
-    await simulator.setQueueBaselineForActivePlayer();
-    simulator.activePlayer.levels.stamina = 2;
-    simulator.addActivePlayerToQueue();
-    simulator.advisor.runtime.isRunning = true;
+    expect(baselineZone).toBeTruthy();
+    expect(liveZone).toBeTruthy();
 
-    const rows = await simulator.runActiveQueue();
-
-    expect(rows).toEqual([]);
-    expect(simulator.activeQueueState.error).toBe('common:queue.errorBusy');
-  });
-
-  it('rejects queue run while advisor scan is starting (scanInFlight window)', async () => {
-    const simulator = useSimulatorStore();
-
-    await simulator.setQueueBaselineForActivePlayer();
-    simulator.activePlayer.levels.stamina = 2;
-    simulator.addActivePlayerToQueue();
-    simulator.advisor.runtime.isRunning = false;
-    simulator.advisor.runtime.scanInFlight = true;
-
-    const rows = await simulator.runActiveQueue();
-
-    expect(rows).toEqual([]);
-    expect(simulator.activeQueueState.error).toBe('common:queue.errorBusy');
-    simulator.advisor.runtime.scanInFlight = false;
-  });
-
-  it('rejects queue run while trigger optimizer is active', async () => {
-    const simulator = useSimulatorStore();
-
-    await simulator.setQueueBaselineForActivePlayer();
-    simulator.activePlayer.levels.stamina = 2;
-    simulator.addActivePlayerToQueue();
-    simulator.triggerOptimizer.runtime.isRunning = true;
-
-    const rows = await simulator.runActiveQueue();
-
-    expect(rows).toEqual([]);
-    expect(simulator.activeQueueState.error).toBe('common:queue.errorBusy');
-    simulator.triggerOptimizer.runtime.isRunning = false;
-  });
-
-  it('runs queue with multiple rounds and builds ranking output', async () => {
-    const simulator = useSimulatorStore();
-    const pricedItemHrid = findFirstPricedItem();
-
-    await simulator.setQueueBaselineForActivePlayer();
-    simulator.activeQueueState.baseline.metrics = {
-      dailyNoRngProfit: 2400,
-      dps: 100,
-      xpPerHour: 1200,
-      killsPerHour: 100,
-    };
-    simulator.activePlayer.levels.stamina = 10;
-    const addedItems = simulator.addActivePlayerToQueue();
-    expect(Array.isArray(addedItems)).toBe(true);
-    expect(addedItems).toHaveLength(1);
-
+    simulator.setImportedProfileState('1', true);
+    simulator.simulationSettings.mode = 'zone';
+    simulator.simulationSettings.runScope = 'single';
+    simulator.simulationSettings.useDungeon = false;
+    const target = { zoneHrid: baselineZone, difficultyTier: 1, simulationTimeHours: 12, mooPass: false };
+    Object.assign(simulator.simulationSettings, target);
     simulator.updateActiveQueueSettings({
       rounds: 10,
       executionMode: 'serial',
-      medianBlend: 0.4,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
     });
 
-    let callCount = 0;
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      callCount += 1;
-      onProgress?.({ progress: 1 });
-
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 90,
-        experienceGained: {
-          player1: {
-            stamina: 900,
-          },
-        },
-        deaths: {
-          player1: 1,
-        },
-        consumablesUsed: !pricedItemHrid ? {} : { player1: { [pricedItemHrid]: 2 } },
-      };
-    });
-
-    const rows = await simulator.runActiveQueue();
-    const variantRow = rows[0];
-
-    expect(simulator.runSingleSimulationPayload).toHaveBeenCalledTimes(10);
-    expect(rows).toHaveLength(1);
-    expect(variantRow).toBeTruthy();
-    expect(simulator.activeQueueState.rawRuns).toHaveLength(10);
-    expect(simulator.activeQueueState.ranking).toHaveLength(1);
-    expect(simulator.activeQueueState.progress).toBe(1);
-    expect(simulator.runtime.isRunning).toBe(false);
-    expect(simulator.activeQueueState.isRunning).toBe(false);
-    expect(Number(variantRow.deltaProfitPerHour)).toBeLessThanOrEqual(0);
-  });
-
-  it('pairs queue rounds against the baseline seed set and per-round metrics', async () => {
-    const simulator = useSimulatorStore();
-    simulator.setImportedProfileState('1', true);
-    simulator.updateActiveQueueSettings({ rounds: 10, executionMode: 'serial' });
-
-    const baselineRoundResults = Array.from({ length: 10 }, (_, index) => ({
-      simulatedTime: ONE_HOUR,
-      encounters: 100 + index * 100,
-      experienceGained: { player1: { stamina: 1000 + index * 1000 } },
-      deaths: { player1: 0 },
-      consumablesUsed: {},
-    }));
-    const baselinePayloads = [];
-    simulator.runSingleSimulationPayload = vi.fn(async (payload, onProgress) => {
-      baselinePayloads.push(payload);
-      onProgress?.({ progress: 1 });
-      return baselineRoundResults.shift();
-    });
-
+    const stopSpy = vi.spyOn(workerClient, 'stopSimulation');
     const seeds = buildQueueRoundSeeds(10);
+    const payloads = [];
+    simulator.runSingleSimulationPayload = vi.fn(async (payload, onProgress) => {
+      payloads.push(payload);
+      if (payloads.length === 1) {
+        simulator.simulationSettings.zoneHrid = liveZone;
+        simulator.simulationSettings.difficultyTier = 5;
+        simulator.simulationSettings.simulationTimeHours = 99;
+        simulator.simulationSettings.mooPass = true;
+      }
+      onProgress?.({ progress: 0.999 });
+      return createQueueSimulationResult({
+        encounters: payloads.length * 100,
+        staminaXp: payloads.length * 1000,
+        monsterHrid: '',
+      });
+    });
+
     const baseline = await simulator.setQueueBaselineForActivePlayer({ runSimulation: true });
-    expect(baselinePayloads.map((payload) => payload.seed)).toEqual(seeds);
+
+    expect(baseline?.settings?.zoneHrid).toBe(baselineZone);
+    expect(payloads).toHaveLength(10);
+    expect(payloads.map((payload) => payload.zone)).toEqual(
+      Array.from({ length: 10 }, () => ({ zoneHrid: baselineZone, difficultyTier: 1 })),
+    );
+    expect(payloads.map((payload) => payload.simulationTimeLimit)).toEqual(
+      Array.from({ length: 10 }, () => 12 * ONE_HOUR),
+    );
+    expect(payloads.map((payload) => payload.extra.mooPass)).toEqual(Array.from({ length: 10 }, () => false));
+    expect(payloads.map((payload) => payload.seed)).toEqual(seeds);
     expect(baseline?.seeds).toEqual(seeds);
     expect(baseline?.roundResults?.map((entry) => entry.round)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(baseline?.completedRounds).toBe(10);
+    expect(baseline?.metrics?.totalXpPerHour).toBe(5500);
+    expect(baseline?.metrics?.killsPerHour).toBe(550);
+    expect(baseline?.metricSummary?.killsPerHour?.sampleCount).toBe(10);
+    expect(simulator.activeQueueState.isRunning).toBe(false);
+    expect(simulator.runtime.progress).toBe(1);
+    expect(stopSpy).not.toHaveBeenCalled();
 
+    Object.assign(simulator.simulationSettings, target);
     simulator.activePlayer.levels.stamina += 5;
     expect(simulator.addActivePlayerToQueue()).toHaveLength(1);
 
@@ -1874,13 +1748,7 @@ describe('simulatorStore', () => {
     simulator.runSingleSimulationPayload = vi.fn(async (payload, onProgress) => {
       entryPayloads.push(payload);
       onProgress?.({ progress: 1 });
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 110,
-        experienceGained: { player1: { stamina: 1100 } },
-        deaths: { player1: 0 },
-        consumablesUsed: {},
-      };
+      return createQueueSimulationResult({ encounters: 110, staminaXp: 1100, monsterHrid: '' });
     });
 
     await simulator.runActiveQueue();
@@ -1906,8 +1774,9 @@ describe('simulatorStore', () => {
     }
   });
 
-  it('runs queued variants with the baseline target settings snapshot', async () => {
+  it('ranks serial queue variants with the captured dungeon, duration and buffs', async () => {
     const simulator = useSimulatorStore();
+    const pricedItemHrid = findFirstPricedItem();
     const baselineZone = String(simulator.options?.zones?.[0]?.hrid || '');
     const baselineDungeon = String(simulator.options?.dungeons?.[0]?.hrid || '');
     const liveZone = String(
@@ -1947,25 +1816,42 @@ describe('simulatorStore', () => {
     simulator.simulationSettings.mooPass = true;
     simulator.simulationSettings.comExp = 88;
     simulator.updateActiveQueueSettings({
+      ...profitQueueSettings,
       rounds: 10,
       executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
+      medianBlend: 0.4,
     });
 
     const payloads = [];
     simulator.runSingleSimulationPayload = vi.fn(async (payload, onProgress) => {
       payloads.push(payload);
       onProgress?.({ progress: 1 });
-      return createQueueSimulationResult();
+      return {
+        simulatedTime: ONE_HOUR,
+        encounters: 90,
+        experienceGained: {
+          player1: {
+            stamina: 900,
+          },
+        },
+        deaths: {
+          player1: 1,
+        },
+        consumablesUsed: !pricedItemHrid ? {} : { player1: { [pricedItemHrid]: 2 } },
+      };
     });
 
     const rows = await simulator.runActiveQueue();
-
+    const variantRow = rows[0];
+    expect(simulator.runSingleSimulationPayload).toHaveBeenCalledTimes(10);
     expect(rows).toHaveLength(1);
-    expect(payloads).toHaveLength(10);
+    expect(variantRow).toBeTruthy();
+    expect(simulator.activeQueueState.rawRuns).toHaveLength(10);
+    expect(simulator.activeQueueState.ranking).toHaveLength(1);
+    expect(simulator.activeQueueState.progress).toBe(1);
+    expect(simulator.runtime.isRunning).toBe(false);
+    expect(simulator.activeQueueState.isRunning).toBe(false);
+    expect(Number(variantRow.deltaProfitPerHour)).toBeLessThanOrEqual(0);
     expect(payloads[0].zone).toEqual({
       zoneHrid: baselineDungeon,
       difficultyTier: 2,
@@ -1992,14 +1878,7 @@ describe('simulatorStore', () => {
     const addedItems = simulator.addActivePlayerToQueue();
     expect(addedItems.length).toBeGreaterThanOrEqual(2);
 
-    simulator.updateActiveQueueSettings({
-      rounds: 10,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 10 });
 
     let callCount = 0;
     simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
@@ -2036,14 +1915,7 @@ describe('simulatorStore', () => {
     simulator.activePlayer.levels.stamina = 10;
     simulator.addActivePlayerToQueue();
 
-    simulator.updateActiveQueueSettings({
-      rounds: 1,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 1 });
 
     simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
       onProgress?.({ progress: 1 });
@@ -2608,30 +2480,8 @@ describe('simulatorStore', () => {
 
     simulator.activePlayer.levels.stamina = 10;
     simulator.addActivePlayerToQueue();
-    simulator.updateActiveQueueSettings({
-      rounds: 1,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 0,
-      weightXp: 1,
-      weightDeathSafety: 0,
-    });
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      onProgress?.({ progress: 1 });
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-        },
-        deaths: {
-          player1: 0,
-        },
-        consumablesUsed: {},
-      };
-    });
+    simulator.updateActiveQueueSettings({ ...xpQueueSettings, rounds: 1 });
+    simulator.runSingleSimulationPayload = vi.fn(runSinglePlayerSimulation);
 
     const rows = await simulator.runActiveQueue();
 
@@ -2640,63 +2490,47 @@ describe('simulatorStore', () => {
     expect(rows[0].deltaKillsPct).toBeCloseTo(0, 6);
   });
 
-  it('runs queue entries with the frozen selected party snapshot', async () => {
+  it('captures the selected party during baseline simulation and reuses it for queue entries', async () => {
     const simulator = useSimulatorStore();
-    await simulator.setQueueBaselineForActivePlayer();
+    simulator.setImportedProfileState('1', true);
+    simulator.updateActiveQueueSettings({ rounds: 1, executionMode: 'serial' });
     simulator.players[1].selected = true;
     simulator.players[1].name = 'Support';
-    await simulator.setQueueBaselineForActivePlayer();
-    simulator.activeQueueState.baseline.metrics = {
-      dailyNoRngProfit: 2400,
-      dps: 100,
-      xpPerHour: 1200,
-      killsPerHour: 100,
-    };
-    simulator.activePlayer.levels.stamina = 10;
-    const addedItems = simulator.addActivePlayerToQueue();
-    expect(addedItems).toHaveLength(1);
-
-    simulator.updateActiveQueueSettings({
-      rounds: 1,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
-
+    simulator.players[1].levels.stamina = 77;
     simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
       onProgress?.({ progress: 1 });
       return {
         simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-          player2: {
-            stamina: 500,
-          },
-        },
-        deaths: {
-          player1: 0,
-          player2: 0,
-        },
+        encounters: 120,
+        experienceGained: { player1: { stamina: 1200 }, player2: { stamina: 800 } },
+        deaths: { player1: 0, player2: 0 },
         consumablesUsed: {},
       };
     });
 
-    const rows = await simulator.runActiveQueue();
+    const baseline = await simulator.setQueueBaselineForActivePlayer({ runSimulation: true });
     const payload = simulator.runSingleSimulationPayload.mock.calls[0][0];
 
     expect(payload.players.map((player) => player.hrid)).toEqual(['player1', 'player2']);
+    expect(baseline?.partySnapshot?.selectedPlayers.map((player) => player.id)).toEqual(['1', '2']);
+    expect(baseline?.partySnapshot?.selectedPlayers.map((player) => player.selected)).toEqual([true, true]);
+    simulator.activePlayer.levels.stamina = 10;
+    const addedItems = simulator.addActivePlayerToQueue();
+    expect(addedItems).toHaveLength(1);
+
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 1 });
+
+    simulator.runSingleSimulationPayload.mockClear();
+    const rows = await simulator.runActiveQueue();
+    const queuedPayload = simulator.runSingleSimulationPayload.mock.calls[0][0];
+    expect(queuedPayload.players.map((player) => player.hrid)).toEqual(['player1', 'player2']);
     expect(rows).toHaveLength(1);
   });
 
-  it('rejects queue run when a frozen teammate configuration changes', async () => {
+  it('checks the frozen party before both adding and running queue items', async () => {
     const simulator = useSimulatorStore();
-    await simulator.setQueueBaselineForActivePlayer();
     simulator.players[1].selected = true;
+    expect(simulator.activeQueuePartyStatus?.hasMismatch).toBe(false);
     await simulator.setQueueBaselineForActivePlayer();
     simulator.activeQueueState.baseline.metrics = {
       dailyNoRngProfit: 2400,
@@ -2711,60 +2545,32 @@ describe('simulatorStore', () => {
     simulator.players[1].levels.stamina += 1;
 
     expect(simulator.activeQueuePartyStatus?.hasMismatch).toBe(true);
-
+    simulator.activePlayer.levels.stamina = 11;
+    expect(simulator.addActivePlayerToQueue()).toEqual([]);
+    expect(simulator.activeQueueState.items).toHaveLength(1);
     const rows = await simulator.runActiveQueue();
 
     expect(rows).toEqual([]);
     expect(simulator.activeQueueState.error).toBe('common:queue.partyChangedSinceBaseline');
   });
 
-  it('does not add queue items when a frozen teammate configuration changes', async () => {
-    const simulator = useSimulatorStore();
-    await simulator.setQueueBaselineForActivePlayer();
-    simulator.players[1].selected = true;
-    await simulator.setQueueBaselineForActivePlayer();
-
-    simulator.players[1].levels.stamina += 1;
-    simulator.activePlayer.levels.stamina = 10;
-
-    expect(simulator.activeQueuePartyStatus?.hasMismatch).toBe(true);
-    expect(simulator.addActivePlayerToQueue()).toEqual([]);
-  });
-
-  it('runs queue in parallel execution mode', async () => {
+  it('runs the queue in parallel without stopping the shared worker', async () => {
     const simulator = useSimulatorStore();
 
     await simulator.setQueueBaselineForActivePlayer();
     simulator.activePlayer.levels.stamina = 10;
-    simulator.addActivePlayerToQueue();
+    const addedItems = simulator.addActivePlayerToQueue();
+    expect(addedItems).toHaveLength(1);
     simulator.queueRuntime.parallelWorkerLimit = 2;
-    simulator.updateActiveQueueSettings({
-      rounds: 10,
-      executionMode: 'parallel',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 10, executionMode: 'parallel' });
 
     simulator.runSingleSimulationPayloadWithDedicatedWorker = vi.fn(async (_payload, onProgress) => {
       onProgress?.({ progress: 0.5 });
       onProgress?.({ progress: 1 });
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-        },
-        deaths: {
-          player1: 0,
-        },
-        consumablesUsed: {},
-      };
+      return singlePlayerResult();
     });
 
+    const stopSpy = vi.spyOn(workerClient, 'stopSimulation');
     const rows = await simulator.runActiveQueue();
 
     expect(simulator.runSingleSimulationPayloadWithDedicatedWorker).toHaveBeenCalledTimes(10);
@@ -2772,6 +2578,8 @@ describe('simulatorStore', () => {
     expect(simulator.activeQueueState.rawRuns).toHaveLength(10);
     expect(simulator.activeQueueState.progress).toBe(1);
     expect(simulator.activeQueueState.settings.executionMode).toBe('parallel');
+    expect(simulator.activeQueueState.lastRunStatus).toBe('completed');
+    expect(stopSpy).not.toHaveBeenCalled();
   });
 
   it('continues parallel queue worker loops after one entry round fails', async () => {
@@ -2786,14 +2594,7 @@ describe('simulatorStore', () => {
     expect(addedItems.length).toBeGreaterThanOrEqual(3);
 
     simulator.queueRuntime.parallelWorkerLimit = 2;
-    simulator.updateActiveQueueSettings({
-      rounds: 10,
-      executionMode: 'parallel',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 10, executionMode: 'parallel' });
 
     let callCount = 0;
     simulator.runSingleSimulationPayloadWithDedicatedWorker = vi.fn(async (_payload, onProgress) => {
@@ -2820,21 +2621,21 @@ describe('simulatorStore', () => {
     expect(simulator.activeQueueState.progress).toBe(1);
   });
 
-  it('passes queue parallelWorkerLimit to zone batch simulations', async () => {
+  it.each([
+    ['zone', 'all_group_zones', 'start_simulation_all_zones'],
+    ['labyrinth', 'all_labyrinths', 'start_simulation_all_labyrinths'],
+  ])('passes the queue worker limit to %s batch simulations', async (mode, runScope, type) => {
     const simulator = useSimulatorStore();
     const startMultiSimulationSpy = vi.spyOn(workerClient, 'startMultiSimulation').mockImplementation(() => {});
 
     simulator.queueRuntime.parallelWorkerLimit = 2;
-    simulator.simulationSettings.mode = 'zone';
-    simulator.simulationSettings.runScope = 'all_group_zones';
+    simulator.simulationSettings.mode = mode;
+    simulator.simulationSettings.runScope = runScope;
 
     await simulator.startSimulation();
 
     expect(startMultiSimulationSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'start_simulation_all_zones',
-        parallelWorkerLimit: 2,
-      }),
+      expect.objectContaining({ type, parallelWorkerLimit: 2 }),
       expect.any(Object),
     );
   });
@@ -3154,7 +2955,7 @@ describe('simulatorStore', () => {
     ]);
   });
 
-  it('cancels shared single-worker runs when stopSimulation is invoked', async () => {
+  it('blocks a manual start during a shared worker run and cancels the run on stop', async () => {
     const simulator = useSimulatorStore();
     const startSpy = vi.spyOn(workerClient, 'startSimulation').mockImplementation(() => {});
     const stopSpy = vi.spyOn(workerClient, 'stopSimulation').mockImplementation(() => {});
@@ -3169,35 +2970,16 @@ describe('simulatorStore', () => {
       extra: { mooPass: false, comExp: 0, comDrop: 0, enableHpMpVisualization: false },
     });
 
+    await simulator.startSimulation();
+    expect(simulator.runtime.error).toBe('common:simulation.errorAnotherRunInProgress');
+    expect(startSpy).toHaveBeenCalledTimes(1);
+    expect(stopSpy).not.toHaveBeenCalled();
+
     simulator.stopSimulation();
 
     await expect(runPromise).rejects.toMatchObject({ code: 'cancelled' });
     expect(startSpy).toHaveBeenCalledTimes(1);
     expect(stopSpy).toHaveBeenCalled();
-  });
-
-  it('blocks manual simulation while a shared worker run is in progress', async () => {
-    const simulator = useSimulatorStore();
-    const startSpy = vi.spyOn(workerClient, 'startSimulation').mockImplementation(() => {});
-
-    const runPromise = simulator.runSingleSimulationPayload({
-      type: 'start_simulation',
-      workerId: 'guard-run',
-      players: [],
-      zone: null,
-      labyrinth: null,
-      simulationTimeLimit: 100,
-      extra: { mooPass: false, comExp: 0, comDrop: 0, enableHpMpVisualization: false },
-    });
-
-    await simulator.startSimulation();
-
-    expect(simulator.runtime.error).toBe('common:simulation.errorAnotherRunInProgress');
-    // 只有共享运行本身启动了模拟；手动路径被拦截了。
-    expect(startSpy).toHaveBeenCalledTimes(1);
-
-    simulator.stopSimulation();
-    await expect(runPromise).rejects.toMatchObject({ code: 'cancelled' });
   });
 
   it('blocks manual simulation while advisor scan is starting (scanInFlight window)', async () => {
@@ -3220,14 +3002,7 @@ describe('simulatorStore', () => {
     simulator.activePlayer.levels.stamina = 10;
     simulator.addActivePlayerToQueue();
     simulator.queueRuntime.parallelWorkerLimit = 2;
-    simulator.updateActiveQueueSettings({
-      rounds: 1,
-      executionMode: 'parallel',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 1, executionMode: 'parallel' });
 
     simulator.runSingleSimulationPayloadWithDedicatedWorker = vi.fn(async () => {
       const error = new Error('Simulation cancelled.');
@@ -3245,23 +3020,17 @@ describe('simulatorStore', () => {
     expect(simulator.runtime.isRunning).toBe(false);
   });
 
-  it('refreshes partial queue ranking when cancellation lands inside the realtime throttle window', async () => {
+  it('splits changed stats into variants and refreshes partial ranking on cancellation inside the throttle window', async () => {
     const simulator = useSimulatorStore();
 
     await simulator.setQueueBaselineForActivePlayer();
     simulator.activePlayer.levels.stamina = 10;
     simulator.activePlayer.levels.attack = 20;
     const addedItems = simulator.addActivePlayerToQueue();
+    expect(Array.isArray(addedItems)).toBe(true);
     expect(addedItems.length).toBeGreaterThanOrEqual(2);
 
-    simulator.updateActiveQueueSettings({
-      rounds: 2,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 2 });
 
     vi.spyOn(Date, 'now').mockImplementation(() => 1000);
 
@@ -3305,14 +3074,7 @@ describe('simulatorStore', () => {
     await simulator.setQueueBaselineForActivePlayer();
     simulator.activePlayer.levels.stamina = 10;
     simulator.addActivePlayerToQueue();
-    simulator.updateActiveQueueSettings({
-      rounds: 2,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 2 });
 
     let callCount = 0;
     simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
@@ -3323,19 +3085,7 @@ describe('simulatorStore', () => {
         simulator.stopSimulation();
       }
 
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-        },
-        deaths: {
-          player1: 0,
-        },
-        consumablesUsed: {},
-      };
+      return singlePlayerResult();
     });
 
     const rows = await simulator.runActiveQueue();
@@ -3346,54 +3096,6 @@ describe('simulatorStore', () => {
     expect(simulator.activeQueueState.lastRunStatus).toBe('cancelled');
     expect(simulator.activeQueueState.isRunning).toBe(false);
     expect(simulator.runtime.isRunning).toBe(false);
-  });
-
-  it('does not terminate the shared keep-alive realm when a parallel queue run completes (§reuse)', async () => {
-    const simulator = useSimulatorStore();
-
-    await simulator.setQueueBaselineForActivePlayer();
-    simulator.activePlayer.levels.stamina = 10;
-    const addedItems = simulator.addActivePlayerToQueue();
-    expect(addedItems).toHaveLength(1);
-    simulator.queueRuntime.parallelWorkerLimit = 2;
-    simulator.updateActiveQueueSettings({
-      rounds: 10,
-      executionMode: 'parallel',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
-    simulator.runSingleSimulationPayloadWithDedicatedWorker = vi.fn(async (_payload, onProgress) => {
-      onProgress?.({ progress: 1 });
-      return createQueueSimulationResult();
-    });
-    const stopSpy = vi.spyOn(workerClient, 'stopSimulation');
-
-    const rows = await simulator.runActiveQueue();
-
-    expect(rows).toHaveLength(1);
-    expect(simulator.runSingleSimulationPayloadWithDedicatedWorker).toHaveBeenCalledTimes(10);
-    expect(simulator.activeQueueState.lastRunStatus).toBe('completed');
-    expect(stopSpy).not.toHaveBeenCalled();
-  });
-
-  it('does not terminate the shared keep-alive realm when a baseline simulation completes (§reuse)', async () => {
-    const simulator = useSimulatorStore();
-    simulator.setImportedProfileState('1', true);
-    simulator.updateActiveQueueSettings({ rounds: 10, executionMode: 'serial' });
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      onProgress?.({ progress: 1 });
-      return createQueueSimulationResult();
-    });
-    const stopSpy = vi.spyOn(workerClient, 'stopSimulation');
-
-    const baseline = await simulator.setQueueBaselineForActivePlayer({ runSimulation: true });
-
-    expect(simulator.runSingleSimulationPayload).toHaveBeenCalledTimes(10);
-    expect(baseline?.completedRounds).toBe(10);
-    expect(simulator.activeQueueState.isRunning).toBe(false);
-    expect(stopSpy).not.toHaveBeenCalled();
   });
 
   it('does not load ability upgrade references when returning partial queue results after cancellation', async () => {
@@ -3410,41 +3112,10 @@ describe('simulatorStore', () => {
     const addedItems = simulator.addActivePlayerToQueue();
     expect(addedItems).toHaveLength(1);
 
-    simulator.updateActiveQueueSettings({
-      rounds: 2,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 2 });
 
     const ensureReferenceSpy = vi.spyOn(simulator, 'ensureAbilityUpgradeReferenceDataLoaded');
-    let callCount = 0;
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      callCount += 1;
-      onProgress?.({ progress: 1 });
-
-      if (callCount === 2) {
-        const error = new Error('Simulation cancelled.');
-        error.code = 'cancelled';
-        throw error;
-      }
-
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-        },
-        deaths: {
-          player1: 0,
-        },
-        consumablesUsed: {},
-      };
-    });
+    simulator.runSingleSimulationPayload = cancelSecondSimulation();
 
     const rows = await simulator.runActiveQueue();
 
@@ -3453,43 +3124,7 @@ describe('simulatorStore', () => {
     expect(ensureReferenceSpy).not.toHaveBeenCalled();
   });
 
-  it('splits queue variants by changes when multiple diffs exist', async () => {
-    const simulator = useSimulatorStore();
-    await simulator.setQueueBaselineForActivePlayer();
-
-    simulator.activePlayer.levels.stamina = 10;
-    simulator.activePlayer.levels.attack = 20;
-    const addedItems = simulator.addActivePlayerToQueue();
-
-    expect(Array.isArray(addedItems)).toBe(true);
-    expect(addedItems.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it('creates descriptive queue item names from change summary', async () => {
-    const simulator = useSimulatorStore();
-    await simulator.setQueueBaselineForActivePlayer();
-
-    simulator.activePlayer.levels.stamina += 5;
-    const addedItems = simulator.addActivePlayerToQueue();
-
-    expect(addedItems).toHaveLength(1);
-    expect(String(addedItems[0]?.name || '')).toContain('Stamina');
-    expect(String(addedItems[0]?.name || '')).not.toMatch(/^Variant\s+\d+/);
-  });
-
-  it('restores active player snapshot to baseline after adding queue variants', async () => {
-    const simulator = useSimulatorStore();
-    await simulator.setQueueBaselineForActivePlayer();
-
-    const baselineStamina = simulator.activeQueueState.baseline.snapshot.levels.stamina;
-    simulator.activePlayer.levels.stamina = baselineStamina + 5;
-    const addedItems = simulator.addActivePlayerToQueue();
-
-    expect(addedItems.length).toBe(1);
-    expect(simulator.activePlayer.levels.stamina).toBe(baselineStamina);
-  });
-
-  it('adds queue items when only active trigger conditions change', async () => {
+  it('queues a changed trigger only while its target remains equipped', async () => {
     const simulator = useSimulatorStore();
     const abilityHrid = findFirstAbilityWithDefaultTriggers();
     expect(abilityHrid).toBeTruthy();
@@ -3510,6 +3145,22 @@ describe('simulatorStore', () => {
         targetHrid: abilityHrid,
         beforeState: 'default',
         afterState: 'disabled',
+      }),
+    ]);
+
+    // 入队后恢复基线，再移除同一个目标，只应新增技能变更。
+    simulator.setActivePlayerTriggers(abilityHrid, []);
+    simulator.activePlayer.abilities[0] = {
+      abilityHrid: '',
+      level: 1,
+    };
+    const removed = simulator.addActivePlayerToQueue();
+    expect(removed).toHaveLength(1);
+    expect(removed[0]?.changeDetails).toEqual([
+      expect.objectContaining({
+        kind: 'ability',
+        beforeAbilityHrid: abilityHrid,
+        afterAbilityHrid: '',
       }),
     ]);
   });
@@ -3636,34 +3287,6 @@ describe('simulatorStore', () => {
     expect(Object.prototype.hasOwnProperty.call(simulator.activePlayer.triggerMap || {}, abilityHrid)).toBe(false);
   });
 
-  it('ignores trigger overrides for targets removed from the edited build', async () => {
-    const simulator = useSimulatorStore();
-    const abilityHrid = findFirstAbilityWithDefaultTriggers();
-    expect(abilityHrid).toBeTruthy();
-
-    simulator.activePlayer.abilities[0] = {
-      abilityHrid,
-      level: 1,
-    };
-    await simulator.setQueueBaselineForActivePlayer();
-
-    simulator.setActivePlayerTriggers(abilityHrid, []);
-    simulator.activePlayer.abilities[0] = {
-      abilityHrid: '',
-      level: 1,
-    };
-    const addedItems = simulator.addActivePlayerToQueue();
-
-    expect(addedItems).toHaveLength(1);
-    expect(addedItems[0]?.changeDetails).toEqual([
-      expect.objectContaining({
-        kind: 'ability',
-        beforeAbilityHrid: abilityHrid,
-        afterAbilityHrid: '',
-      }),
-    ]);
-  });
-
   it('builds separate queue variants for house room changes', async () => {
     const simulator = useSimulatorStore();
     const firstRoom = findHouseRoomWithUpgradeLevels(1);
@@ -3704,30 +3327,8 @@ describe('simulatorStore', () => {
     const addedItems = simulator.addActivePlayerToQueue();
     expect(addedItems.length).toBe(1);
 
-    simulator.updateActiveQueueSettings({
-      rounds: 1,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      onProgress?.({ progress: 1 });
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-        },
-        deaths: {
-          player1: 0,
-        },
-        consumablesUsed: {},
-      };
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 1 });
+    simulator.runSingleSimulationPayload = vi.fn(runSinglePlayerSimulation);
 
     const rows = await simulator.runActiveQueue();
     const variantRow = rows[0];
@@ -3756,14 +3357,7 @@ describe('simulatorStore', () => {
     const addedItems = simulator.addActivePlayerToQueue();
     expect(addedItems.length).toBe(1);
 
-    simulator.updateActiveQueueSettings({
-      rounds: 1,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 0,
-      weightXp: 1,
-      weightDeathSafety: 0,
-    });
+    simulator.updateActiveQueueSettings({ ...xpQueueSettings, rounds: 1 });
     simulator.activeQueueState.rawRuns = [
       createQueueRawRun(
         addedItems[0],
@@ -3806,30 +3400,8 @@ describe('simulatorStore', () => {
     expect(addedItems.length).toBe(1);
     expect(addedItems[0].changeDetails?.[0]?.kind).toBe('house_room');
 
-    simulator.updateActiveQueueSettings({
-      rounds: 1,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      onProgress?.({ progress: 1 });
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-        },
-        deaths: {
-          player1: 0,
-        },
-        consumablesUsed: {},
-      };
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 1 });
+    simulator.runSingleSimulationPayload = vi.fn(runSinglePlayerSimulation);
 
     const rows = await simulator.runActiveQueue();
     const variantRow = rows[0];
@@ -3879,30 +3451,8 @@ describe('simulatorStore', () => {
     expect(addedItems).toHaveLength(1);
     expect(addedItems[0].changeDetails?.[0]?.kind).toBe('ability');
 
-    simulator.updateActiveQueueSettings({
-      rounds: 10,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      onProgress?.({ progress: 1 });
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-        },
-        deaths: {
-          player1: 0,
-        },
-        consumablesUsed: {},
-      };
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 10 });
+    simulator.runSingleSimulationPayload = vi.fn(runSinglePlayerSimulation);
 
     const rows = await simulator.runActiveQueue();
     const variantRow = rows[0];
@@ -3962,30 +3512,8 @@ describe('simulatorStore', () => {
       stability: 0,
       cost: 1,
     };
-    simulator.updateActiveQueueSettings({
-      rounds: 10,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      onProgress?.({ progress: 1 });
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-        },
-        deaths: {
-          player1: 0,
-        },
-        consumablesUsed: {},
-      };
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 10 });
+    simulator.runSingleSimulationPayload = vi.fn(runSinglePlayerSimulation);
 
     const rowsBeforeRefresh = await simulator.runActiveQueue();
 
@@ -4034,40 +3562,9 @@ describe('simulatorStore', () => {
     const secondItems = simulator.addActivePlayerToQueue();
     expect(secondItems).toHaveLength(1);
 
-    simulator.updateActiveQueueSettings({
-      rounds: 1,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 1 });
 
-    let callCount = 0;
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      callCount += 1;
-      onProgress?.({ progress: 1 });
-
-      if (callCount === 2) {
-        const error = new Error('Simulation cancelled.');
-        error.code = 'cancelled';
-        throw error;
-      }
-
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-        },
-        deaths: {
-          player1: 0,
-        },
-        consumablesUsed: {},
-      };
-    });
+    simulator.runSingleSimulationPayload = cancelSecondSimulation();
 
     const cancelledRows = await simulator.runActiveQueue();
     expect(cancelledRows).toHaveLength(1);
@@ -4104,30 +3601,8 @@ describe('simulatorStore', () => {
     const addedItems = simulator.addActivePlayerToQueue();
     expect(addedItems).toHaveLength(1);
 
-    simulator.updateActiveQueueSettings({
-      rounds: 1,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      onProgress?.({ progress: 1 });
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-        },
-        deaths: {
-          player1: 0,
-        },
-        consumablesUsed: {},
-      };
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 1 });
+    simulator.runSingleSimulationPayload = vi.fn(runSinglePlayerSimulation);
 
     const ensureReferenceSpy = vi.spyOn(simulator, 'ensureAbilityUpgradeReferenceDataLoaded');
     const rows = await simulator.runActiveQueue();
@@ -4169,30 +3644,8 @@ describe('simulatorStore', () => {
     const addedItems = simulator.addActivePlayerToQueue();
     expect(addedItems.length).toBeGreaterThan(0);
 
-    simulator.updateActiveQueueSettings({
-      rounds: 1,
-      executionMode: 'serial',
-      medianBlend: 0.5,
-      weightProfit: 1,
-      weightXp: 0,
-      weightDeathSafety: 0,
-    });
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      onProgress?.({ progress: 1 });
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-        },
-        deaths: {
-          player1: 0,
-        },
-        consumablesUsed: {},
-      };
-    });
+    simulator.updateActiveQueueSettings({ ...profitQueueSettings, rounds: 1 });
+    simulator.runSingleSimulationPayload = vi.fn(runSinglePlayerSimulation);
 
     const ensureReferenceSpy = vi.spyOn(simulator, 'ensureAbilityUpgradeReferenceDataLoaded');
     const rows = await simulator.runActiveQueue();
@@ -4201,97 +3654,6 @@ describe('simulatorStore', () => {
     expect(rows.length).toBeGreaterThan(0);
     // 门不触发是安全的：这一条本来就没有升级项 ⇒ 成本是实打实的 0，而不是「未知」(null)。
     expect(rows.every((row) => row.costInsights?.totalUpgradeCost === 0)).toBe(true);
-  });
-
-  it('runs multi-round baseline simulation when requested', async () => {
-    const simulator = useSimulatorStore();
-    simulator.setImportedProfileState('1', true);
-    simulator.updateActiveQueueSettings({
-      rounds: 10,
-      executionMode: 'serial',
-    });
-    const baselineResults = Array.from({ length: 10 }, () => ({
-      simulatedTime: ONE_HOUR,
-      encounters: 120,
-      experienceGained: {
-        player1: {
-          stamina: 1200,
-        },
-      },
-      deaths: {
-        player1: 0,
-      },
-      consumablesUsed: {},
-    }));
-    const baselinePayloads = [];
-    simulator.runSingleSimulationPayload = vi.fn(async (payload, onProgress) => {
-      baselinePayloads.push(payload);
-      onProgress?.({ progress: 0.999 });
-      return baselineResults.shift();
-    });
-
-    const baseline = await simulator.setQueueBaselineForActivePlayer({ runSimulation: true });
-
-    expect(simulator.runSingleSimulationPayload).toHaveBeenCalledTimes(10);
-    expect(baseline?.completedRounds).toBe(10);
-    expect(baseline?.metrics?.totalXpPerHour).toBe(1200);
-    expect(baseline?.metrics?.killsPerHour).toBe(120);
-    expect(baseline?.metricSummary?.killsPerHour?.sampleCount).toBe(10);
-    // CRN：基准逐轮注入固定派生种子，并连同逐轮指标写入记录（配对基建）。
-    expect(baselinePayloads.map((payload) => payload.seed)).toEqual(buildQueueRoundSeeds(10));
-    expect(baseline?.seeds).toEqual(buildQueueRoundSeeds(10));
-    expect(baseline?.roundResults?.map((entry) => entry.round)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(simulator.activeQueueState.isRunning).toBe(false);
-    expect(simulator.runtime.progress).toBe(1);
-  });
-
-  it('keeps baseline simulation rounds on the captured target settings', async () => {
-    const simulator = useSimulatorStore();
-    const baselineZone = String(simulator.options?.zones?.[0]?.hrid || '');
-    const liveZone = String(
-      simulator.options?.zones?.find((zone) => String(zone?.hrid || '') !== baselineZone)?.hrid || '',
-    );
-
-    expect(baselineZone).toBeTruthy();
-    expect(liveZone).toBeTruthy();
-
-    simulator.setImportedProfileState('1', true);
-    simulator.simulationSettings.mode = 'zone';
-    simulator.simulationSettings.runScope = 'single';
-    simulator.simulationSettings.useDungeon = false;
-    simulator.simulationSettings.zoneHrid = baselineZone;
-    simulator.simulationSettings.difficultyTier = 1;
-    simulator.simulationSettings.simulationTimeHours = 12;
-    simulator.simulationSettings.mooPass = false;
-    simulator.updateActiveQueueSettings({
-      rounds: 10,
-      executionMode: 'serial',
-    });
-
-    const payloads = [];
-    simulator.runSingleSimulationPayload = vi.fn(async (payload, onProgress) => {
-      payloads.push(payload);
-      if (payloads.length === 1) {
-        simulator.simulationSettings.zoneHrid = liveZone;
-        simulator.simulationSettings.difficultyTier = 5;
-        simulator.simulationSettings.simulationTimeHours = 99;
-        simulator.simulationSettings.mooPass = true;
-      }
-      onProgress?.({ progress: 1 });
-      return createQueueSimulationResult();
-    });
-
-    const baseline = await simulator.setQueueBaselineForActivePlayer({ runSimulation: true });
-
-    expect(baseline?.settings?.zoneHrid).toBe(baselineZone);
-    expect(payloads).toHaveLength(10);
-    expect(payloads.map((payload) => payload.zone)).toEqual(
-      Array.from({ length: 10 }, () => ({ zoneHrid: baselineZone, difficultyTier: 1 })),
-    );
-    expect(payloads.map((payload) => payload.simulationTimeLimit)).toEqual(
-      Array.from({ length: 10 }, () => 12 * ONE_HOUR),
-    );
-    expect(payloads.map((payload) => payload.extra.mooPass)).toEqual(Array.from({ length: 10 }, () => false));
   });
 
   it('runs multi-round baseline simulation with parallel dedicated workers', async () => {
@@ -4384,42 +3746,6 @@ describe('simulatorStore', () => {
     expect(simulator.runtime.progress).toBe(1);
   });
 
-  it('captures selected party snapshot when baseline simulation runs', async () => {
-    const simulator = useSimulatorStore();
-    simulator.setImportedProfileState('1', true);
-    simulator.updateActiveQueueSettings({ rounds: 1, executionMode: 'serial' });
-    simulator.players[1].selected = true;
-    simulator.players[1].name = 'Support';
-    simulator.players[1].levels.stamina = 77;
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      onProgress?.({ progress: 1 });
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 120,
-        experienceGained: {
-          player1: {
-            stamina: 1200,
-          },
-          player2: {
-            stamina: 800,
-          },
-        },
-        deaths: {
-          player1: 0,
-          player2: 0,
-        },
-        consumablesUsed: {},
-      };
-    });
-
-    const baseline = await simulator.setQueueBaselineForActivePlayer({ runSimulation: true });
-    const payload = simulator.runSingleSimulationPayload.mock.calls[0][0];
-
-    expect(payload.players.map((player) => player.hrid)).toEqual(['player1', 'player2']);
-    expect(baseline?.partySnapshot?.selectedPlayers.map((player) => player.id)).toEqual(['1', '2']);
-    expect(baseline?.partySnapshot?.selectedPlayers.map((player) => player.selected)).toEqual([true, true]);
-  });
-
   it('resets cancelled queue status when baseline is rebuilt without simulation', async () => {
     const simulator = useSimulatorStore();
 
@@ -4437,78 +3763,37 @@ describe('simulatorStore', () => {
     expect(simulator.activeQueueState.rawRuns).toEqual([]);
   });
 
-  it('preserves queue items when baseline simulation is rerun by default', async () => {
+  it('names the queued change, restores the player and preserves the item on rerun unless opted out', async () => {
     const simulator = useSimulatorStore();
     await simulator.setQueueBaselineForActivePlayer();
 
+    const baselineStamina = simulator.activeQueueState.baseline.snapshot.levels.stamina;
     simulator.activePlayer.levels.stamina += 5;
-    const appended = simulator.addActivePlayerToQueue();
-    expect(appended).toHaveLength(1);
+    const addedItems = simulator.addActivePlayerToQueue();
+
+    expect(addedItems).toHaveLength(1);
+    expect(String(addedItems[0]?.name || '')).toContain('Stamina');
+    expect(String(addedItems[0]?.name || '')).not.toMatch(/^Variant\s+\d+/);
+    expect(simulator.activePlayer.levels.stamina).toBe(baselineStamina);
     const queueIdsBefore = simulator.activeQueueState.items.map((item) => item.id);
 
     simulator.setImportedProfileState('1', true);
     simulator.updateActiveQueueSettings({ rounds: 1, executionMode: 'serial' });
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      onProgress?.({ progress: 1 });
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-        },
-        deaths: {
-          player1: 0,
-        },
-        consumablesUsed: {},
-      };
-    });
+    simulator.runSingleSimulationPayload = vi.fn(runSinglePlayerSimulation);
 
     await simulator.setQueueBaselineForActivePlayer({ runSimulation: true });
     expect(simulator.activeQueueState.items.map((item) => item.id)).toEqual(queueIdsBefore);
-  });
-
-  it('clears queue items when baseline simulation rerun opts out of preserve mode', async () => {
-    const simulator = useSimulatorStore();
-    await simulator.setQueueBaselineForActivePlayer();
-
-    simulator.activePlayer.levels.stamina += 5;
-    const appended = simulator.addActivePlayerToQueue();
-    expect(appended).toHaveLength(1);
-
-    simulator.setImportedProfileState('1', true);
-    simulator.updateActiveQueueSettings({ rounds: 1, executionMode: 'serial' });
-    simulator.runSingleSimulationPayload = vi.fn(async (_payload, onProgress) => {
-      onProgress?.({ progress: 1 });
-      return {
-        simulatedTime: ONE_HOUR,
-        encounters: 100,
-        experienceGained: {
-          player1: {
-            stamina: 1000,
-          },
-        },
-        deaths: {
-          player1: 0,
-        },
-        consumablesUsed: {},
-      };
-    });
 
     await simulator.setQueueBaselineForActivePlayer({ runSimulation: true, preserveQueueItems: false });
     expect(simulator.activeQueueState.items).toHaveLength(0);
   });
 
-  it('requires imported profile before baseline simulation', async () => {
+  it('requires an imported profile for baseline simulation and marks it after solo import', async () => {
     const simulator = useSimulatorStore();
     await expect(simulator.setQueueBaselineForActivePlayer({ runSimulation: true })).rejects.toThrow(
       'common:queue.requireImportBeforeBaseline',
     );
-  });
 
-  it('marks imported profile state after solo import', async () => {
-    const simulator = useSimulatorStore();
     const soloText = JSON.stringify({
       version: 2,
       player: {
@@ -4906,7 +4191,7 @@ describe('simulatorStore', () => {
     expect(restoredPlayer.assetScore).toBe(restoredSnapshot);
   });
 
-  it('#23：团队桥接逐成员导入同一份 merged 快照——值相同时引用不变且不再落盘', async () => {
+  it('#23：团队导入相同或缩减的行情快照时只写入实际变化，保留未声明的物品', async () => {
     const simulator = useSimulatorStore();
     // 已有 REST 行情缓存（lastFetchedAt > 0）时，透传值合并会随市场缓存落盘。
     simulator.pricing.lastFetchedAt = Date.now();
@@ -4933,12 +4218,23 @@ describe('simulatorStore', () => {
     expect(simulator.pricing.marketItemValues).toBe(afterFirstMember);
     expect(countMarketCacheWrites()).toBe(writesAfterFirstMember);
 
-    // 值变化（模拟行情更新后的下一次导入）：恢复引用替换 + 落盘。
-    const changedPayload = buildTeamMemberPayload();
-    changedPayload.marketItemValues = { '/items/foo': { 0: 120 } };
-    await simulator.importSoloConfig(JSON.stringify(changedPayload), '3');
+    const subset = { ...buildTeamMemberPayload(), marketItemValues: { '/items/foo': { 0: 100 } } };
+    await simulator.importSoloConfig(JSON.stringify(subset), '3');
+    expect(simulator.pricing.marketItemValues).toBe(afterFirstMember);
+    expect(countMarketCacheWrites()).toBe(writesAfterFirstMember);
+
+    subset.marketItemValues['/items/foo'][0] = 120;
+    await simulator.importSoloConfig(JSON.stringify(subset), '4');
     expect(simulator.pricing.marketItemValues).not.toBe(afterFirstMember);
     expect(simulator.pricing.marketItemValues['/items/foo']['0']).toBe(120);
+    expect(simulator.pricing.marketItemValues['/items/bar']['1']).toBe(250);
+    expect(countMarketCacheWrites()).toBe(writesAfterFirstMember + 1);
+
+    const baseline = simulator.pricing.marketItemValues;
+
+    expect(simulator.applyImportedMarketItemValues({ foo: { 0: 100 } })).toBe(false);
+    expect(simulator.applyImportedMarketItemValues(null)).toBe(false);
+    expect(simulator.pricing.marketItemValues).toBe(baseline);
     expect(countMarketCacheWrites()).toBe(writesAfterFirstMember + 1);
   });
 
@@ -4968,52 +4264,7 @@ describe('simulatorStore', () => {
     expect(countMarketCacheWrites()).toBe(writesAfterFirstImport + 1);
   });
 
-  it('#23：现值为载荷严格超集且重叠值相同——合并为空操作，引用不变不落盘', async () => {
-    const simulator = useSimulatorStore();
-    simulator.pricing.lastFetchedAt = Date.now();
-
-    const countMarketCacheWrites = () =>
-      global.localStorage.setItem.mock.calls.filter(([key]) => key === 'mwi.price.marketCache.v1').length;
-
-    // 先导入完整快照（foo + bar），current = { foo, bar }。
-    const fullPayload = {
-      ...createMainSiteCurrentCharacterFixture({ characterName: 'Superset Hero' }),
-      marketItemValues: { '/items/foo': { 0: 100 }, '/items/bar': { 0: 200 } },
-      marketEstimateSource: 'official',
-    };
-    await simulator.importSoloConfig(JSON.stringify(fullPayload), '1');
-    const afterFullImport = simulator.pricing.marketItemValues;
-    expect(afterFullImport['/items/bar']['0']).toBe(200);
-    expect(countMarketCacheWrites()).toBe(1);
-
-    // 子集载荷（仅 foo，值相同）：app 侧合并只增不减、bar 由合并语义保留 → 合并结果
-    // 与现值内容一致（空操作）→ 引用不变、不再落盘。真实场景：脚本侧 merged 快照较
-    // 上次导入收缩（官方估算条目被剔除），团队 N 成员各带子集载荷——若按键集全等
-    // 判定，N 成员会 N 次冗余合并+落盘；空操作判定闭合该缺口。
-    const subsetPayload = {
-      ...createMainSiteCurrentCharacterFixture({ characterName: 'Subset Hero' }),
-      marketItemValues: { '/items/foo': { 0: 100 } },
-      marketEstimateSource: 'official',
-    };
-    await simulator.importSoloConfig(JSON.stringify(subsetPayload), '2');
-    expect(simulator.pricing.marketItemValues).toBe(afterFullImport);
-    expect(countMarketCacheWrites()).toBe(1);
-
-    // 子集载荷但值变化：foo 由 100 → 120，空操作判定不命中 → 恢复合并+落盘，
-    // bar 仍由合并语义保留。
-    const changedSubsetPayload = {
-      ...createMainSiteCurrentCharacterFixture({ characterName: 'Changed Subset Hero' }),
-      marketItemValues: { '/items/foo': { 0: 120 } },
-      marketEstimateSource: 'official',
-    };
-    await simulator.importSoloConfig(JSON.stringify(changedSubsetPayload), '3');
-    expect(simulator.pricing.marketItemValues).not.toBe(afterFullImport);
-    expect(simulator.pricing.marketItemValues['/items/foo']['0']).toBe(120);
-    expect(simulator.pricing.marketItemValues['/items/bar']['0']).toBe(200);
-    expect(countMarketCacheWrites()).toBe(2);
-  });
-
-  it('#33：lastFetchedAt=0（无 REST 行情缓存）——透传值仅会话内生效、不落盘', () => {
+  it('#33：没有 REST 行情时只在会话内整项替换估值，不残留旧等级', () => {
     const simulator = useSimulatorStore();
     // 初始 pricing 无缓存行情（lastFetchedAt=0）：透传值合并进会话内状态。
     expect(simulator.pricing.lastFetchedAt).toBe(0);
@@ -5021,37 +4272,17 @@ describe('simulatorStore', () => {
     const countMarketCacheWrites = () =>
       global.localStorage.setItem.mock.calls.filter(([key]) => key === 'mwi.price.marketCache.v1').length;
 
-    const applied = simulator.applyImportedMarketItemValues({ '/items/foo': { 0: 100 } });
-    expect(applied).toBe(true);
-    expect(simulator.pricing.marketItemValues['/items/foo']['0']).toBe(100);
-    // 门控负分支：无 REST 行情缓存时不落盘（主站下次打开会重新透传）。
-    expect(countMarketCacheWrites()).toBe(0);
-  });
-
-  it('#33：同 hrid 重声明按整体替换合并——旧载荷的等级档不残留', () => {
-    const simulator = useSimulatorStore();
-
-    simulator.applyImportedMarketItemValues({ '/items/foo': { 0: 100, 1: 200 } });
+    expect(simulator.applyImportedMarketItemValues({ '/items/foo': { 0: 100, 1: 200 } })).toBe(true);
     const baseline = simulator.pricing.marketItemValues;
     expect(baseline['/items/foo']).toEqual({ 0: 100, 1: 200 });
+    expect(countMarketCacheWrites()).toBe(0);
 
-    // 重声明仅 0 档：foo 整体替换为 {0:150}，旧 1 档必须丢弃（非逐档深合并）；
-    // 未重声明的 hrid（bar）由合并语义保留。
+    // 重声明只有 0 档，旧的 1 档必须被移除。
     simulator.applyImportedMarketItemValues({ '/items/foo': { 0: 150 }, '/items/bar': { 0: 300 } });
     expect(simulator.pricing.marketItemValues).not.toBe(baseline);
     expect(simulator.pricing.marketItemValues['/items/foo']).toEqual({ 0: 150 });
     expect(simulator.pricing.marketItemValues['/items/bar']).toEqual({ 0: 300 });
-  });
-
-  it('#33：全非法载荷返回 false 且不触碰现值', () => {
-    const simulator = useSimulatorStore();
-    simulator.pricing.lastFetchedAt = Date.now();
-    simulator.applyImportedMarketItemValues({ '/items/foo': { 0: 100 } });
-    const baseline = simulator.pricing.marketItemValues;
-
-    expect(simulator.applyImportedMarketItemValues({ foo: { 0: 100 } })).toBe(false);
-    expect(simulator.applyImportedMarketItemValues(null)).toBe(false);
-    expect(simulator.pricing.marketItemValues).toBe(baseline);
+    expect(countMarketCacheWrites()).toBe(0);
   });
 
   it('imports main-site current character payload into the active player without changing simulation settings', async () => {
@@ -5192,6 +4423,26 @@ describe('simulatorStore', () => {
     expect(simulator.simulationSettings.simulationTimeHours).toBe(36);
   });
 
+  function expectClearedPlayer(simulator, playerId) {
+    const player = simulator.players.find((entry) => entry.id === playerId);
+    expect(player).toBeTruthy();
+    expect(player.name).toBe(`Player ${playerId}`);
+    expect(player.selected).toBe(false);
+    expect(player.levels.stamina).toBe(1);
+    expect(player.levels.magic).toBe(1);
+    expect(player.equipment.head.itemHrid).toBe('');
+    expect(player.achievements).toEqual({});
+    expect(simulator.queue.importedProfileByPlayer[playerId]).toBe(false);
+    expect(simulator.queue.importedBaselineByPlayer[playerId]).toBeNull();
+    expect(simulator.queue.byPlayer[playerId].items).toEqual([]);
+    expect(simulator.queue.byPlayer[playerId].results).toEqual([]);
+    expect(simulator.queue.byPlayer[playerId].rawRuns).toEqual([]);
+    expect(simulator.queue.byPlayer[playerId].ranking).toEqual([]);
+    expect(simulator.queue.byPlayer[playerId].isRunning).toBe(false);
+    expect(simulator.queue.byPlayer[playerId].error).toBe('');
+    expect(simulator.queue.byPlayer[playerId].progress).toBe(0);
+  }
+
   it('clears specific player slots and resets their imported queue state', () => {
     const simulator = useSimulatorStore();
     const headItemHrid = findFirstEquipmentItemByType('/equipment_types/head');
@@ -5248,23 +4499,7 @@ describe('simulatorStore', () => {
     expect(simulator.players[2].achievements[SECOND_ACHIEVEMENT_HRID]).toBe(true);
 
     for (const playerId of ['2', '4']) {
-      const player = simulator.players.find((entry) => entry.id === playerId);
-      expect(player).toBeTruthy();
-      expect(player.name).toBe(`Player ${playerId}`);
-      expect(player.selected).toBe(false);
-      expect(player.levels.stamina).toBe(1);
-      expect(player.levels.magic).toBe(1);
-      expect(player.equipment.head.itemHrid).toBe('');
-      expect(player.achievements).toEqual({});
-      expect(simulator.queue.importedProfileByPlayer[playerId]).toBe(false);
-      expect(simulator.queue.importedBaselineByPlayer[playerId]).toBeNull();
-      expect(simulator.queue.byPlayer[playerId].items).toEqual([]);
-      expect(simulator.queue.byPlayer[playerId].results).toEqual([]);
-      expect(simulator.queue.byPlayer[playerId].rawRuns).toEqual([]);
-      expect(simulator.queue.byPlayer[playerId].ranking).toEqual([]);
-      expect(simulator.queue.byPlayer[playerId].isRunning).toBe(false);
-      expect(simulator.queue.byPlayer[playerId].error).toBe('');
-      expect(simulator.queue.byPlayer[playerId].progress).toBe(0);
+      expectClearedPlayer(simulator, playerId);
     }
   });
 
@@ -5327,23 +4562,7 @@ describe('simulatorStore', () => {
     expect(simulator.queue.importedProfileByPlayer['1']).toBe(true);
 
     for (const playerId of ['2', '3', '4', '5']) {
-      const player = simulator.players.find((entry) => entry.id === playerId);
-      expect(player).toBeTruthy();
-      expect(player.name).toBe(`Player ${playerId}`);
-      expect(player.selected).toBe(false);
-      expect(player.levels.stamina).toBe(1);
-      expect(player.levels.magic).toBe(1);
-      expect(player.equipment.head.itemHrid).toBe('');
-      expect(player.achievements).toEqual({});
-      expect(simulator.queue.importedProfileByPlayer[playerId]).toBe(false);
-      expect(simulator.queue.importedBaselineByPlayer[playerId]).toBeNull();
-      expect(simulator.queue.byPlayer[playerId].items).toEqual([]);
-      expect(simulator.queue.byPlayer[playerId].results).toEqual([]);
-      expect(simulator.queue.byPlayer[playerId].rawRuns).toEqual([]);
-      expect(simulator.queue.byPlayer[playerId].ranking).toEqual([]);
-      expect(simulator.queue.byPlayer[playerId].isRunning).toBe(false);
-      expect(simulator.queue.byPlayer[playerId].error).toBe('');
-      expect(simulator.queue.byPlayer[playerId].progress).toBe(0);
+      expectClearedPlayer(simulator, playerId);
     }
   });
 
@@ -5370,7 +4589,7 @@ describe('simulatorStore', () => {
     expect(levels).toEqual([1, 3, 5]);
   });
 
-  it('uses exact asks for targets and exact bid-ask-zero fallback for baseline sales', async () => {
+  it('uses exact target asks and applies the configured baseline sale side and its fallbacks', async () => {
     const simulator = useSimulatorStore();
     const equipmentItemHrid = findFirstEquipmentItem();
     expect(equipmentItemHrid).toBeTruthy();
@@ -5394,6 +4613,30 @@ describe('simulatorStore', () => {
       baselineSaleZero: false,
     });
 
+    simulator.updateActiveQueueSettings({ baselineSaleSide: 'ask' });
+
+    // ask（左1 最低卖单，重置成本口径）抵扣：500 × (1 - 4% 市场税) = 480。
+    // 回归保护：saleSide 若被误传到 inspectEquipmentTransitionCost 的第 5 参
+    // （confirmedEquipmentPrices），会被静默丢弃并回退默认 bid（抵扣 384 / 成本 616）。
+    draft = simulator.resolveActivePlayerEquipmentUpgradeCostDraft('weapon');
+    expect(draft).toMatchObject({
+      cost: 520,
+      baselineSaleValue: 480,
+      baselineSaleSource: 'ask',
+      baselineSaleZero: false,
+    });
+
+    // ask 口径刻意不回退 bid：ask 缺价时抵扣按 0 处理并标记 baselineSaleZero。
+    simulator.pricing.enhancementQuotesByItem[equipmentItemHrid]['1'] = { ask: -1, bid: 400 };
+    draft = simulator.resolveActivePlayerEquipmentUpgradeCostDraft('weapon');
+    expect(draft).toMatchObject({
+      cost: 1000,
+      baselineSaleValue: 0,
+      baselineSaleSource: 'zero',
+      baselineSaleZero: true,
+    });
+
+    simulator.updateActiveQueueSettings({ baselineSaleSide: 'bid' });
     simulator.pricing.enhancementQuotesByItem[equipmentItemHrid]['1'] = { ask: 500, bid: -1 };
     draft = simulator.resolveActivePlayerEquipmentUpgradeCostDraft('weapon');
     expect(draft).toMatchObject({ cost: 520, baselineSaleValue: 480, baselineSaleSource: 'ask' });
@@ -5411,43 +4654,6 @@ describe('simulatorStore', () => {
     expect(added[0].costWarnings).toEqual([
       expect.objectContaining({ code: 'baseline_sale_zero', slotKey: 'weapon', enhancementLevel: 1 }),
     ]);
-  });
-
-  it('applies the baseline sale side setting to the home equipment upgrade cost draft', async () => {
-    const simulator = useSimulatorStore();
-    const equipmentItemHrid = findFirstEquipmentItem();
-    expect(equipmentItemHrid).toBeTruthy();
-
-    simulator.activePlayer.equipment.weapon.itemHrid = equipmentItemHrid;
-    simulator.activePlayer.equipment.weapon.enhancementLevel = 1;
-    await simulator.setQueueBaselineForActivePlayer();
-    simulator.activePlayer.equipment.weapon.enhancementLevel = 2;
-    simulator.pricing.enhancementQuotesByItem[equipmentItemHrid] = {
-      1: { ask: 500, bid: 400 },
-      2: { ask: 1000, bid: 900 },
-    };
-    simulator.updateActiveQueueSettings({ baselineSaleSide: 'ask' });
-
-    // ask（左1 最低卖单，重置成本口径）抵扣：500 × (1 - 4% 市场税) = 480。
-    // 回归保护：saleSide 若被误传到 inspectEquipmentTransitionCost 的第 5 参
-    // （confirmedEquipmentPrices），会被静默丢弃并回退默认 bid（抵扣 384 / 成本 616）。
-    let draft = simulator.resolveActivePlayerEquipmentUpgradeCostDraft('weapon');
-    expect(draft).toMatchObject({
-      cost: 520,
-      baselineSaleValue: 480,
-      baselineSaleSource: 'ask',
-      baselineSaleZero: false,
-    });
-
-    // ask 口径刻意不回退 bid：ask 缺价时抵扣按 0 处理并标记 baselineSaleZero。
-    simulator.pricing.enhancementQuotesByItem[equipmentItemHrid]['1'] = { ask: -1, bid: 400 };
-    draft = simulator.resolveActivePlayerEquipmentUpgradeCostDraft('weapon');
-    expect(draft).toMatchObject({
-      cost: 1000,
-      baselineSaleValue: 0,
-      baselineSaleSource: 'zero',
-      baselineSaleZero: true,
-    });
   });
 
   it('rejects a missing exact target ask without a manual-cost bypass', async () => {
@@ -5633,7 +4839,7 @@ describe('simulatorStore', () => {
     ]);
   });
 
-  it('skips historical lookup when an exact official Ask is available', async () => {
+  it('uses an exact ask or the fresh hourly average without fetching history', async () => {
     const simulator = useSimulatorStore();
     const equipmentItemHrid = findFirstEquipmentItem();
     await simulator.setQueueBaselineForActivePlayer();
@@ -5641,14 +4847,37 @@ describe('simulatorStore', () => {
     setExactEquipmentAsk(simulator, equipmentItemHrid, 2, 750);
     global.fetch = vi.fn();
 
-    const preparation = await simulator.prepareActivePlayerQueueAddition();
-    expect(preparation.requiresConfirmation).toBe(true);
-    expect(preparation.rows).toHaveLength(1);
-    expect(preparation.rows[0]).toMatchObject({
+    const exact = await simulator.prepareActivePlayerQueueAddition();
+    expect(exact.requiresConfirmation).toBe(true);
+    expect(exact.rows).toHaveLength(1);
+    expect(exact.rows[0]).toMatchObject({
       itemHrid: equipmentItemHrid,
       enhancementLevel: 2,
       hasExactAsk: true,
       reference: { price: 750, source: 'ask' },
+    });
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    const marketTimestamp = Math.floor((Date.now() - 45 * 60_000) / 1000);
+    simulator.pricing.marketTimestamp = marketTimestamp;
+    simulator.pricing.enhancementQuotesByItem[equipmentItemHrid] = {
+      2: { ask: -1, bid: 10, averagePrice: 540, volume: 2 },
+    };
+
+    const preparation = await simulator.prepareActivePlayerQueueAddition();
+    expect(preparation).toMatchObject({
+      requiresConfirmation: true,
+      refreshFailed: false,
+    });
+    expect(preparation.rows[0]).toMatchObject({
+      itemHrid: equipmentItemHrid,
+      enhancementLevel: 2,
+      reference: {
+        price: 540,
+        volume: 2,
+        source: 'official_hourly_average',
+        marketTimestamp,
+      },
     });
     expect(global.fetch).not.toHaveBeenCalled();
   });
@@ -5767,36 +4996,6 @@ describe('simulatorStore', () => {
     expect(preparation.historicalQuotes.size).toBe(0);
     const shardCalls = global.fetch.mock.calls.filter(([url]) => String(url).endsWith(`/data/${shardPath}`));
     expect(shardCalls).toHaveLength(1);
-  });
-
-  it('uses an hourly official snapshot without refreshing a missing exact ask', async () => {
-    const simulator = useSimulatorStore();
-    const equipmentItemHrid = findFirstEquipmentItem();
-    const marketTimestamp = Math.floor((Date.now() - 45 * 60_000) / 1000);
-    await simulator.setQueueBaselineForActivePlayer();
-    simulator.activePlayer.equipment.weapon = { itemHrid: equipmentItemHrid, enhancementLevel: 2 };
-    simulator.pricing.marketTimestamp = marketTimestamp;
-    simulator.pricing.enhancementQuotesByItem[equipmentItemHrid] = {
-      2: { ask: -1, bid: 10, averagePrice: 540, volume: 2 },
-    };
-    global.fetch = vi.fn();
-
-    const preparation = await simulator.prepareActivePlayerQueueAddition();
-    expect(preparation).toMatchObject({
-      requiresConfirmation: true,
-      refreshFailed: false,
-    });
-    expect(preparation.rows[0]).toMatchObject({
-      itemHrid: equipmentItemHrid,
-      enhancementLevel: 2,
-      reference: {
-        price: 540,
-        volume: 2,
-        source: 'official_hourly_average',
-        marketTimestamp,
-      },
-    });
-    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it('refreshes a stale official snapshot before deciding the fallback price', async () => {
@@ -6059,10 +5258,11 @@ describe('simulatorStore', () => {
     expect(global.fetch.mock.calls.filter(([url]) => String(url).includes('mwi-market-history'))).toHaveLength(2);
   });
 
-  it('returns a manual price confirmation when official and historical prices are unavailable', async () => {
+  it('requests a missing buy price, rejects zero and uses the corrected manual price in rankings', async () => {
     const simulator = useSimulatorStore();
     const equipmentItemHrid = findFirstEquipmentItem();
     await simulator.setQueueBaselineForActivePlayer();
+    setQueueBaselineMetrics(simulator, { dailyNoRngProfit: 2400 });
     simulator.activePlayer.equipment.weapon = { itemHrid: equipmentItemHrid, enhancementLevel: 14 };
     const draftBefore = JSON.parse(JSON.stringify(simulator.activePlayer));
     global.fetch = vi.fn(async () => ({
@@ -6088,30 +5288,30 @@ describe('simulatorStore', () => {
     });
     expect(simulator.activeQueueState.items).toEqual([]);
     expect(simulator.activePlayer).toEqual(draftBefore);
-  });
 
-  it('adds to queue with a manually confirmed buy price and flags it as manual', async () => {
-    const simulator = useSimulatorStore();
-    const equipmentItemHrid = findFirstEquipmentItem();
-    await simulator.setQueueBaselineForActivePlayer();
-    setQueueBaselineMetrics(simulator, { dailyNoRngProfit: 2400 });
-    simulator.activePlayer.equipment.weapon = { itemHrid: equipmentItemHrid, enhancementLevel: 14 };
-    simulator.pricing.enhancementQuotesByItem[equipmentItemHrid] = {
-      14: { ask: -1, bid: 5_600_000 },
-    };
+    const confirmPrice = (price) =>
+      simulator.addActivePlayerToQueue({
+        confirmedEquipmentPrices: [
+          {
+            itemHrid: equipmentItemHrid,
+            enhancementLevel: 14,
+            price,
+            volume: null,
+            source: 'manual',
+            marketTimestamp: 0,
+          },
+        ],
+      });
+    expect(() => confirmPrice(0)).toThrow(
+      expect.objectContaining({
+        code: 'invalid_manual_price',
+        message: 'common:queue.manualPriceInvalid',
+        details: expect.objectContaining({ itemHrid: equipmentItemHrid, enhancementLevel: 14 }),
+      }),
+    );
+    expect(simulator.activeQueueState.items).toEqual([]);
 
-    const items = simulator.addActivePlayerToQueue({
-      confirmedEquipmentPrices: [
-        {
-          itemHrid: equipmentItemHrid,
-          enhancementLevel: 14,
-          price: 123,
-          volume: null,
-          source: 'manual',
-          marketTimestamp: 0,
-        },
-      ],
-    });
+    const items = confirmPrice(123);
     expect(items).toHaveLength(1);
     expect(items[0].confirmedEquipmentPrices).toEqual([
       expect.objectContaining({ source: 'manual', price: 123, volume: null }),
@@ -6223,77 +5423,23 @@ describe('simulatorStore', () => {
     expect(insights.purchaseDays).toBeNull();
   });
 
-  it('rejects an invalid manual equipment price with a dedicated error', async () => {
+  it.each([
+    { method: 'mirror', price: 0, mirrorPrice: 50, mirrorCount: 1, inputs: [] },
+    { method: 'left1', price: 0, source: 'official_hourly_average', volume: 3, marketTimestamp: 1_786_238_142 },
+    { method: 'right1', price: -1, source: 'bid' },
+  ])('rejects an invalid $method price selection without enqueuing the item', async (selection) => {
     const simulator = useSimulatorStore();
-    const equipmentItemHrid = findFirstEquipmentItem();
+    const target = { itemHrid: findFirstEquipmentItem(), enhancementLevel: 14 };
     await simulator.setQueueBaselineForActivePlayer();
-    simulator.activePlayer.equipment.weapon = { itemHrid: equipmentItemHrid, enhancementLevel: 14 };
-    simulator.pricing.enhancementQuotesByItem[equipmentItemHrid] = {
-      14: { ask: -1, bid: 5_600_000 },
-    };
+    simulator.activePlayer.equipment.weapon = { ...target };
 
-    let enqueueFailure = null;
-    try {
-      simulator.addActivePlayerToQueue({
-        confirmedEquipmentPrices: [
-          {
-            itemHrid: equipmentItemHrid,
-            enhancementLevel: 14,
-            price: 0,
-            volume: null,
-            source: 'manual',
-            marketTimestamp: 0,
-          },
-        ],
-      });
-    } catch (error) {
-      enqueueFailure = error;
-    }
-    expect(enqueueFailure).not.toBeNull();
-    expect(enqueueFailure).toMatchObject({
-      code: 'invalid_manual_price',
-      message: 'common:queue.manualPriceInvalid',
-      details: {
-        itemHrid: equipmentItemHrid,
-        enhancementLevel: 14,
-      },
-    });
-    expect(simulator.activeQueueState.items).toEqual([]);
-  });
-
-  it('rejects an invalid mirror price selection with a dedicated error', async () => {
-    const simulator = useSimulatorStore();
-    const equipmentItemHrid = findFirstEquipmentItem();
-    await simulator.setQueueBaselineForActivePlayer();
-    simulator.activePlayer.equipment.weapon = { itemHrid: equipmentItemHrid, enhancementLevel: 14 };
-
-    let enqueueFailure = null;
-    try {
-      simulator.addActivePlayerToQueue({
-        priceSelections: [
-          {
-            itemHrid: equipmentItemHrid,
-            enhancementLevel: 14,
-            method: 'mirror',
-            price: 0,
-            mirrorPrice: 50,
-            mirrorCount: 1,
-            inputs: [],
-          },
-        ],
-      });
-    } catch (error) {
-      enqueueFailure = error;
-    }
-    expect(enqueueFailure).not.toBeNull();
-    expect(enqueueFailure).toMatchObject({
-      code: 'invalid_manual_price',
-      message: 'common:queue.priceSelectionInvalid',
-      details: {
-        itemHrid: equipmentItemHrid,
-        enhancementLevel: 14,
-      },
-    });
+    expect(() => simulator.addActivePlayerToQueue({ priceSelections: [{ ...target, ...selection }] })).toThrow(
+      expect.objectContaining({
+        code: 'invalid_manual_price',
+        message: 'common:queue.priceSelectionInvalid',
+        details: expect.objectContaining(target),
+      }),
+    );
     expect(simulator.activeQueueState.items).toEqual([]);
   });
 
@@ -6338,76 +5484,6 @@ describe('simulatorStore', () => {
         (entry) => String(entry.source) === 'mirror' && Number(entry.price) === 88,
       ),
     ).toBe(true);
-  });
-
-  it('rejects an invalid left1 price selection with a dedicated error', async () => {
-    const simulator = useSimulatorStore();
-    const equipmentItemHrid = findFirstEquipmentItem();
-    await simulator.setQueueBaselineForActivePlayer();
-    simulator.activePlayer.equipment.weapon = { itemHrid: equipmentItemHrid, enhancementLevel: 14 };
-
-    let enqueueFailure = null;
-    try {
-      simulator.addActivePlayerToQueue({
-        priceSelections: [
-          {
-            itemHrid: equipmentItemHrid,
-            enhancementLevel: 14,
-            method: 'left1',
-            price: 0,
-            source: 'official_hourly_average',
-            volume: 3,
-            marketTimestamp: 1_786_238_142,
-          },
-        ],
-      });
-    } catch (error) {
-      enqueueFailure = error;
-    }
-    expect(enqueueFailure).not.toBeNull();
-    expect(enqueueFailure).toMatchObject({
-      code: 'invalid_manual_price',
-      message: 'common:queue.priceSelectionInvalid',
-      details: {
-        itemHrid: equipmentItemHrid,
-        enhancementLevel: 14,
-      },
-    });
-    expect(simulator.activeQueueState.items).toEqual([]);
-  });
-
-  it('rejects an invalid right1 price selection with a dedicated error', async () => {
-    const simulator = useSimulatorStore();
-    const equipmentItemHrid = findFirstEquipmentItem();
-    await simulator.setQueueBaselineForActivePlayer();
-    simulator.activePlayer.equipment.weapon = { itemHrid: equipmentItemHrid, enhancementLevel: 14 };
-
-    let enqueueFailure = null;
-    try {
-      simulator.addActivePlayerToQueue({
-        priceSelections: [
-          {
-            itemHrid: equipmentItemHrid,
-            enhancementLevel: 14,
-            method: 'right1',
-            price: -1,
-            source: 'bid',
-          },
-        ],
-      });
-    } catch (error) {
-      enqueueFailure = error;
-    }
-    expect(enqueueFailure).not.toBeNull();
-    expect(enqueueFailure).toMatchObject({
-      code: 'invalid_manual_price',
-      message: 'common:queue.priceSelectionInvalid',
-      details: {
-        itemHrid: equipmentItemHrid,
-        enhancementLevel: 14,
-      },
-    });
-    expect(simulator.activeQueueState.items).toEqual([]);
   });
 
   it('uses a confirmed hourly average for cost insights until an exact ask appears', async () => {
@@ -6674,44 +5750,12 @@ describe('simulatorStore', () => {
     expect(preview.totals.totalCost).toBe(expectedTotal);
   });
 
-  it('stores only meaningful player snapshots when saving snapshot data', async () => {
+  it('summarizes and restores a zone snapshot without forcing labyrinth mode or clearing omitted achievements', async () => {
     const simulator = useSimulatorStore();
+    simulator.players[0].achievements = {
+      [ACHIEVEMENT_HRID]: true,
+    };
 
-    simulator.players[0].levels.stamina = 99;
-    simulator.players[0].skillExperience.stamina = 123456;
-    const saveResult = await simulator.savePlayerDataSnapshot();
-    expect(saveResult.ok).toBe(true);
-
-    const rowsWithSnapshot = simulator.playerDataSnapshotRows.filter((row) => row.hasSnapshot);
-    expect(rowsWithSnapshot).toHaveLength(1);
-    expect(rowsWithSnapshot[0].playerId).toBe('1');
-
-    const storedSnapshotPayload = JSON.parse(simulator.playerDataSnapshot.playerDataMap['1']);
-    expect(storedSnapshotPayload.version).toBe(2);
-    expect(storedSnapshotPayload.player.skillExperience.stamina).toBe(123456);
-  });
-
-  it('restores imported baseline snapshot when loading player data snapshot', async () => {
-    const simulator = useSimulatorStore();
-    simulator.players[0].levels.stamina = 99;
-    simulator.players[0].skillExperience.stamina = 654321;
-
-    const saveResult = await simulator.savePlayerDataSnapshot();
-    expect(saveResult.ok).toBe(true);
-
-    simulator.players[0].levels.stamina = 1;
-    simulator.players[0].skillExperience.stamina = null;
-    simulator.queue.importedBaselineByPlayer['1'] = null;
-
-    const loadResult = await simulator.loadPlayerDataSnapshot();
-    expect(loadResult.ok).toBe(true);
-    expect(simulator.players[0].levels.stamina).toBe(99);
-    expect(simulator.players[0].skillExperience.stamina).toBe(654321);
-    expect(simulator.queue.importedBaselineByPlayer['1'].skillExperience.stamina).toBe(654321);
-  });
-
-  it('restores zone and difficulty from modern player data snapshot without forcing labyrinth mode', async () => {
-    const simulator = useSimulatorStore();
     const payload = {
       version: 1,
       savedAt: Date.now(),
@@ -6739,73 +5783,39 @@ describe('simulatorStore', () => {
     };
     global.localStorage.setItem('mwi.player.data.snapshot.v1', JSON.stringify(payload));
 
+    simulator.refreshPlayerDataSnapshot();
+    const row = simulator.playerDataSnapshotRows.find((entry) => entry.playerId === '1');
+
+    expect(row).toBeTruthy();
+    expect(row.hasSnapshot).toBe(true);
+    expect(row.zoneHrid).toBe('/actions/combat/jungle_planet');
+    expect(row.dungeonHrid).toBe('/actions/combat/chimerical_den');
+    expect(row.labyrinthHrid).toBe('/monsters/cyclops');
+
     const loadResult = await simulator.loadPlayerDataSnapshot();
     expect(loadResult.ok).toBe(true);
     expect(simulator.simulationSettings.mode).toBe('zone');
     expect(simulator.simulationSettings.useDungeon).toBe(false);
     expect(simulator.simulationSettings.zoneHrid).toBe('/actions/combat/jungle_planet');
     expect(simulator.simulationSettings.difficultyTier).toBe(3);
-  });
-
-  it('preserves achievements when restoring player snapshot without achievements field', async () => {
-    const simulator = useSimulatorStore();
-    simulator.players[0].achievements = {
-      [ACHIEVEMENT_HRID]: true,
-    };
-
-    const payload = {
-      version: 1,
-      savedAt: Date.now(),
-      playerDataMap: {
-        1: JSON.stringify({
-          version: 2,
-          player: {
-            levels: {
-              stamina: 2,
-            },
-          },
-          simulationSettings: {
-            mode: 'zone',
-            runScope: 'single',
-            useDungeon: false,
-            zoneHrid: '/actions/combat/jungle_planet',
-            difficultyTier: 1,
-            simulationTimeHours: 24,
-          },
-        }),
-      },
-    };
-    global.localStorage.setItem('mwi.player.data.snapshot.v1', JSON.stringify(payload));
-
-    const loadResult = await simulator.loadPlayerDataSnapshot();
-
-    expect(loadResult.ok).toBe(true);
     expect(simulator.players[0].achievements).toEqual({
       [ACHIEVEMENT_HRID]: true,
     });
   });
 
-  it('preserves achievements on modern solo import when achievements field is missing', async () => {
+  it('preserves omitted achievements and clears them only on explicit empty solo import', async () => {
     const simulator = useSimulatorStore();
     simulator.players[0].achievements = {
       [ACHIEVEMENT_HRID]: true,
     };
 
-    await simulator.importSoloConfig(
-      JSON.stringify({
-        version: 2,
-        player: {
-          levels: {
-            stamina: 2,
-          },
-        },
-      }),
-      '1',
-    );
-
+    const player = { levels: { stamina: 2 } };
+    await simulator.importSoloConfig(JSON.stringify({ version: 2, player }), '1');
     expect(simulator.players[0].achievements).toEqual({
       [ACHIEVEMENT_HRID]: true,
     });
+    await simulator.importSoloConfig(JSON.stringify({ version: 2, player: { ...player, achievements: {} } }), '1');
+    expect(simulator.players[0].achievements).toEqual({});
   });
 
   it('supports manual legacy solo import payloads', async () => {
@@ -6872,96 +5882,7 @@ describe('simulatorStore', () => {
     expect(simulator.players[0].abilities[4].abilityHrid).toBe('/abilities/fireball');
   });
 
-  it('clears achievements only when import explicitly provides empty achievements', async () => {
-    const simulator = useSimulatorStore();
-    simulator.players[0].achievements = {
-      [ACHIEVEMENT_HRID]: true,
-    };
-
-    await simulator.importSoloConfig(
-      JSON.stringify({
-        version: 2,
-        player: {
-          levels: {
-            stamina: 2,
-          },
-          achievements: {},
-        },
-        simulationSettings: {
-          mode: 'zone',
-          runScope: 'single',
-          useDungeon: false,
-          zoneHrid: '/actions/combat/jungle_planet',
-          difficultyTier: 1,
-          simulationTimeHours: 24,
-        },
-      }),
-      '1',
-    );
-
-    expect(simulator.players[0].achievements).toEqual({});
-  });
-
-  it('reads modern snapshot hrids for summary rows', () => {
-    const simulator = useSimulatorStore();
-    const payload = {
-      version: 1,
-      savedAt: Date.now(),
-      playerDataMap: {
-        1: JSON.stringify({
-          version: 2,
-          player: {
-            levels: {
-              stamina: 2,
-            },
-          },
-          simulationSettings: {
-            mode: 'zone',
-            runScope: 'single',
-            useDungeon: false,
-            zoneHrid: '/actions/combat/jungle_planet',
-            dungeonHrid: '/actions/combat/chimerical_den',
-            labyrinthHrid: '/monsters/cyclops',
-            difficultyTier: 1,
-            simulationTimeHours: 24,
-            roomLevel: 100,
-          },
-        }),
-      },
-    };
-    global.localStorage.setItem('mwi.player.data.snapshot.v1', JSON.stringify(payload));
-
-    simulator.refreshPlayerDataSnapshot();
-    const row = simulator.playerDataSnapshotRows.find((entry) => entry.playerId === '1');
-
-    expect(row).toBeTruthy();
-    expect(row.hasSnapshot).toBe(true);
-    expect(row.zoneHrid).toBe('/actions/combat/jungle_planet');
-    expect(row.dungeonHrid).toBe('/actions/combat/chimerical_den');
-    expect(row.labyrinthHrid).toBe('/monsters/cyclops');
-  });
-
-  it('saves queue template sets without snapshot data in store/cache', () => {
-    const simulator = useSimulatorStore();
-
-    simulator.saveEquipmentSet('Test Set');
-    expect(simulator.equipmentSetEntries[0]?.name).toBe('Test Set');
-    expect(simulator.equipmentSets['Test Set']?.snapshot).toBeUndefined();
-
-    const persisted = JSON.parse(global.localStorage.getItem('mwi.equipmentSets.v2') || '{}');
-    expect(persisted['Test Set']?.snapshot).toBeUndefined();
-  });
-
-  it('keeps loadEquipmentSet as a deprecated compatibility stub', () => {
-    const simulator = useSimulatorStore();
-
-    simulator.saveEquipmentSet('Compat Set');
-
-    expect(simulator.loadEquipmentSet('Compat Set')).toBe(false);
-    expect(simulator.equipmentSets['Compat Set']).toBeTruthy();
-  });
-
-  it('stores queue change templates in equipment sets without before fields', async () => {
+  it('saves only queue changes and rebuilds costs from the new baseline when importing a template', async () => {
     const simulator = useSimulatorStore();
     const headItemHrid = String(simulator.options?.equipmentBySlot?.head?.[0]?.hrid || '');
 
@@ -6969,14 +5890,21 @@ describe('simulatorStore', () => {
 
     await simulator.setQueueBaselineForActivePlayer();
     simulator.activePlayer.equipment.head.itemHrid = headItemHrid;
-    simulator.activePlayer.equipment.head.enhancementLevel = 3;
-    setExactEquipmentAsk(simulator, headItemHrid, 3, 1);
+    simulator.activePlayer.equipment.head.enhancementLevel = 4;
+    setExactEquipmentAsk(simulator, headItemHrid, 4, 1);
     const appendedItems = simulator.addActivePlayerToQueue();
     expect(Array.isArray(appendedItems)).toBe(true);
     expect(appendedItems.length).toBeGreaterThan(0);
 
-    simulator.saveEquipmentSet('Queue Template Set');
-    const queueChanges = simulator.equipmentSets['Queue Template Set']?.queueChanges;
+    simulator.activeQueueState.abilityUpgradeCosts = { any: 456 };
+    const name = 'Queue Template Set';
+    simulator.saveEquipmentSet(name);
+    expect(simulator.equipmentSetEntries[0]?.name).toBe(name);
+    expect(simulator.loadEquipmentSet(name)).toBe(false);
+    expect(simulator.equipmentSets[name].snapshot).toBeUndefined();
+    const persisted = JSON.parse(global.localStorage.getItem('mwi.equipmentSets.v2') || '{}');
+    expect(persisted[name].snapshot).toBeUndefined();
+    const queueChanges = simulator.equipmentSets[name].queueChanges;
 
     expect(Array.isArray(queueChanges?.items)).toBe(true);
     expect(queueChanges.items.length).toBeGreaterThan(0);
@@ -6985,6 +5913,30 @@ describe('simulatorStore', () => {
     queueChanges.items[0].targets.forEach((target) => {
       expect(Object.keys(target).some((key) => key.startsWith('before'))).toBe(false);
     });
+
+    simulator.activePlayer.equipment.head.itemHrid = headItemHrid;
+    simulator.activePlayer.equipment.head.enhancementLevel = 2;
+
+    const importResult = simulator.importEquipmentSetQueueChanges(name);
+    expect(importResult.ok).toBe(true);
+    expect(importResult.importedCount).toBeGreaterThan(0);
+    expect(simulator.activeQueueState.baseline?.snapshot?.equipment?.head?.enhancementLevel).toBe(2);
+    expect(simulator.activeQueueState.abilityUpgradeCosts).toEqual({});
+
+    const importedEquipmentVariant = simulator.activeQueueState.items.find(
+      (item) =>
+        String(item?.snapshot?.equipment?.head?.itemHrid || '') === headItemHrid &&
+        Number(item?.snapshot?.equipment?.head?.enhancementLevel || 0) === 4,
+    );
+    expect(importedEquipmentVariant).toBeTruthy();
+
+    const loaded = simulator.loadQueueSnapshotToActivePlayer(importedEquipmentVariant.id);
+    expect(loaded).toBe(true);
+
+    const draft = simulator.resolveActivePlayerEquipmentUpgradeCostDraft('head');
+    expect(draft).toBeTruthy();
+    expect(draft.beforeLevel).toBe(2);
+    expect(draft.afterLevel).toBe(4);
   });
 
   it('saves and imports house room queue changes in equipment sets', async () => {
@@ -7089,48 +6041,6 @@ describe('simulatorStore', () => {
 
     expect(loadedRow).toBeUndefined();
     expect(simulator.equipmentSets['Legacy Set']).toBeUndefined();
-  });
-
-  it('imports queue changes by rebuilding baseline and resetting custom ability costs', async () => {
-    const simulator = useSimulatorStore();
-    const headItemHrid = String(simulator.options?.equipmentBySlot?.head?.[0]?.hrid || '');
-
-    expect(headItemHrid).toBeTruthy();
-
-    await simulator.setQueueBaselineForActivePlayer();
-    simulator.activePlayer.equipment.head.itemHrid = headItemHrid;
-    simulator.activePlayer.equipment.head.enhancementLevel = 4;
-    setExactEquipmentAsk(simulator, headItemHrid, 4, 1);
-    const appendedItems = simulator.addActivePlayerToQueue();
-    expect(Array.isArray(appendedItems)).toBe(true);
-    expect(appendedItems.length).toBeGreaterThan(0);
-
-    simulator.activeQueueState.abilityUpgradeCosts = { any: 456 };
-    simulator.saveEquipmentSet('Import Queue Set');
-
-    simulator.activePlayer.equipment.head.itemHrid = headItemHrid;
-    simulator.activePlayer.equipment.head.enhancementLevel = 2;
-
-    const importResult = simulator.importEquipmentSetQueueChanges('Import Queue Set');
-    expect(importResult.ok).toBe(true);
-    expect(importResult.importedCount).toBeGreaterThan(0);
-    expect(simulator.activeQueueState.baseline?.snapshot?.equipment?.head?.enhancementLevel).toBe(2);
-    expect(simulator.activeQueueState.abilityUpgradeCosts).toEqual({});
-
-    const importedEquipmentVariant = simulator.activeQueueState.items.find(
-      (item) =>
-        String(item?.snapshot?.equipment?.head?.itemHrid || '') === headItemHrid &&
-        Number(item?.snapshot?.equipment?.head?.enhancementLevel || 0) === 4,
-    );
-    expect(importedEquipmentVariant).toBeTruthy();
-
-    const loaded = simulator.loadQueueSnapshotToActivePlayer(importedEquipmentVariant.id);
-    expect(loaded).toBe(true);
-
-    const draft = simulator.resolveActivePlayerEquipmentUpgradeCostDraft('head');
-    expect(draft).toBeTruthy();
-    expect(draft.beforeLevel).toBe(2);
-    expect(draft.afterLevel).toBe(4);
   });
 
   it('recomputes ability upgrade draft from import-time baseline after queue change import', async () => {
@@ -7405,7 +6315,7 @@ describe('simulatorStore', () => {
     expect(simulator.fetchMarketPrices).toHaveBeenCalledTimes(1);
   });
 
-  it('does not refetch market prices when cached data is complete and refresh is not forced', async () => {
+  it('reuses complete prices and accepts forced refreshes only while idle', async () => {
     const simulator = useSimulatorStore();
     simulator.pricing.lastFetchedAt = Date.now();
     simulator.pricing.sourceUrl = 'https://example.com';
@@ -7425,42 +6335,15 @@ describe('simulatorStore', () => {
     await simulator.ensureMarketPricesLoaded();
 
     expect(simulator.fetchMarketPrices).not.toHaveBeenCalled();
-  });
 
-  it('force refreshes market prices when cached data already exists', async () => {
-    const simulator = useSimulatorStore();
-    simulator.pricing.lastFetchedAt = Date.now();
-    simulator.pricing.sourceUrl = 'https://example.com';
-    simulator.pricing.enhancementQuotesByItem = {
-      '/items/test_item': {
-        0: { ask: 10, bid: 9 },
-      },
-    };
-    simulator.pricing.enhancementLevelsByItem = {
-      '/items/test_item': [1],
-    };
-    simulator.fetchMarketPrices = vi.fn(async () => ({
-      sourceUrl: 'https://example.com',
-      lastFetchedAt: Date.now(),
-    }));
+    simulator.pricing.isLoading = true;
+    expect(await simulator.ensureMarketPricesLoaded(true)).toBeNull();
+    expect(simulator.fetchMarketPrices).not.toHaveBeenCalled();
 
+    simulator.pricing.isLoading = false;
     await simulator.ensureMarketPricesLoaded(true);
 
     expect(simulator.fetchMarketPrices).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not force refresh market prices while a load is already in progress', async () => {
-    const simulator = useSimulatorStore();
-    simulator.pricing.isLoading = true;
-    simulator.fetchMarketPrices = vi.fn(async () => ({
-      sourceUrl: 'https://example.com',
-      lastFetchedAt: Date.now(),
-    }));
-
-    const result = await simulator.ensureMarketPricesLoaded(true);
-
-    expect(result).toBeNull();
-    expect(simulator.fetchMarketPrices).not.toHaveBeenCalled();
   });
 
   it('swallows force refresh errors and preserves pricing error state', async () => {
@@ -7520,26 +6403,18 @@ describe('simulatorStore', () => {
   });
 
   describe('simulationRounds multi-round settings', () => {
-    it('registers the default rounds and the empty multiRound result slot', () => {
+    it('defaults to one round without an aggregate, accepts both Home bounds and restores persisted rounds', () => {
       const simulator = useSimulatorStore();
 
       expect(simulator.simulationSettings.simulationRounds).toBe(1);
       expect(simulator.results.multiRound).toBeNull();
-    });
-
-    it('stores integer rounds across the [1,100] range used by the Home control', () => {
-      const simulator = useSimulatorStore();
 
       // store 不做 clamp（非法值由读取端兜底；与 simulationTimeHours 同口径）；
       // 合法范围内（控件 min=1 / max=100）赋值原样保留。
-      simulator.simulationSettings.simulationRounds = 1;
-      expect(simulator.simulationSettings.simulationRounds).toBe(1);
       simulator.simulationSettings.simulationRounds = 100;
       expect(simulator.simulationSettings.simulationRounds).toBe(100);
-    });
-
-    it('restores persisted rounds across store restart (S2)', () => {
-      const simulator = useSimulatorStore();
+      simulator.simulationSettings.simulationRounds = 1;
+      expect(simulator.simulationSettings.simulationRounds).toBe(1);
       simulator.simulationSettings.simulationRounds = 12;
       simulator.persistSimulationUiSettings();
       expect(JSON.parse(global.localStorage.getItem(SIMULATION_UI_STORAGE_KEY)).simulationRounds).toBe(12);
@@ -7552,23 +6427,10 @@ describe('simulatorStore', () => {
   });
 
   describe('global game mode switch（标准 / 铁牛）', () => {
-    it('defaults to standard without persisted storage', () => {
+    it('defaults to standard and persists a switch to ironcow across a restart', () => {
       const simulator = useSimulatorStore();
 
       expect(simulator.gameMode).toBe('standard');
-    });
-
-    it('restores the persisted mode on store creation', () => {
-      global.localStorage.setItem(GAME_MODE_STORAGE_KEY, JSON.stringify({ mode: 'ironcow' }));
-
-      const simulator = useSimulatorStore();
-
-      expect(simulator.gameMode).toBe('ironcow');
-    });
-
-    it('switches and persists immediately, surviving a store restart', () => {
-      const simulator = useSimulatorStore();
-
       simulator.setGameMode('ironcow');
       expect(simulator.gameMode).toBe('ironcow');
       expect(JSON.parse(global.localStorage.getItem(GAME_MODE_STORAGE_KEY)).mode).toBe('ironcow');

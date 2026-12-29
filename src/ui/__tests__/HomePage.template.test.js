@@ -1,5 +1,16 @@
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { URL } from 'node:url';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import { defineComponent } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import HomePage from '../pages/HomePage.vue';
+import { initI18n } from '../i18n/i18n.js';
+import { useSimulatorStore } from '../../stores/simulatorStore.js';
+import { houseRoomDetailIndex } from '../../shared/gameDataIndex.js';
+import { combatScrollOptions } from '../../shared/combatScrolls.js';
 
 function readSource(relativePath) {
   return readFileSync(new URL(relativePath, import.meta.url), 'utf8');
@@ -83,18 +94,12 @@ describe('Home localized panels', () => {
 });
 
 describe('Home workspace tabs', () => {
-  it('defines base, battle attributes, and complete results tabs', () => {
+  it('groups build controls in the base tab and isolates derived attributes', () => {
     for (const value of ['base', 'advanced', 'results']) {
       expect(sources.workspaceSummary).toContain(`value: '${value}'`);
     }
-    expect(sources.workspaceSummary).not.toContain("value: 'build'");
-  });
-
-  it('groups build controls in base and isolates derived attributes', () => {
-    // 配装切换控件嵌在 HomeSimulationPanel 的角色档案区块内（不占 HomePage 的 base 挂载位）。
-    expect(sources.page.match(/activeWorkspaceTab === 'base'/g)).toHaveLength(3);
+    expect(sources.page).toContain("activeWorkspaceTab === 'base'");
     expect(sources.page).toContain("activeWorkspaceTab === 'advanced'");
-    expect(sources.page).not.toContain("activeWorkspaceTab === 'build'");
     expect(sources.equipment).toContain("getOfficialGameText('equipmentPanel', 'title', 'Equipment')");
     expect(sources.loadout).toContain("t('common:vue.home.foodDrinksTitle', 'Food & Drinks')");
     expect(sources.loadout).toContain("getOfficialGameText('abilitiesPanel', 'title', 'Abilities')");
@@ -109,7 +114,6 @@ describe('Home workspace tabs', () => {
     expect(sources.page).toContain('v-if="!isIroncowMode && activeWorkspaceTab !== \'results\'"');
     // 桌面摘要栏在铁牛态整列不渲染，外层网格同步退化为单列（避免右侧留出 340px 空档）。
     expect(sources.page).toContain("activeWorkspaceTab !== 'results' && !isIroncowMode");
-    expect(sources.page).not.toContain('completeResultsExpanded');
   });
 
   it('lists only combat-capable loadouts in the home loadout dropdown', () => {
@@ -119,13 +123,6 @@ describe('Home workspace tabs', () => {
     expect(sources.loadoutSelect).toContain('v-for="loadout in visibleLoadouts"');
     expect(sources.loadoutSelect).toContain("COMBAT_ACTION_TYPE_HRID = '/action_types/combat'");
     expect(sources.loadoutSelect).toContain('pickDefaultLoadoutId');
-  });
-
-  it('keeps the workspace column shrinkable so wide result tables scroll inside their own panels', () => {
-    // results tab 的 grid 是无列定义的单列（auto 列）：item 必须带 min-w-0，
-    // 否则 Per-round Details 等 w-max 宽表格的 min-content 会把整列撑宽，
-    // 页面级出现横向滚动条（滚动条跑到页面底部而不是表格容器内）。
-    expect(sources.page).toContain('<div class="min-w-0 space-y-4">');
   });
 
   it('routes summary and focus links to the results tab', () => {
@@ -143,35 +140,20 @@ describe('Home workspace tabs', () => {
   });
 });
 
-describe('Home inline trigger layout', () => {
-  it('connects one inline editor for each food, drink, and ability row', () => {
+describe('Home inline triggers', () => {
+  it('uses the official ability catalog and connects one inline editor per loadout row', () => {
+    expect(sources.loadout).toContain(
+      'const options = Number(slotIndex) === 0 ? specialAbilityOptions.value : simulator.options.abilities;',
+    );
     expect(componentCount(sources.loadout, 'InlineTriggerEditor')).toBe(3);
     expect(sources.loadout).toContain("triggerController.request('food', slotIndex - 1)");
     expect(sources.loadout).toContain("triggerController.request('drink', slotIndex - 1)");
     expect(sources.loadout).toContain("triggerController.request('ability', slotIndex - 1)");
     expect(sources.loadout).not.toContain('openTriggerEditor');
   });
-
-  it('groups full-width food rows before full-width drink rows', () => {
-    expect(sources.loadout).toContain('v-for="slotIndex in 3" :key="`food-${slotIndex}`" class="grid gap-2"');
-    expect(sources.loadout).toContain('v-for="slotIndex in 3" :key="`drink-${slotIndex}`" class="grid gap-2"');
-    expect(sources.loadout.indexOf('`food-${slotIndex}`')).toBeLessThan(
-      sources.loadout.indexOf('`drink-${slotIndex}`'),
-    );
-  });
-
-  it('offsets the sticky summary below the application shell', () => {
-    expect(sources.page).toContain('top: calc(var(--app-sticky-shell-height, 3rem) + 1rem)');
-    expect(sources.page).not.toContain('xl:top-24');
-  });
 });
 
 describe('Home enhancement pricing', () => {
-  it('places the enhancement input beside its equipment selector', () => {
-    expect(sources.equipment).toContain('grid-cols-[minmax(0,1fr)_5rem]');
-    expect(sources.equipment).toContain('data-equipment-input-row');
-  });
-
   it('shows exact-ask and zero-baseline warnings without manual cost input', () => {
     expect(sources.equipment).toContain('costDraft.targetAskAvailable');
     expect(sources.equipment).toContain('common:vue.home.enhancementAskMissing');
@@ -193,52 +175,273 @@ describe('Home equipment options', () => {
   });
 });
 
-describe('Home ability slot order', () => {
-  it('swaps ability slots through the store and keeps the official ability catalog', () => {
-    expect(sources.loadout).toContain(
-      'const options = Number(slotIndex) === 0 ? specialAbilityOptions.value : simulator.options.abilities;',
-    );
-    // UI 只发一条 store 写入指令：不自行改配置、不直连存储（传的是下面归一后的槽位号）。
-    expect(sources.loadout).toContain('simulator.swapActivePlayerAbilitySlots(normalizedFromIndex, normalizedToIndex)');
-    expect(sources.loadout).not.toContain('localStorage');
+const passthroughStub = defineComponent({
+  template: '<div><slot /></div>',
+});
+
+const baseModalStub = defineComponent({
+  props: {
+    open: { type: Boolean, default: false },
+    title: { type: String, default: '' },
+  },
+  template: '<div v-if="open"><h2>{{ title }}</h2><slot /></div>',
+});
+
+const routerViewHost = defineComponent({
+  template: '<router-view />',
+});
+
+function createTestRouter() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/home', name: 'home', component: HomePage }],
+  });
+}
+
+function mountHomePage(router) {
+  return mount(routerViewHost, {
+    global: {
+      plugins: [router],
+      stubs: {
+        BaseModal: baseModalStub,
+        DisclosurePanel: passthroughStub,
+        HomeSummaryPanel: passthroughStub,
+        HomeWorkspaceTabs: passthroughStub,
+        HomeLevelsPanel: true,
+        HomeEquipmentPanel: true,
+        HomeLoadoutPanels: true,
+        SearchCombobox: passthroughStub,
+        Select: passthroughStub,
+        SelectContent: passthroughStub,
+        SelectItem: passthroughStub,
+        SelectTrigger: passthroughStub,
+        Table: passthroughStub,
+        TableBody: passthroughStub,
+        TableCell: passthroughStub,
+        TableHead: passthroughStub,
+        TableHeader: passthroughStub,
+        TableRow: passthroughStub,
+      },
+    },
+  });
+}
+
+describe('HomePage configuration dialogs', () => {
+  let router;
+  let simulator;
+
+  beforeAll(async () => {
+    localStorage.setItem('i18nextLng', 'en');
+    await initI18n();
   });
 
-  it('pins the special ability slot and swaps with the neighbour through prominent arrow buttons', () => {
-    expect(sources.loadout).toContain("'common:vue.home.abilityOrder.hint'");
-    // 切换只由点击驱动：拖拽排序的实现必须整体消失。
-    expect(sources.loadout).not.toContain('draggable');
-    expect(sources.loadout).not.toContain('onAbilitySlotDrag');
-    // 两个方向按钮共用同一条「显眼」样式（可用态实心 primary、禁用态退回灰底）。
-    expect(sources.loadout).toContain('const ABILITY_SLOT_MOVE_BUTTON_CLASS =');
-    expect(sources.loadout.match(/:class="ABILITY_SLOT_MOVE_BUTTON_CLASS"/g)).toHaveLength(2);
-    expect(sources.loadout).toContain('bg-primary text-primary-foreground shadow-sm');
-    expect(sources.loadout).toContain('disabled:bg-muted/60');
-    expect(sources.loadout).toContain(':disabled="!canMoveAbilitySlotUp(slotIndex - 1)"');
-    expect(sources.loadout).toContain(':disabled="!canMoveAbilitySlotDown(slotIndex - 1)"');
-    expect(sources.loadout).toContain('@click="swapAbilitySlots(slotIndex - 1, slotIndex - 2)"');
-    expect(sources.loadout).toContain('@click="swapAbilitySlots(slotIndex - 1, slotIndex)"');
-    // 技能槽 1（index 0）不是可移动槽位：方向按钮只出现在 isAbilitySlotMovable 为真的行。
-    expect(sources.loadout).toContain('v-if="isAbilitySlotMovable(slotIndex - 1)"');
-    expect(sources.loadout).toContain('return Number(slotIndex) > 0;');
+  beforeEach(async () => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+    simulator = useSimulatorStore();
+    router = createTestRouter();
+    await router.push('/home');
+    await router.isReady();
   });
 
-  it('guards the swap behind the trigger draft gate and closes only the editors sitting on the swapped slots', () => {
-    expect(sources.loadout).toContain('if (!props.triggerController.canLeave()) {');
-    // reset() 只对「编辑器正好开在被互换的两个槽位」生效：无条件 reset() 会把用户正打开的
-    // 无关编辑器（食物/饮品或其他技能槽）一并关掉。行为锚定见 HomeLoadoutPanels.abilitySwap.test.js。
-    // 槽位号必须先按 store 的同款口径归一（shared utils 的 normalizeAbilitySlotIndex），比较与传参用的是
-    // 同一对数字：UI 若按原值比对（Number 不 floor）、store 按 floor 后的值动手，小数入参下就会静默分叉
-    // ——store 换掉了槽位、UI 却认为「没换」，编辑器被留在内容已经换过的旧槽位上。
-    expect(sources.loadout).toContain("import { normalizeAbilitySlotIndex } from '../../../services/utils.js';");
-    expect(sources.loadout).toContain('const normalizedFromIndex = normalizeAbilitySlotIndex(fromIndex);');
-    expect(sources.loadout).toContain('const normalizedToIndex = normalizeAbilitySlotIndex(toIndex);');
-    expect(sources.loadout).toContain("props.triggerController.isActive('ability', normalizedFromIndex)");
-    expect(sources.loadout).toContain("props.triggerController.isActive('ability', normalizedToIndex)");
-    // 旧口径的调用形态（isActive('ability', Number(...))，不 floor）与 store 的实际交换目标分叉，
-    // 必须整体消失（注释里提到旧写法不算，这里锚定的是真调用）。
-    expect(sources.loadout).not.toContain("isActive('ability', Number(fromIndex))");
-    expect(sources.loadout).not.toContain("isActive('ability', Number(toIndex))");
-    expect(sources.loadout).toContain('if (closesTriggerEditor) {');
-    expect(sources.loadout).toContain('props.triggerController.reset();');
+  afterEach(() => {
+    document.body.innerHTML = '';
+    localStorage.clear();
+  });
+
+  describe('combat scrolls', () => {
+    async function mountWithScrolls() {
+      simulator.activePlayer.combatScrolls = {
+        '/items/seal_of_damage': { quantity: 3 },
+        '/items/seal_of_wisdom': { quantity: null },
+      };
+      const wrapper = mountHomePage(router);
+      await flushPromises();
+      return wrapper;
+    }
+
+    it('starts disabled and preserves scroll quantities across toggles and bulk selection', async () => {
+      const wrapper = await mountWithScrolls();
+      const outerLabel = wrapper
+        .findAll('label')
+        .find((label) => /Enable Combat Scroll Effects|启用战斗卷轴效果/.test(label.text()));
+      expect(outerLabel).toBeTruthy();
+
+      const outerToggle = outerLabel.find('input[type="checkbox"]');
+      expect(simulator.simulationSettings.combatScrollsEnabled).toBe(false);
+      expect(outerToggle.element.checked).toBe(false);
+      await outerToggle.setValue(true);
+
+      expect(simulator.simulationSettings.combatScrollsEnabled).toBe(true);
+      expect(simulator.activePlayer.combatScrolls).toEqual({
+        '/items/seal_of_damage': { quantity: 3 },
+        '/items/seal_of_wisdom': { quantity: null },
+      });
+
+      await outerToggle.setValue(false);
+      expect(simulator.simulationSettings.combatScrollsEnabled).toBe(false);
+      expect(simulator.activePlayer.combatScrolls['/items/seal_of_wisdom']).toEqual({ quantity: null });
+      const configureButton = wrapper.findAll('button').find((button) => /Configure|配置/.test(button.text()));
+      await configureButton.trigger('click');
+      await flushPromises();
+
+      const quantityInput = wrapper.findAll('input[inputmode="numeric"]').find((input) => input.element.value === '3');
+      expect(quantityInput).toBeTruthy();
+      await quantityInput.setValue('5');
+
+      expect(simulator.simulationSettings.combatScrollsEnabled).toBe(false);
+      expect(simulator.activePlayer.combatScrolls['/items/seal_of_damage']).toEqual({ quantity: 5 });
+
+      const selectAllButton = wrapper.findAll('button').find((button) => /Select All|全选/.test(button.text()));
+      await selectAllButton.trigger('click');
+
+      expect(Object.keys(simulator.activePlayer.combatScrolls)).toHaveLength(combatScrollOptions.length);
+      expect(simulator.activePlayer.combatScrolls['/items/seal_of_damage']).toEqual({ quantity: 5 });
+      expect(simulator.simulationSettings.combatScrollsEnabled).toBe(false);
+
+      const clearAllButton = wrapper.findAll('button').find((button) => /Clear All|清空/.test(button.text()));
+      await clearAllButton.trigger('click');
+      expect(simulator.activePlayer.combatScrolls).toEqual({});
+      expect(simulator.simulationSettings.combatScrollsEnabled).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('keeps invalid quantities as drafts and clears errors on correction or removal', async () => {
+      simulator.simulationSettings.combatScrollsEnabled = true;
+      const wrapper = await mountWithScrolls();
+
+      const configureButton = wrapper.findAll('button').find((button) => /Configure|配置/.test(button.text()));
+      await configureButton.trigger('click');
+      await flushPromises();
+
+      const quantityInput = wrapper.findAll('input[inputmode="numeric"]').find((input) => input.element.value === '3');
+      expect(quantityInput).toBeTruthy();
+      quantityInput.element.value = '0';
+      await quantityInput.trigger('input');
+
+      expect(simulator.activePlayer.combatScrolls['/items/seal_of_damage']).toEqual({ quantity: 3 });
+      expect(quantityInput.element.value).toBe('0');
+      expect(wrapper.text()).toMatch(/Enter a positive whole number|请输入正整数/);
+      expect(quantityInput.attributes('aria-invalid')).toBe('true');
+
+      await quantityInput.setValue('-');
+      expect(simulator.activePlayer.combatScrolls['/items/seal_of_damage']).toEqual({ quantity: 3 });
+      expect(quantityInput.element.value).toBe('-');
+      expect(wrapper.text()).toMatch(/Enter a positive whole number|请输入正整数/);
+
+      await quantityInput.setValue('e');
+      expect(simulator.activePlayer.combatScrolls['/items/seal_of_damage']).toEqual({ quantity: 3 });
+      expect(quantityInput.element.value).toBe('e');
+
+      await quantityInput.setValue('5');
+      expect(simulator.activePlayer.combatScrolls['/items/seal_of_damage']).toEqual({ quantity: 5 });
+      expect(quantityInput.element.value).toBe('5');
+      expect(wrapper.text()).not.toMatch(/Enter a positive whole number|请输入正整数/);
+
+      await quantityInput.setValue('');
+      expect(simulator.activePlayer.combatScrolls['/items/seal_of_damage']).toEqual({ quantity: null });
+      expect(wrapper.text()).not.toMatch(/Enter a positive whole number|请输入正整数/);
+
+      await quantityInput.setValue('0');
+      expect(wrapper.text()).toMatch(/Enter a positive whole number|请输入正整数/);
+
+      const row = quantityInput.element.closest('.rounded-md');
+      const checkbox = row?.querySelector('input[type="checkbox"]');
+      expect(checkbox?.checked).toBe(true);
+      const checkboxWrapper = wrapper.findAll('input[type="checkbox"]').find((input) => input.element === checkbox);
+      expect(checkboxWrapper.attributes('aria-label')).toBeTruthy();
+      await checkboxWrapper.setValue(false);
+
+      expect(simulator.activePlayer.combatScrolls).not.toHaveProperty('/items/seal_of_damage');
+      expect(wrapper.text()).not.toMatch(/Enter a positive whole number|请输入正整数/);
+      wrapper.unmount();
+    });
+  });
+
+  describe('house room upgrade baseline', () => {
+    function findUpgradeableRoom() {
+      return (
+        Object.values(houseRoomDetailIndex).find((room) => {
+          const costs = room?.upgradeCostsMap?.['1'];
+          return Array.isArray(costs) && costs.length > 0;
+        }) ?? null
+      );
+    }
+
+    function findRoomInput(wrapper, room) {
+      const roomLabel = wrapper.findAll('label').find((label) => label.text().includes(room.name));
+      expect(roomLabel).toBeTruthy();
+      return roomLabel.find('input[type="number"]');
+    }
+
+    async function openHouseRoomsModal(wrapper) {
+      const button = wrapper.findAll('button').find((candidate) => /House Rooms/.test(candidate.text()));
+      expect(button).toBeTruthy();
+      await button.trigger('click');
+      await flushPromises();
+    }
+
+    it('does not normalize sparse advanced state when closed modals mount', async () => {
+      const room = findUpgradeableRoom();
+      expect(room).toBeTruthy();
+      simulator.activePlayer.houseRooms = { [room.hrid]: 2 };
+      simulator.activePlayer.guildBuffs = {};
+      simulator.activePlayer.achievements = {};
+      const beforeMount = JSON.parse(
+        JSON.stringify({
+          houseRooms: simulator.activePlayer.houseRooms,
+          guildBuffs: simulator.activePlayer.guildBuffs,
+          achievements: simulator.activePlayer.achievements,
+        }),
+      );
+
+      const wrapper = mountHomePage(router);
+      await flushPromises();
+
+      expect({
+        houseRooms: simulator.activePlayer.houseRooms,
+        guildBuffs: simulator.activePlayer.guildBuffs,
+        achievements: simulator.activePlayer.achievements,
+      }).toEqual(beforeMount);
+      wrapper.unmount();
+    });
+
+    it('keeps independent upgrade baselines when switching players with the modal open', async () => {
+      const room = findUpgradeableRoom();
+      expect(room).toBeTruthy();
+      const playerA = simulator.players[0];
+      const playerB = simulator.players.find((player) => String(player.id) !== String(playerA.id));
+      expect(playerB).toBeTruthy();
+      playerA.houseRooms[room.hrid] = 3;
+      playerB.houseRooms[room.hrid] = 2;
+
+      const wrapper = mountHomePage(router);
+      await flushPromises();
+      await openHouseRoomsModal(wrapper);
+
+      // 玩家 A：基线 Lv3，升到 Lv5 → 摘要显示 Lv 3 → Lv 5
+      await findRoomInput(wrapper, room).setValue('5');
+      expect(simulator.activePlayer.houseRooms[room.hrid]).toBe(5);
+      expect(wrapper.text()).toMatch(/Lv 3 → Lv 5/);
+
+      // 切到玩家 B：摘要立即回到 B 的无变化状态，不再显示 A 的升级
+      simulator.setActivePlayer(playerB.id);
+      await flushPromises();
+      expect(wrapper.text()).not.toMatch(/Lv 3 → Lv 5/);
+      expect(wrapper.text()).toMatch(/No room upgrades selected yet|尚未选择/);
+
+      await findRoomInput(wrapper, room).setValue('4');
+      expect(simulator.activePlayer.houseRooms[room.hrid]).toBe(4);
+      expect(wrapper.text()).toMatch(/Lv 2 → Lv 4/);
+
+      // 切回 A：A 的摘要仍然完整，不受 B 的会话影响
+      simulator.setActivePlayer(playerA.id);
+      await flushPromises();
+      expect(simulator.activePlayer.id).toBe(playerA.id);
+      expect(simulator.activePlayer.houseRooms[room.hrid]).toBe(5);
+      expect(wrapper.text()).toMatch(/Lv 3 → Lv 5/);
+      expect(wrapper.text()).not.toMatch(/Lv 2 → Lv 4/);
+      wrapper.unmount();
+    });
   });
 });

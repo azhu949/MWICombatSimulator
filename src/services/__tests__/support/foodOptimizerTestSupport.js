@@ -2,14 +2,18 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { expect, vi } from 'vitest';
 import { createEmptyPlayerConfig } from '../../../shared/playerConfig.js';
-import Player from '../../../combatsimulator/player.js';
-import Zone from '../../../combatsimulator/zone.js';
 import { dungeonOptions, labyrinthOptions } from '../../../shared/gameDataIndex.js';
-import { buildSimulationExtraBuffs } from '../../../shared/simulationExtraBuffs.js';
 import { buildPlayersForSimulation } from '../../playerMapper.js';
-import { buildFoodCandidate, computeFoodCostPerHour, getFoodOptimizerItems } from '../../foodOptimizerDomain.js';
-import { getFoodOptimizerResources } from '../../foodOptimizerSimulation.js';
+import {
+  buildFoodCandidate,
+  generateFoodOptimizerCompositionCandidates,
+  getFoodOptimizerItems,
+} from '../../foodOptimizerDomain.js';
+import { materializeFoodOptimizerOutcome } from '../../foodOptimizerPruning.js';
+import { createFoodOptimizerSearch } from '../../foodOptimizerSearch.js';
+import { createFoodOptimizerEvaluator, getFoodOptimizerResources } from '../../foodOptimizerSimulation.js';
 import { loadWasmEngine } from '../../wasmEngineLoader.js';
 import { setWasmProductionEngineForTests } from '../../wasmProductionSimulation.js';
 
@@ -131,4 +135,67 @@ export function physicalFoodOptimizerResult(result) {
       }),
     ),
   };
+}
+
+export const rankedPhysical = (results) =>
+  results.map((result) => ({ signature: result.signature, result: physicalFoodOptimizerResult(result) }));
+
+export async function runSerialFoodSearch(fixture, searchMode) {
+  const request = { ...fixture.request };
+  if (searchMode !== undefined) request.searchMode = searchMode;
+  const covered = new Map();
+  const duplicates = [];
+  const sentCutoffs = [];
+  const progressValues = [];
+  const accept = (candidate, result) => {
+    if (covered.has(candidate.signature)) duplicates.push(candidate.signature);
+    covered.set(candidate.signature, result);
+  };
+  let evaluate;
+  const client = {
+    stop: vi.fn(),
+    async call(message, progress) {
+      if (message.type === 'init') {
+        evaluate = createFoodOptimizerEvaluator(message.request, {
+          collectThresholds: message.collectThresholds,
+          sharedRounds: message.sharedRounds,
+          items: message.items,
+        });
+        return;
+      }
+      if (message.candidate) sentCutoffs.push(message.costCutoff);
+      return evaluate(message.candidate, message.deathBudget, progress, message.reusableSamples, message.costCutoff);
+    },
+  };
+  // workerLimit 1 保持 oracle 对照串行（覆盖率记账免于并发竞态）；轮次种子本身
+  // 确定，真 worker 池的并发分发由 pool 相关测试覆盖。
+  const report = await createFoodOptimizerSearch({
+    ...fixture,
+    request,
+    workerLimit: 1,
+    workerFactory: () => client,
+    onUpdate(_, progress) {
+      progressValues.push(progress.progress);
+    },
+    onCoverage(coverage) {
+      if (coverage.candidate) accept(coverage.candidate, coverage.result);
+      else
+        for (const candidate of generateFoodOptimizerCompositionCandidates(coverage.items)) {
+          if (candidate.signature === coverage.excludedSignature) continue;
+          accept(candidate, materializeFoodOptimizerOutcome(coverage.evidence, candidate));
+        }
+    },
+  }).done;
+  expect(report.status, report.error).toBe('completed');
+  expect(report.complete).toBe(true);
+  expect(duplicates).toEqual([]);
+  expect(client.stop).toHaveBeenCalled();
+  expect(progressValues.at(-1)).toBe(1);
+  expect(progressValues.every((value, index) => index === 0 || value >= progressValues[index - 1])).toBe(true);
+  expect(report.request.searchMode).toBe(searchMode ?? 'complete');
+  if (report.request.searchMode === 'complete') {
+    expect(report.stats.prunedCandidates).toBe(0);
+    expect(sentCutoffs.every((cutoff) => cutoff == null || cutoff === Infinity)).toBe(true);
+  }
+  return { report, covered, sentCutoffs };
 }

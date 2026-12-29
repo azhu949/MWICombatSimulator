@@ -1150,30 +1150,53 @@ describe('工匠茶精炼折扣（对齐 MWITools projectAction 的 lessResource
     ).toBeLessThanOrEqual(1);
   });
 
-  it('resolveCraftingTeaLessResource：无工匠茶返回 0', () => {
-    const player = createEmptyPlayerConfig(1);
-    player.equipment.pouch = { itemHrid: '/items/guzzling_pouch', enhancementLevel: 7 };
-    expect(resolveCraftingTeaLessResource(player)).toBe(0);
-  });
+  it('covers crafting tea discount input shapes', () => {
+    const cases = [
+      {
+        buildPlayer: () => {
+          const player = createEmptyPlayerConfig(1);
+          player.equipment.pouch = { itemHrid: '/items/guzzling_pouch', enhancementLevel: 7 };
+          return player;
+        },
+        expected: 0,
+      },
+      {
+        buildPlayer: () => {
+          const player = createEmptyPlayerConfig(1);
+          player.craftingTeaSlots = { '/action_types/tailoring': ['/items/artisan_tea'] };
+          return player;
+        },
+        expected: 0.1,
+      },
+      {
+        buildPlayer: () => {
+          const player = createEmptyPlayerConfig(1);
+          player.equipment.pouch = { itemHrid: '/items/gluttonous_pouch', enhancementLevel: 7 };
+          player.craftingTeaSlots = { '/action_types/tailoring': ['/items/artisan_tea'] };
+          return player;
+        },
+        expected: 0.1,
+      },
+      {
+        buildPlayer: () => {
+          const player = createEmptyPlayerConfig(1);
+          player.equipment.pouch = { itemHrid: '/items/guzzling_pouch', enhancementLevel: 7 };
+          player.craftingTeaSlots = { '/action_types/tailoring': ['/items/artisan_tea'] };
+          return player;
+        },
+        expected: 0.1100364,
+        precision: 4,
+      },
+    ];
 
-  it('resolveCraftingTeaLessResource：工匠茶 + pouch 槽为空不加浓（0.1）', () => {
-    const player = createEmptyPlayerConfig(1);
-    player.craftingTeaSlots = { '/action_types/tailoring': ['/items/artisan_tea'] };
-    expect(resolveCraftingTeaLessResource(player)).toBe(0.1);
-  });
-
-  it('resolveCraftingTeaLessResource：工匠茶 + 非暴饮之囊（gluttonous_pouch +7）不加浓（0.1）', () => {
-    const player = createEmptyPlayerConfig(1);
-    player.equipment.pouch = { itemHrid: '/items/gluttonous_pouch', enhancementLevel: 7 };
-    player.craftingTeaSlots = { '/action_types/tailoring': ['/items/artisan_tea'] };
-    expect(resolveCraftingTeaLessResource(player)).toBe(0.1);
-  });
-
-  it('resolveCraftingTeaLessResource：暴饮之囊 +7 加浓对齐 MWITools 口径（≈0.1100364）', () => {
-    const player = createEmptyPlayerConfig(1);
-    player.equipment.pouch = { itemHrid: '/items/guzzling_pouch', enhancementLevel: 7 };
-    player.craftingTeaSlots = { '/action_types/tailoring': ['/items/artisan_tea'] };
-    expect(resolveCraftingTeaLessResource(player)).toBeCloseTo(0.1100364, 4);
+    for (const { buildPlayer, expected, precision } of cases) {
+      const actual = resolveCraftingTeaLessResource(buildPlayer());
+      if (precision) {
+        expect(actual).toBeCloseTo(expected, precision);
+      } else {
+        expect(actual).toBe(expected);
+      }
+    }
   });
 
   it('computePlayerAssetScore：craftingTeaSlots 工匠茶 + 暴饮之囊 +7 传导折扣', () => {

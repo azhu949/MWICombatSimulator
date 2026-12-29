@@ -67,7 +67,7 @@ function markDirty(target = controller, index = 0) {
   target.updateDirty('food', index, true);
 }
 
-function mountModal(blockPlayerConfigReplacement) {
+function mountModal(blockPlayerConfigReplacement = () => false) {
   return mount(HomeImportExportModal, {
     props: { open: true, blockPlayerConfigReplacement },
     global: {
@@ -80,6 +80,26 @@ function mountModal(blockPlayerConfigReplacement) {
       },
     },
   });
+}
+
+async function runSoloImport(wrapper, importResult) {
+  const simulator = useSimulatorStore();
+  vi.spyOn(simulator, 'importSoloConfig').mockReturnValue(importResult);
+  await wrapper.findAll('textarea')[1].setValue('{}');
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === 'Import To Player')
+    .trigger('click');
+}
+
+async function runGroupImport(wrapper, importResult) {
+  const simulator = useSimulatorStore();
+  vi.spyOn(simulator, 'importGroupConfig').mockReturnValue(importResult);
+  await wrapper.findAll('textarea')[0].setValue('{}');
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === 'Import Group')
+    .trigger('click');
 }
 
 async function mountHomePage() {
@@ -129,24 +149,7 @@ function dispatchTampermonkeyImport(requestId, importTarget = 'player') {
 }
 
 describe('Home trigger replacement guard', () => {
-  it('restores the previous player when a dirty draft attempts to switch players', async () => {
-    const wrapper = mountHarness();
-    const simulator = useSimulatorStore();
-    const previousPlayerId = simulator.activePlayerId;
-    const nextPlayerId = simulator.players.find((player) => String(player.id) !== String(previousPlayerId)).id;
-    markDirty();
-
-    simulator.setActivePlayer(nextPlayerId);
-    await flushPromises();
-
-    expect(String(simulator.activePlayerId)).toBe(String(previousPlayerId));
-    expect(controller.isActive('food', 0)).toBe(true);
-    expect(controller.canLeave()).toBe(false);
-    expect(controller.blockedMessage.value).toContain('Save or cancel');
-    wrapper.unmount();
-  });
-
-  it('keeps blocking on rapid consecutive switches while the draft is dirty', async () => {
+  it('restores the draft owner after single and rapid consecutive player switches', async () => {
     const wrapper = mountHarness();
     const simulator = useSimulatorStore();
     const firstPlayerId = simulator.activePlayerId;
@@ -155,22 +158,27 @@ describe('Home trigger replacement guard', () => {
       .map((player) => player.id);
     markDirty();
 
+    function expectSwitchBlocked() {
+      expect(String(simulator.activePlayerId)).toBe(String(firstPlayerId));
+      expect(controller.isActive('food', 0)).toBe(true);
+      expect(controller.canLeave()).toBe(false);
+      expect(controller.blockedMessage.value).toContain('Save or cancel');
+    }
+
+    simulator.setActivePlayer(otherPlayerIds[0]);
+    await flushPromises();
+    expectSwitchBlocked();
+
     // 同一同步栈内连续两次切换（批处理路径）：最终仍回滚到原 player 且草稿保留。
     simulator.setActivePlayer(otherPlayerIds[0]);
     simulator.setActivePlayer(otherPlayerIds[1]);
     await flushPromises();
-    expect(String(simulator.activePlayerId)).toBe(String(firstPlayerId));
-    expect(controller.isActive('food', 0)).toBe(true);
-    expect(controller.canLeave()).toBe(false);
-    expect(controller.blockedMessage.value).toContain('Save or cancel');
+    expectSwitchBlocked();
 
     // 回显完成后再次切换（用户快速连点路径）：守卫依旧生效。
     simulator.setActivePlayer(otherPlayerIds[0]);
     await flushPromises();
-    expect(String(simulator.activePlayerId)).toBe(String(firstPlayerId));
-    expect(controller.isActive('food', 0)).toBe(true);
-    expect(controller.canLeave()).toBe(false);
-    expect(controller.blockedMessage.value).toContain('Save or cancel');
+    expectSwitchBlocked();
     wrapper.unmount();
   });
 
@@ -211,17 +219,7 @@ describe('Home trigger replacement guard', () => {
     wrapper.unmount();
   });
 
-  it('blocks navigation until the current draft is saved or cancelled', () => {
-    const wrapper = mountHarness();
-    markDirty();
-
-    expect(controller.canLeave()).toBe(false);
-    controller.cancel();
-    expect(controller.canLeave()).toBe(true);
-    wrapper.unmount();
-  });
-
-  it('ignores draft updates when no trigger editor is active', () => {
+  it('ignores inactive updates, blocks navigation when dirty and resets the editor on cancel', () => {
     const wrapper = mountHarness();
 
     controller.updateDraft([{ type: 'always' }]);
@@ -230,12 +228,9 @@ describe('Home trigger replacement guard', () => {
     expect(controller.activeDraft.value).toEqual([]);
     expect(isReadonly(controller.activeDraft.value)).toBe(true);
     expect(controller.canLeave()).toBe(true);
-    wrapper.unmount();
-  });
 
-  it('cancels by resetting the complete editor state', () => {
-    const wrapper = mountHarness();
     markDirty(controller, 1);
+    expect(controller.canLeave()).toBe(false);
     controller.blockPlayerConfigReplacement();
 
     expect(controller.isActive('food', 1)).toBe(true);
@@ -251,21 +246,7 @@ describe('Home trigger replacement guard', () => {
     wrapper.unmount();
   });
 
-  it('does not call snapshot restore while a trigger draft is dirty', () => {
-    const wrapper = mountHarness();
-    const simulator = useSimulatorStore();
-    const loadSnapshot = vi.spyOn(simulator, 'loadPlayerDataSnapshot');
-    markDirty();
-
-    snapshots.load();
-
-    expect(loadSnapshot).not.toHaveBeenCalled();
-    expect(snapshots.status.value.tone).toBe('warning');
-    expect(controller.blockedMessage.value).toContain('Save or cancel');
-    wrapper.unmount();
-  });
-
-  it('restores a snapshot when no trigger draft blocks replacement', async () => {
+  it('blocks snapshot restore until the dirty trigger draft is cancelled', async () => {
     const wrapper = mountHarness();
     const simulator = useSimulatorStore();
     const loadSnapshot = vi.spyOn(simulator, 'loadPlayerDataSnapshot').mockReturnValue({
@@ -273,7 +254,15 @@ describe('Home trigger replacement guard', () => {
       savedAt: 0,
       messageKey: 'common:settingsPage.playerLoadSuccess',
     });
+    markDirty();
 
+    await snapshots.load();
+
+    expect(loadSnapshot).not.toHaveBeenCalled();
+    expect(snapshots.status.value.tone).toBe('warning');
+    expect(controller.blockedMessage.value).toContain('Save or cancel');
+
+    controller.cancel();
     await snapshots.load();
 
     expect(loadSnapshot).toHaveBeenCalledOnce();
@@ -315,39 +304,23 @@ describe('Home trigger replacement guard', () => {
   ];
 
   it.each(importCases)(
-    'blocks $kind import when the guard reports a dirty draft',
-    async ({ buttonLabel, importMethod }) => {
-      const blockPlayerConfigReplacement = vi.fn(() => true);
-      const wrapper = mountModal(blockPlayerConfigReplacement);
-      const simulator = useSimulatorStore();
-      const importSpy = vi.spyOn(simulator, importMethod);
-      const importButton = wrapper.findAll('button').find((button) => button.text() === buttonLabel);
-
-      await importButton.trigger('click');
-
-      expect(blockPlayerConfigReplacement).toHaveBeenCalledOnce();
-      expect(importSpy).not.toHaveBeenCalled();
-      expect(wrapper.text()).toContain('Save or cancel');
-      wrapper.unmount();
-    },
-  );
-
-  it.each(importCases)(
-    'runs $kind import when the guard passes',
+    'blocks $kind import while dirty and imports the payload when the guard clears',
     async ({ buttonLabel, textareaIndex, importMethod, successText }) => {
       const payload = '{"payload":true}';
-      const blockPlayerConfigReplacement = vi.fn(() => false);
+      const blockPlayerConfigReplacement = vi.fn(() => false).mockReturnValueOnce(true);
       const wrapper = mountModal(blockPlayerConfigReplacement);
       const simulator = useSimulatorStore();
       const importSpy = vi.spyOn(simulator, importMethod).mockReturnValue({ detectedFormat: 'modern' });
+      const importButton = wrapper.findAll('button').find((button) => button.text() === buttonLabel);
+
+      await importButton.trigger('click');
+      expect(blockPlayerConfigReplacement).toHaveBeenCalledOnce();
+      expect(importSpy).not.toHaveBeenCalled();
+      expect(wrapper.text()).toContain('Save or cancel');
 
       await wrapper.findAll('textarea')[textareaIndex].setValue(payload);
-      await wrapper
-        .findAll('button')
-        .find((button) => button.text() === buttonLabel)
-        .trigger('click');
-
-      expect(blockPlayerConfigReplacement).toHaveBeenCalledOnce();
+      await importButton.trigger('click');
+      expect(blockPlayerConfigReplacement).toHaveBeenCalledTimes(2);
       expect(importSpy).toHaveBeenCalledOnce();
       if (importMethod === 'importSoloConfig') {
         expect(importSpy).toHaveBeenCalledWith(payload, String(simulator.activePlayerId));
@@ -355,6 +328,15 @@ describe('Home trigger replacement guard', () => {
         expect(importSpy).toHaveBeenCalledWith(payload);
       }
       expect(wrapper.text()).toContain(successText);
+
+      if (importMethod === 'importGroupConfig') {
+        importSpy.mockImplementationOnce(() => {
+          throw new Error('boom');
+        });
+        await wrapper.findAll('textarea')[textareaIndex].setValue('{}');
+        await importButton.trigger('click');
+        expect(wrapper.text()).toContain('Group import failed');
+      }
       wrapper.unmount();
     },
   );
@@ -377,16 +359,14 @@ describe('Home trigger replacement guard', () => {
   ];
 
   it.each(exportCases)(
-    'writes the $kind export into its textarea and shows success',
+    'writes the $kind export, warns on a stale score and preserves the draft on failure',
     async ({ buttonLabel, textareaIndex, exportMethod, exportedText }) => {
       const wrapper = mountModal(vi.fn(() => false));
       const simulator = useSimulatorStore();
       const exportSpy = vi.spyOn(simulator, exportMethod).mockReturnValue(exportedText);
 
-      await wrapper
-        .findAll('button')
-        .find((button) => button.text() === buttonLabel)
-        .trigger('click');
+      const exportButton = wrapper.findAll('button').find((button) => button.text() === buttonLabel);
+      await exportButton.trigger('click');
 
       if (exportMethod === 'exportSoloConfig') {
         expect(exportSpy).toHaveBeenCalledWith(String(simulator.activePlayerId));
@@ -395,125 +375,180 @@ describe('Home trigger replacement guard', () => {
       }
       expect(wrapper.findAll('textarea')[textareaIndex].element.value).toBe(exportedText);
       expect(wrapper.text()).toMatch(/exported in modern format/i);
-      wrapper.unmount();
-    },
-  );
 
-  it.each(exportCases)(
-    'keeps the $kind textarea unchanged and shows failure when the export rejects',
-    async ({ buttonLabel, textareaIndex, exportMethod }) => {
-      const wrapper = mountModal(vi.fn(() => false));
-      const simulator = useSimulatorStore();
+      // 刷新失败只改变提示，再次导出仍应覆盖输入框。
+      await wrapper.findAll('textarea')[textareaIndex].setValue('');
+      simulator.runtime.assetScoreRefreshFailedOnExport = true;
+      await exportButton.trigger('click');
+      expect(exportSpy).toHaveBeenCalledTimes(2);
+      expect(wrapper.findAll('textarea')[textareaIndex].element.value).toBe(exportedText);
+      expect(wrapper.text()).toContain('Gear Score snapshot was not refreshed');
+
       const existingText = '{"existing":true}';
-      vi.spyOn(simulator, exportMethod).mockRejectedValue(new Error('chunk load failed'));
-
+      exportSpy.mockRejectedValueOnce(new Error('chunk load failed'));
       await wrapper.findAll('textarea')[textareaIndex].setValue(existingText);
-      await wrapper
-        .findAll('button')
-        .find((button) => button.text() === buttonLabel)
-        .trigger('click');
-
+      await exportButton.trigger('click');
       expect(wrapper.text()).toContain('export failed: chunk load failed');
       expect(wrapper.findAll('textarea')[textareaIndex].element.value).toBe(existingText);
       wrapper.unmount();
     },
   );
 
-  // 备忘录 0364491149911703552：导出前资产分刷新失败不阻断导出，反馈降级为 warning
-  //（「已导出但资产分未刷新」），不再显示普通 success 文案。
-  it.each(exportCases)(
-    'shows a warning when the exported asset score was not refreshed',
-    async ({ buttonLabel, textareaIndex, exportMethod, exportedText }) => {
-      const wrapper = mountModal(vi.fn(() => false));
-      const simulator = useSimulatorStore();
-      vi.spyOn(simulator, exportMethod).mockReturnValue(exportedText);
-      simulator.runtime.assetScoreRefreshFailedOnExport = true;
-
-      await wrapper
-        .findAll('button')
-        .find((button) => button.text() === buttonLabel)
-        .trigger('click');
-
-      expect(wrapper.findAll('textarea')[textareaIndex].element.value).toBe(exportedText);
-      expect(wrapper.text()).toContain('Gear Score snapshot was not refreshed');
-      wrapper.unmount();
-    },
-  );
-
-  it('blocks a Tampermonkey import while a trigger draft is dirty', async () => {
-    const wrapper = await mountHomePage();
-    const simulator = useSimulatorStore();
-    const importSpy = vi.spyOn(simulator, 'importSoloConfig');
-    const postMessageSpy = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
-    markDirty(homePageTriggerController);
-
-    dispatchTampermonkeyImport('dirty-request');
-    await flushPromises();
-
-    expect(importSpy).not.toHaveBeenCalled();
-    expect(postMessageSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        requestId: 'dirty-request',
-        ok: false,
-        message: expect.stringContaining('Save or cancel'),
-      }),
-      window.location.origin,
-    );
-    postMessageSpy.mockRestore();
-    wrapper.unmount();
-  });
-
-  it('runs a Tampermonkey import when no trigger draft blocks replacement', async () => {
+  it('ignores unrelated Tampermonkey imports and accepts player imports only after cancellation', async () => {
     const wrapper = await mountHomePage();
     const simulator = useSimulatorStore();
     const importSpy = vi.spyOn(simulator, 'importSoloConfig').mockReturnValue({ detectedFormat: 'main-site' });
     const postMessageSpy = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    try {
+      dispatchTampermonkeyImport('enhancement-request', 'enhancement');
+      await flushPromises();
+      expect(importSpy).not.toHaveBeenCalled();
+      expect(postMessageSpy).not.toHaveBeenCalled();
 
-    dispatchTampermonkeyImport('clean-request');
-    await flushPromises();
+      markDirty(homePageTriggerController);
+      dispatchTampermonkeyImport('dirty-request');
+      await flushPromises();
 
-    expect(importSpy).toHaveBeenCalledWith(JSON.stringify({ imported: true }), String(simulator.activePlayerId));
-    expect(postMessageSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        requestId: 'clean-request',
-        ok: true,
-        detectedFormat: 'main-site',
-      }),
-      window.location.origin,
-    );
-    postMessageSpy.mockRestore();
-    wrapper.unmount();
+      expect(importSpy).not.toHaveBeenCalled();
+      expect(postMessageSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requestId: 'dirty-request',
+          ok: false,
+          message: expect.stringContaining('Save or cancel'),
+        }),
+        window.location.origin,
+      );
+
+      homePageTriggerController.cancel();
+      dispatchTampermonkeyImport('clean-request');
+      await flushPromises();
+
+      expect(importSpy).toHaveBeenCalledWith(JSON.stringify({ imported: true }), String(simulator.activePlayerId));
+      expect(postMessageSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requestId: 'clean-request',
+          ok: true,
+          detectedFormat: 'main-site',
+        }),
+        window.location.origin,
+      );
+      expect(importSpy).toHaveBeenCalledOnce();
+      expect(postMessageSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      postMessageSpy.mockRestore();
+      wrapper.unmount();
+    }
   });
+});
 
-  it('ignores Tampermonkey imports targeted at another page', async () => {
-    const wrapper = await mountHomePage();
-    const simulator = useSimulatorStore();
-    const importSpy = vi.spyOn(simulator, 'importSoloConfig');
-    const postMessageSpy = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+describe('HomeImportExportModal official estimate feedback', () => {
+  it('distinguishes absent, zero and populated estimates across solo formats', async () => {
+    const wrapper = mountModal();
+    for (const detectedFormat of ['modern-solo', 'legacy-solo', 'modern-player-only']) {
+      const result = detectedFormat === 'modern-solo' ? { detectedFormat, marketItemValues: null } : { detectedFormat };
+      await runSoloImport(wrapper, result);
+      expect(wrapper.text()).toContain(`Solo import success (${detectedFormat}).`);
+      expect(wrapper.text()).not.toContain('Official estimates');
+    }
 
-    dispatchTampermonkeyImport('enhancement-request', 'enhancement');
-    await flushPromises();
-
-    expect(importSpy).not.toHaveBeenCalled();
-    expect(postMessageSpy).not.toHaveBeenCalled();
-    postMessageSpy.mockRestore();
-    wrapper.unmount();
-  });
-
-  it('shows failure status when group import throws', async () => {
-    const wrapper = mountModal(vi.fn(() => false));
-    const simulator = useSimulatorStore();
-    vi.spyOn(simulator, 'importGroupConfig').mockImplementation(() => {
-      throw new Error('boom');
+    await runSoloImport(wrapper, {
+      detectedFormat: 'modern-solo',
+      marketItemValues: { '/items/foo': { 0: 100, 1: 250 } },
     });
 
-    await wrapper.findAll('textarea')[0].setValue('{}');
-    await wrapper
-      .findAll('button')
-      .find((button) => button.text() === 'Import Group')
-      .trigger('click');
+    expect(wrapper.text()).toContain('Official estimates: 1 items.');
 
-    expect(wrapper.text()).toContain('Group import failed');
+    await runSoloImport(wrapper, { detectedFormat: 'main-site-share-profile', marketItemValues: null });
+
+    expect(wrapper.text()).toContain('Solo import success (main-site-share-profile).');
+    expect(wrapper.text()).toContain('Official estimates: 0 items.');
+
+    await runSoloImport(wrapper, { detectedFormat: 'main-site-current-character' });
+    expect(wrapper.text()).toContain('Solo import success (main-site-current-character).');
+    expect(wrapper.text()).toContain('Official estimates: 0 items.');
+    wrapper.unmount();
+  });
+
+  it.each([
+    ['main-site-current-character', runSoloImport],
+    ['modern-group', runGroupImport],
+  ])('separates synthetic and official counts for %s', async (detectedFormat, runImport) => {
+    const wrapper = mountModal();
+    const prices = { '/items/foo': { 0: 100 }, '/items/bar': { 2: 300 } };
+    await runImport(wrapper, {
+      detectedFormat,
+      marketItemValues: prices,
+      marketEstimateSource: 'synthetic',
+    });
+
+    expect(wrapper.text()).toContain('Synthetic mid-price estimates: 2 items');
+    expect(wrapper.text()).toContain('may differ from MWITools by ~4-5%');
+    expect(wrapper.text()).not.toContain('Official estimates:');
+
+    await runImport(wrapper, {
+      detectedFormat,
+      marketItemValues: { ...prices, '/items/baz': { 0: 400 } },
+      marketEstimateSource: 'official',
+      syntheticItemHrids: ['/items/bar'],
+    });
+
+    expect(wrapper.text()).toContain('Official estimates: 2 items');
+    expect(wrapper.text()).toContain('synthetic mid-price estimates: 1 items');
+    expect(wrapper.text()).toContain('synthetic part not official');
+    wrapper.unmount();
+  });
+
+  it('keeps group estimate feedback symmetric with solo imports', async () => {
+    const wrapper = mountModal();
+    await runGroupImport(wrapper, { detectedFormat: 'modern-group', marketItemValues: null });
+
+    expect(wrapper.text()).toContain('Group import success (modern-group).');
+    expect(wrapper.text()).not.toContain('Official estimates');
+    expect(wrapper.text()).not.toContain('Labyrinth shop upgrade levels');
+
+    await runGroupImport(wrapper, {
+      detectedFormat: 'modern-group',
+      marketItemValues: { '/items/foo': { 0: 100, 1: 250 }, '/items/bar': { 0: 200 } },
+    });
+
+    expect(wrapper.text()).toContain('Group import success (modern-group).');
+    expect(wrapper.text()).toContain('Official estimates: 2 items.');
+    wrapper.unmount();
+  });
+});
+
+describe('HomeImportExportModal labyrinth shop overwrite feedback', () => {
+  it('distinguishes reset and overwrite notices, clearing both for unchanged or absent levels', async () => {
+    const wrapper = mountModal();
+    await runSoloImport(wrapper, {
+      detectedFormat: 'main-site-current-character',
+      labyrinthUpgradesImport: { levelCount: 0, previousLevelCount: 5, changed: true, cleared: true },
+    });
+
+    expect(wrapper.text()).toContain('Solo import success (main-site-current-character).');
+    expect(wrapper.text()).toContain('Labyrinth shop upgrade levels reset by main-site data');
+    expect(wrapper.text()).toContain('5 manual level(s) cleared');
+
+    await runSoloImport(wrapper, {
+      detectedFormat: 'main-site-current-character',
+      labyrinthUpgradesImport: { levelCount: 2, previousLevelCount: 1, changed: true, cleared: false },
+    });
+
+    expect(wrapper.text()).toContain('overwritten by main-site data: 2 level(s) (was 1)');
+    expect(wrapper.text()).not.toContain('manual level(s) cleared');
+
+    await runSoloImport(wrapper, {
+      detectedFormat: 'main-site-current-character',
+      labyrinthUpgradesImport: { levelCount: 3, previousLevelCount: 3, changed: false, cleared: false },
+    });
+
+    expect(wrapper.text()).not.toContain('Labyrinth shop upgrade levels');
+
+    await runSoloImport(wrapper, { detectedFormat: 'main-site-current-character', labyrinthUpgradesImport: null });
+
+    expect(wrapper.text()).not.toContain('Labyrinth shop upgrade levels');
+    // 段组装不得留下空段/双空格：基础文案与估值行仍按单个空格相接（与旧实现逐字节一致）。
+    expect(wrapper.text()).toContain('Solo import success (main-site-current-character). Official estimates: 0 items.');
     wrapper.unmount();
   });
 });

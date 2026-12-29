@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EQUIPMENT_SLOT_KEYS, createEmptyPlayerConfig } from '../../shared/playerConfig.js';
 import { combatScrollOptions } from '../../shared/combatScrolls.js';
 import { buildStaticPriceCatalog, createCombatPreviewPlayerConfig } from '../pageOptimizationHelpers.js';
+import { buildCombatStatBreakdownParts, COMBAT_PREVIEW_RECONCILIATION_EPSILON } from '../lib/combatStatBreakdown.js';
 
 function cloneValue(value) {
   return JSON.parse(JSON.stringify(value));
@@ -38,6 +39,7 @@ describe('pageOptimizationHelpers', () => {
       };
     }
 
+    basePlayer.equipment.trinket = { itemHrid: '/items/expert_task_badge', enhancementLevel: 3 };
     const left = {
       ...cloneValue(basePlayer),
       name: 'Left',
@@ -55,8 +57,10 @@ describe('pageOptimizationHelpers', () => {
       },
     };
 
-    expect(createCombatPreviewPlayerConfig(left)).toEqual(createCombatPreviewPlayerConfig(right));
-    expect(createCombatPreviewPlayerConfig(left)).toEqual(
+    const preview = createCombatPreviewPlayerConfig(left);
+    expect(preview).toEqual(createCombatPreviewPlayerConfig(right));
+    expect(preview.equipment.trinket).toEqual(basePlayer.equipment.trinket);
+    expect(preview).toEqual(
       expect.objectContaining({
         id: '1',
         selected: true,
@@ -105,19 +109,67 @@ describe('pageOptimizationHelpers', () => {
       },
     ]);
   });
+});
 
-  it('preserves legacy trinket metadata for combat preview consumers', () => {
-    const player = createEmptyPlayerConfig('1');
-    player.equipment.trinket = {
-      itemHrid: '/items/expert_task_badge',
-      enhancementLevel: 3,
-    };
+describe('buildCombatStatBreakdownParts', () => {
+  const deps = {
+    formatDelta: (stat) => 'Δ' + stat.deltaValue,
+    formatValue: (value) => 'V' + value,
+    formatHighlightLabel: (source) => source.sourceName,
+    t: (_key, fallback) => fallback,
+  };
+  const breakdown = {
+    baseValue: 100,
+    finalValue: 106,
+    format: 'int',
+    reconciliationDelta: 0,
+    sources: [{ sourceKey: 'guild-buff-1', sourceName: 'Shrine of Force', deltaValue: 6 }],
+  };
 
-    const previewConfig = createCombatPreviewPlayerConfig(player);
-
-    expect(previewConfig.equipment.trinket).toEqual({
-      itemHrid: '/items/expert_task_badge',
-      enhancementLevel: 3,
+  it('builds a base part and one source part with i18n-formatted text', () => {
+    const result = buildCombatStatBreakdownParts(breakdown, 'stabMaxDamage', deps);
+    expect(result.hasSources).toBe(true);
+    expect(result.value).toBe('V106');
+    expect(result.breakdownParts).toHaveLength(2);
+    expect(result.breakdownParts[0]).toEqual({
+      key: 'base-stabMaxDamage',
+      kind: 'base',
+      text: 'Base V100',
     });
+    expect(result.breakdownParts[1]).toEqual({
+      key: 'guild-buff-1-stabMaxDamage',
+      kind: 'source',
+      text: 'Δ6 (Shrine of Force)',
+    });
+    expect(result.breakdownText).toBe('Base V100 Δ6 (Shrine of Force)');
+
+    const localized = buildCombatStatBreakdownParts(breakdown, 'stabMaxDamage', {
+      ...deps,
+      t: (key, fallback) => (key === 'common:vue.home.combatStatSourceFormat' ? '{{delta}}【{{source}}】' : fallback),
+    });
+    expect(localized.breakdownParts[1].text).toBe('Δ6【Shrine of Force】');
+  });
+
+  it('appends a reconciliation part when the delta exceeds the epsilon', () => {
+    const result = buildCombatStatBreakdownParts(
+      { ...breakdown, finalValue: 107, reconciliationDelta: 1 },
+      'maxHitpoints',
+      deps,
+    );
+    expect(result.breakdownParts).toHaveLength(3);
+    expect(result.breakdownParts[2].kind).toBe('reconciliation');
+    expect(result.breakdownParts[2].text).toBe('Δ1 (Adjustment)');
+  });
+
+  it('shows only the base value without sources or a significant adjustment', () => {
+    for (const reconciliationDelta of [0, COMBAT_PREVIEW_RECONCILIATION_EPSILON / 2]) {
+      const result = buildCombatStatBreakdownParts(
+        { ...breakdown, finalValue: 100 + reconciliationDelta, reconciliationDelta, sources: [] },
+        'maxHitpoints',
+        deps,
+      );
+      expect(result.breakdownParts).toHaveLength(1);
+      expect(result.hasSources).toBe(false);
+    }
   });
 });

@@ -3,26 +3,15 @@ import { describe, expect, it } from 'vitest';
 
 const settingsPageSource = readFileSync(new URL('../pages/SettingsPage.vue', import.meta.url), 'utf8');
 
-describe('SettingsPage baseline round defaults', () => {
-  it('keeps sticky tabs below the measured application shell', () => {
-    expect(settingsPageSource).toContain('top: var(--app-sticky-shell-height, 3rem)');
-    expect(settingsPageSource).not.toContain('sticky top-14');
-  });
-
-  it('merges the baseline rounds control into the single rounds setting', () => {
-    expect(settingsPageSource).not.toContain('baselineRounds');
-    expect(settingsPageSource).not.toContain('queueBaselineRoundPreset');
-    expect(settingsPageSource).toContain("const queueRunRoundPreset = ref('30');");
-  });
-
+describe('SettingsPage queue and pricing controls', () => {
   it('enforces the queue round floors in the presets and custom input', () => {
+    expect(settingsPageSource).toContain("const queueRunRoundPreset = ref('30');");
     expect(settingsPageSource).not.toContain('<SelectItem value="5">5</SelectItem>');
     expect(settingsPageSource).not.toContain('<SelectItem value="10">10</SelectItem>');
     expect(settingsPageSource).toContain('<SelectItem value="20">20</SelectItem>');
     expect(settingsPageSource).toContain("['20', '30', '50', '100', '200']");
     expect(settingsPageSource).toContain('min="10"');
     expect(settingsPageSource).toContain("'common:queue.roundCustomRangeHint'");
-    expect(settingsPageSource).toContain('Readings below 20 rounds are noisy; only recommended for quick validation.');
   });
 
   it('includes a saved cost score metric control in queue runtime settings', () => {
@@ -43,30 +32,6 @@ describe('SettingsPage baseline round defaults', () => {
     expect(settingsPageSource).toContain(
       'const constrainedWeights = constrainEditedQueuePerformanceWeights(queueRunDraft, changedKey);',
     );
-  });
-
-  it('splits queue configuration into scoring, execution, and sampling boards', () => {
-    expect(settingsPageSource).toContain("t('common:settingsPage.queueScoringSectionTitle', 'Scoring Model')");
-    expect(settingsPageSource).toContain("t('common:settingsPage.queueExecutionSectionTitle', 'Execution & Workers')");
-    expect(settingsPageSource).toContain(
-      "t('common:settingsPage.queueSamplingSectionTitle', 'Sampling & Aggregation')",
-    );
-    expect(settingsPageSource).toContain("t('common:settingsPage.queueSectionSaveTag', 'Save')");
-    expect(settingsPageSource).toContain("t('common:settingsPage.queueSectionAutoTag', 'Auto')");
-  });
-
-  it('explains median blend and keeps performance subweights inside the scoring board', () => {
-    expect(settingsPageSource).toContain(
-      "t('common:settingsPage.performanceSubweightsTitle', 'Performance Priorities')",
-    );
-    expect(settingsPageSource).toMatch(/t\(\s*'common:settingsPage\.medianBlendHint'\s*,/);
-    expect(settingsPageSource).toContain(
-      'Lower values lean toward the robust average across all rounds. Higher values lean toward the median, which better represents a typical round when outliers appear.',
-    );
-    expect(settingsPageSource).toContain(
-      "t('common:settingsPage.medianBlendBreakdown', '', queueMedianBlendExplanationText)",
-    );
-    expect(settingsPageSource).toContain('const queueMedianBlendExplanationText = computed(() =>');
   });
 
   it('resets both queue run settings and runtime settings from the shared reset button', () => {

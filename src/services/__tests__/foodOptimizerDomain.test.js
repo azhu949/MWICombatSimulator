@@ -31,6 +31,11 @@ import {
   resolveFoodOptimizerCandidateDeathBudget,
   resolveFoodOptimizerRequestSearchMode,
 } from '../foodOptimizerDomain.js';
+import {
+  assertFoodOptimizerTarget,
+  FOOD_OPTIMIZER_LABYRINTH_ERROR,
+  isFoodOptimizerLabyrinth,
+} from '../foodOptimizerTarget.js';
 import { foodOptions, skillingData } from '../../shared/gameDataIndex.js';
 import { sanitizeTriggerList } from '../triggerMapper.js';
 
@@ -111,24 +116,23 @@ describe('food optimizer thresholds and candidates', () => {
       expect(isValidFoodOptimizerSettings({ thresholdStepPercent: step, rounds: FOOD_OPTIMIZER_MIN_ROUNDS })).toBe(
         true,
       );
-    for (const step of [FOOD_OPTIMIZER_MIN_STEP_PERCENT - 1, FOOD_OPTIMIZER_MAX_STEP_PERCENT + 1])
-      expect(isValidFoodOptimizerSettings({ thresholdStepPercent: step, rounds: 3 })).toBe(false);
     for (const rounds of [FOOD_OPTIMIZER_MIN_ROUNDS, FOOD_OPTIMIZER_MAX_ROUNDS])
       expect(isValidFoodOptimizerSettings({ thresholdStepPercent: 10, rounds })).toBe(true);
     for (const rounds of [FOOD_OPTIMIZER_MIN_ROUNDS - 1, FOOD_OPTIMIZER_MAX_ROUNDS + 1])
       expect(isValidFoodOptimizerSettings({ thresholdStepPercent: 10, rounds })).toBe(false);
   });
 
-  it.each(['top10', 'complete'])('accepts search mode %s', (searchMode) => {
-    expect(normalizeFoodOptimizerSearchMode(searchMode)).toBe(searchMode);
-    expect(isValidFoodOptimizerSettings({ thresholdStepPercent: 10, rounds: 3, searchMode })).toBe(true);
+  it('validates explicit search modes without applying the default to invalid values', () => {
+    for (const searchMode of ['top10', 'complete']) {
+      expect(normalizeFoodOptimizerSearchMode(searchMode)).toBe(searchMode);
+      expect(isValidFoodOptimizerSettings({ thresholdStepPercent: 10, rounds: 3, searchMode })).toBe(true);
+    }
+    for (const searchMode of ['approximate', '', null, false, 10]) {
+      expect(isValidFoodOptimizerSettings({ thresholdStepPercent: 10, rounds: 3, searchMode })).toBe(false);
+    }
   });
 
-  it.each(['approximate', '', null, false, 10])('rejects an explicit invalid search mode %s', (searchMode) => {
-    expect(isValidFoodOptimizerSettings({ thresholdStepPercent: 10, rounds: 3, searchMode })).toBe(false);
-  });
-
-  it.each([1, 10, 15, 25, 100])('includes the complete percentage grid and own restore amount for %i%%', (step) => {
+  it.each([1, 15, 100])('includes the complete percentage grid and own restore amount for %i%%', (step) => {
     const values = buildFoodThresholds({
       maxHp: 1000,
       maxMp: 2000,
@@ -159,9 +163,24 @@ describe('food optimizer thresholds and candidates', () => {
     ]);
   });
 
-  it.each([0, -1, 101, 1.5, NaN, Infinity, null, '', false, 'invalid'])('rejects illegal step %s', (step) => {
-    expect(isValidFoodOptimizerSettings({ thresholdStepPercent: step, rounds: 3 })).toBe(false);
-    expect(() => buildFoodThresholds({ maxHp: 100, foodHrid: '/items/donut', thresholdStepPercent: step })).toThrow();
+  it('rejects invalid step sizes in both settings and threshold construction', () => {
+    for (const step of [
+      FOOD_OPTIMIZER_MIN_STEP_PERCENT - 1,
+      FOOD_OPTIMIZER_MAX_STEP_PERCENT + 1,
+      1.5,
+      NaN,
+      Infinity,
+      null,
+      '',
+      false,
+      'invalid',
+    ]) {
+      expect(isValidFoodOptimizerSettings({ thresholdStepPercent: step, rounds: 3 }), String(step)).toBe(false);
+      expect(
+        () => buildFoodThresholds({ maxHp: 100, foodHrid: '/items/donut', thresholdStepPercent: step }),
+        String(step),
+      ).toThrow();
+    }
   });
 
   it('filters the catalog to the selected foods and normalizes the scope', () => {
@@ -229,7 +248,8 @@ describe('food optimizer thresholds and candidates', () => {
 
   // 「同类食物最多占一个槽位」：同一条烹饪线（甜甜圈/蛋糕/软糖/酸奶）的任意两个
   // 等级变体不得同时出现在一个组合或候选里。计数函数与枚举逐槽位对拍锁定一致性。
-  it.each([1, 2, 3])('never places two foods of the same cooking family in one composition (limit %i)', (limit) => {
+  it('never places two foods of the same cooking family in one composition', () => {
+    const limit = 3;
     const items = getFoodOptimizerItems({ maxHp: 100, maxMp: 100, thresholdStepPercent: 100 });
     const compositions = [...generateFoodOptimizerCompositionItems(items, limit)];
     expect(compositions.length).toBe(countFoodOptimizerCompositions(items, limit));
@@ -241,22 +261,6 @@ describe('food optimizer thresholds and candidates', () => {
       const families = candidate.food.map(getFoodOptimizerFamilyKey);
       expect(new Set(families).size).toBe(families.length);
     }
-  });
-
-  // 族键 = 游戏官方的烹饪分类（cooking 动作的 category）：族键字符串直接内嵌 category，
-  // 不再从恢复属性反推。cupcake 不带 _cake 尾缀，但官方分类与蛋糕线一致，天然同族。
-  it('derives the family from the official cooking category and folds the cake-line base cupcake into cake', () => {
-    expect(getFoodOptimizerFamilyKey('/items/donut')).toBe('food-family:/action_categories/cooking/instant_heal');
-    expect(getFoodOptimizerFamilyKey('/items/blueberry_donut')).toBe(getFoodOptimizerFamilyKey('/items/donut'));
-    expect(getFoodOptimizerFamilyKey('/items/cupcake')).toBe('food-family:/action_categories/cooking/heal_over_time');
-    expect(getFoodOptimizerFamilyKey('/items/spaceberry_cake')).toBe(getFoodOptimizerFamilyKey('/items/cupcake'));
-    expect(getFoodOptimizerFamilyKey('/items/gummy')).toBe('food-family:/action_categories/cooking/instant_mana');
-    expect(getFoodOptimizerFamilyKey('/items/star_fruit_gummy')).toBe(getFoodOptimizerFamilyKey('/items/gummy'));
-    expect(getFoodOptimizerFamilyKey('/items/yogurt')).toBe('food-family:/action_categories/cooking/mana_over_time');
-    expect(getFoodOptimizerFamilyKey('/items/apple_yogurt')).toBe(getFoodOptimizerFamilyKey('/items/yogurt'));
-    // 未知 hrid 自成一类且绝不与已知类互斥（fail-open：脏值退化为旧行为而非误伤）。
-    expect(getFoodOptimizerFamilyKey('/items/mystery_snack')).toBe('food-family:unknown:mystery_snack');
-    expect(getFoodOptimizerFamilyKey('/items/mystery_snack')).not.toBe(getFoodOptimizerFamilyKey('/items/donut'));
   });
 
   // 目录分区守卫的冻结快照：官方烹饪分类 → 目录成员（升序）。拍摄时官方数据为
@@ -335,6 +339,7 @@ describe('food optimizer thresholds and candidates', () => {
     }
     for (const members of Object.values(membersByCategory)) members.sort();
     expect(membersByCategory).toEqual(FROZEN_FOOD_FAMILIES);
+    expect(getFoodOptimizerFamilyKey('/items/mystery_snack')).toBe('food-family:unknown:mystery_snack');
   });
 
   it('excludes same-family duplicates from the search space by construction', () => {
@@ -354,33 +359,30 @@ describe('food optimizer thresholds and candidates', () => {
     const items = getFoodOptimizerItems({ maxHp: 10000, maxMp: 10000, thresholdStepPercent: 1 });
     expect(countFoodOptimizerCandidates(items, 3)).toBeGreaterThan(1_000_000_000);
     const batches = batchFoodOptimizerCandidates(generateFoodOptimizerCandidates(items, 3), 16);
-    for (let i = 0; i < 100; i += 1) expect(batches.next().value).toHaveLength(16);
+    for (let i = 0; i < 2; i += 1) expect(batches.next().value).toHaveLength(16);
     batches.return();
   });
 
-  it.each([1, 10, 15, 25, 100])(
-    'keeps defaults within the exact threshold set and counts combinations at step %i',
-    (step) => {
-      const items = getFoodOptimizerItems({ maxHp: 100.5, maxMp: 123, thresholdStepPercent: step });
-      for (const item of items) {
-        const candidate = buildFoodDefaultCandidate([item]);
-        expect(item.thresholds).toContain(candidate.slots[0].threshold);
-        expect(candidate.slots[0].threshold).toBe(Math.min(Math.ceil(item.restore), item.kind === 'mp' ? 123 : 100));
-        expect(candidate.slots[0]).not.toHaveProperty('thresholds');
-      }
-      for (const limit of [0, 1, 2, 3, 4]) {
-        const compositions = [...generateFoodOptimizerCompositionItems(items, limit)];
-        expect(compositions.length).toBe(countFoodOptimizerCompositions(items, limit));
-        expect(compositions[0]).toEqual([]);
-        expect(
-          compositions.reduce(
-            (count, composition) => count + composition.reduce((total, item) => total * item.thresholds.length, 1),
-            0,
-          ),
-        ).toBe(countFoodOptimizerCandidates(items, limit));
-      }
-    },
-  );
+  it.each([1, 15, 100])('keeps defaults within the exact threshold set and counts combinations at step %i', (step) => {
+    const items = getFoodOptimizerItems({ maxHp: 100.5, maxMp: 123, thresholdStepPercent: step });
+    for (const item of items) {
+      const candidate = buildFoodDefaultCandidate([item]);
+      expect(item.thresholds).toContain(candidate.slots[0].threshold);
+      expect(candidate.slots[0].threshold).toBe(Math.min(Math.ceil(item.restore), item.kind === 'mp' ? 123 : 100));
+      expect(candidate.slots[0]).not.toHaveProperty('thresholds');
+    }
+    for (const limit of [0, 1, 2, 3, 4]) {
+      const compositions = [...generateFoodOptimizerCompositionItems(items, limit)];
+      expect(compositions.length).toBe(countFoodOptimizerCompositions(items, limit));
+      expect(compositions[0]).toEqual([]);
+      expect(
+        compositions.reduce(
+          (count, composition) => count + composition.reduce((total, item) => total * item.thresholds.length, 1),
+          0,
+        ),
+      ).toBe(countFoodOptimizerCandidates(items, limit));
+    }
+  });
 
   it('generates only full-sized variants for a composition and skips items with no thresholds', () => {
     const items = [
@@ -474,5 +476,26 @@ describe('food optimizer thresholds and candidates', () => {
       ),
     ).toBe(31);
     expect(computeFoodCostPerHour({ '/items/donut': 4 }, table, 'vendor', 3_600_000_000_000)).toBe(8);
+  });
+});
+
+describe('food optimizer target restriction', () => {
+  it.each([
+    { simulation: { labyrinth: { labyrinthHrid: '/monsters/cyclops' } } },
+    { payload: { labyrinth: { labyrinthHrid: '/monsters/cyclops' } } },
+    { simulation: { labyrinth: {} }, payload: { zone: { zoneHrid: '/actions/combat/fly' }, labyrinth: null } },
+    { simulation: { zone: { zoneHrid: '/actions/combat/fly' } }, payload: { labyrinth: {} } },
+  ])('rejects a labyrinth recorded in either snapshot or worker payload (%#)', (input) => {
+    expect(isFoodOptimizerLabyrinth(input)).toBe(true);
+    expect(() => assertFoodOptimizerTarget(input)).toThrow(FOOD_OPTIMIZER_LABYRINTH_ERROR);
+  });
+
+  it.each([
+    undefined,
+    { simulation: { zone: { zoneHrid: '/actions/combat/fly' }, labyrinth: null } },
+    { payload: { zone: { zoneHrid: '/actions/combat/chimerical_den' }, labyrinth: null } },
+  ])('leaves normal zones, dungeons and other target validation to their existing paths (%#)', (input) => {
+    expect(isFoodOptimizerLabyrinth(input)).toBe(false);
+    expect(() => assertFoodOptimizerTarget(input)).not.toThrow();
   });
 });

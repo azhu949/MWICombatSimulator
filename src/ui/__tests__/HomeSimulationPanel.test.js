@@ -3,9 +3,10 @@
 import { nextTick, ref } from 'vue';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { initI18n } from '../i18n/i18n.js';
 import HomeSimulationPanel from '../components/home/HomeSimulationPanel.vue';
+import HomeExperimentalModal from '../components/home/HomeExperimentalModal.vue';
 import { useSimulatorStore } from '../../stores/simulatorStore.js';
 
 beforeAll(async () => {
@@ -16,7 +17,6 @@ beforeAll(async () => {
 beforeEach(() => {
   localStorage.clear();
   setActivePinia(createPinia());
-  vi.useFakeTimers();
 });
 
 afterEach(() => {
@@ -52,8 +52,9 @@ function communityExpInput(wrapper) {
   return wrapper.findAll('input[type="number"]').find((input) => input.attributes('max') === '99');
 }
 
-describe('HomeSimulationPanel UI settings persistence', () => {
-  it('coalesces rapid numeric input into one trailing localStorage write', async () => {
+describe('HomeSimulationPanel', () => {
+  it('debounces numeric edits and flushes only the pending change on unmount', async () => {
+    vi.useFakeTimers();
     const simulator = useSimulatorStore();
     const persist = vi.spyOn(simulator, 'persistSimulationUiSettings');
     const wrapper = mountPanel();
@@ -74,15 +75,9 @@ describe('HomeSimulationPanel UI settings persistence', () => {
     expect(JSON.parse(localStorage.getItem('mwi.simulation.ui.v1'))).toMatchObject({ comExp: 99 });
     await vi.advanceTimersByTimeAsync(250);
     expect(persist).toHaveBeenCalledOnce();
-    wrapper.unmount();
-  });
-
-  it('flushes a pending settings write when the panel unmounts', async () => {
-    const simulator = useSimulatorStore();
-    const persist = vi.spyOn(simulator, 'persistSimulationUiSettings');
-    const wrapper = mountPanel();
-
-    await communityExpInput(wrapper).setValue('33');
+    persist.mockClear();
+    await input.setValue('33');
+    expect(persist).not.toHaveBeenCalled();
     wrapper.unmount();
 
     expect(persist).toHaveBeenCalledOnce();
@@ -91,27 +86,13 @@ describe('HomeSimulationPanel UI settings persistence', () => {
     expect(persist).toHaveBeenCalledOnce();
   });
 
-  it('persists the multi-round count through the same trailing write', async () => {
-    const simulator = useSimulatorStore();
-    const wrapper = mountPanel();
+  function pricingSelectByAriaLabel(wrapper, label) {
+    const triggers = wrapper.findAll(`button[aria-label="${label}"]`);
+    expect(triggers).toHaveLength(1);
+    return wrapper.findAllComponents(SelectStub).find((select) => select.element.contains(triggers[0].element));
+  }
 
-    await simulationRoundsInput(wrapper).setValue('12');
-    expect(simulator.simulationSettings.simulationRounds).toBe(12);
-
-    await vi.advanceTimersByTimeAsync(250);
-    expect(JSON.parse(localStorage.getItem('mwi.simulation.ui.v1'))).toMatchObject({ simulationRounds: 12 });
-    wrapper.unmount();
-  });
-});
-
-function pricingSelectByAriaLabel(wrapper, label) {
-  const triggers = wrapper.findAll(`button[aria-label="${label}"]`);
-  expect(triggers).toHaveLength(1);
-  return wrapper.findAllComponents(SelectStub).find((select) => select.element.contains(triggers[0].element));
-}
-
-describe('HomeSimulationPanel pricing controls (migrated from SettingsPage, two tax modes)', () => {
-  it('renders both pricing selects with two tax options and default store values', () => {
+  it('renders both pricing selects with their defaults and locks them during runs and scans', async () => {
     const simulator = useSimulatorStore();
     const wrapper = mountPanel();
 
@@ -133,44 +114,27 @@ describe('HomeSimulationPanel pricing controls (migrated from SettingsPage, two 
     // 控件 v-model 绑定 store：默认 true / 'market'（迁移前后行为不变锚点）。
     expect(simulator.pricing.nonTradableValuation).toBe(true);
     expect(simulator.pricing.taxMode).toBe('market');
+
+    for (const [runtime, flag] of [
+      [simulator.runtime, 'isRunning'],
+      [simulator.advisor.runtime, 'scanInFlight'],
+    ]) {
+      for (const busy of [true, false]) {
+        runtime[flag] = busy;
+        await nextTick();
+        expect(valuationSelect.props('disabled'), flag).toBe(busy);
+        expect(taxSelect.props('disabled'), flag).toBe(busy);
+      }
+    }
     wrapper.unmount();
   });
 
-  it('disables both pricing selects while any runner is active (G1 joint guard)', async () => {
-    const simulator = useSimulatorStore();
-    const wrapper = mountPanel();
+  function simulationRoundsInput(wrapper) {
+    return wrapper.findAll('input[type="number"]').find((input) => input.attributes('max') === '100');
+  }
 
-    simulator.runtime.isRunning = true;
-    await nextTick();
-    expect(pricingSelectByAriaLabel(wrapper, 'Non-tradable Valuation (Cowbells/Capes)').props('disabled')).toBe(true);
-    expect(pricingSelectByAriaLabel(wrapper, 'Revenue Tax').props('disabled')).toBe(true);
-
-    simulator.runtime.isRunning = false;
-    await nextTick();
-    expect(pricingSelectByAriaLabel(wrapper, 'Non-tradable Valuation (Cowbells/Capes)').props('disabled')).toBe(false);
-    expect(pricingSelectByAriaLabel(wrapper, 'Revenue Tax').props('disabled')).toBe(false);
-
-    // scanInFlight 窗口期（首扫动态导入/停止后 worker 收尾，isRunning 已复位但
-    // 扫描占用未结束）：与 AdvisorPage 既有口径一致，两 Select 保持禁用。
-    simulator.advisor.runtime.scanInFlight = true;
-    await nextTick();
-    expect(pricingSelectByAriaLabel(wrapper, 'Non-tradable Valuation (Cowbells/Capes)').props('disabled')).toBe(true);
-    expect(pricingSelectByAriaLabel(wrapper, 'Revenue Tax').props('disabled')).toBe(true);
-
-    simulator.advisor.runtime.scanInFlight = false;
-    await nextTick();
-    expect(pricingSelectByAriaLabel(wrapper, 'Non-tradable Valuation (Cowbells/Capes)').props('disabled')).toBe(false);
-    expect(pricingSelectByAriaLabel(wrapper, 'Revenue Tax').props('disabled')).toBe(false);
-    wrapper.unmount();
-  });
-});
-
-function simulationRoundsInput(wrapper) {
-  return wrapper.findAll('input[type="number"]').find((input) => input.attributes('max') === '100');
-}
-
-describe('HomeSimulationPanel multi-round control', () => {
-  it('renders the rounds input in single scope and binds it to the store', async () => {
+  it('binds and persists the single-scope round count and hides it in batch scopes', async () => {
+    vi.useFakeTimers();
     const simulator = useSimulatorStore();
     const wrapper = mountPanel();
 
@@ -183,12 +147,8 @@ describe('HomeSimulationPanel multi-round control', () => {
     await input.setValue('12');
     expect(simulator.simulationSettings.simulationRounds).toBe(12);
 
-    wrapper.unmount();
-  });
-
-  it('hides the rounds input for batch run scopes', async () => {
-    const simulator = useSimulatorStore();
-    const wrapper = mountPanel();
+    await vi.advanceTimersByTimeAsync(250);
+    expect(JSON.parse(localStorage.getItem('mwi.simulation.ui.v1'))).toMatchObject({ simulationRounds: 12 });
 
     simulator.setRunScope('all_group_zones');
     await nextTick();
@@ -196,10 +156,8 @@ describe('HomeSimulationPanel multi-round control', () => {
     expect(simulationRoundsInput(wrapper)).toBeUndefined();
     wrapper.unmount();
   });
-});
 
-describe('HomeSimulationPanel three action rows', () => {
-  it('groups simulation, import, and configuration controls into independent rows', () => {
+  it('wires the simulation, import and configuration rows and switches actions during a run', async () => {
     const wrapper = mountPanel();
     const rows = wrapper.findAll('[data-home-action-row]');
     expect(rows).toHaveLength(3);
@@ -212,12 +170,8 @@ describe('HomeSimulationPanel three action rows', () => {
     expect(rows[1].attributes('data-tm-import-anchor')).toBe('simulator-home-actions');
     expect(rows[1].find('[data-tm-import-reference="import-export"]').exists()).toBe(true);
     for (const row of rows) expect(row.classes()).toContain('flex-wrap');
-    wrapper.unmount();
-  });
-  it('keeps configuration event order and save/restore handlers intact', async () => {
-    const wrapper = mountPanel();
-    const buttons = wrapper.find('[data-home-action-row="configuration"]').findAll('button');
-    for (const button of buttons) await button.trigger('click');
+
+    for (const button of rows[2].findAll('button')) await button.trigger('click');
     for (const event of [
       'open-house-rooms',
       'open-achievements',
@@ -230,14 +184,11 @@ describe('HomeSimulationPanel three action rows', () => {
     expect(wrapper.props('snapshotController').load).toHaveBeenCalledOnce();
     await wrapper.find('[data-tm-import-reference="import-export"]').trigger('click');
     expect(wrapper.emitted('open-import-export')).toHaveLength(1);
-    wrapper.unmount();
-  });
-  it('retains start and stop handlers and running-state disabled behavior', async () => {
+
     const simulator = useSimulatorStore();
     const start = vi.spyOn(simulator, 'startSimulation').mockImplementation(() => {});
     const stop = vi.spyOn(simulator, 'stopSimulation').mockImplementation(() => {});
-    const wrapper = mountPanel();
-    const buttons = wrapper.find('[data-home-action-row="simulation"]').findAll('button');
+    const buttons = rows[0].findAll('button');
     expect(buttons[0].element.disabled).toBe(false);
     expect(buttons[1].element.disabled).toBe(true);
     await buttons[0].trigger('click');
@@ -248,6 +199,140 @@ describe('HomeSimulationPanel three action rows', () => {
     expect(buttons[1].element.disabled).toBe(false);
     await buttons[1].trigger('click');
     expect(stop).toHaveBeenCalledOnce();
+    wrapper.unmount();
+  });
+});
+
+describe('HomeExperimentalModal', () => {
+  function findButton(wrapper, label) {
+    return wrapper.findAll('button').find((button) => button.text() === label);
+  }
+
+  function mountModal() {
+    return mount(HomeExperimentalModal, {
+      props: { open: true },
+      global: {
+        stubs: {
+          BaseModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
+        },
+      },
+    });
+  }
+
+  it('persists timeline visualization changes', async () => {
+    const wrapper = mountModal();
+    const simulator = useSimulatorStore();
+    const persist = vi.spyOn(simulator, 'persistSimulationUiSettings');
+    const visualizationToggle = wrapper.find('input[type="checkbox"]');
+    const nextValue = !simulator.simulationSettings.enableHpMpVisualization;
+
+    await visualizationToggle.setValue(nextValue);
+    await flushPromises();
+
+    expect(simulator.simulationSettings.enableHpMpVisualization).toBe(nextValue);
+    expect(persist).toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('retains the selected file while resetting the input and supports clearing it', async () => {
+    const wrapper = mountModal();
+    const input = wrapper.find('input[type="file"]');
+    const file = {
+      name: 'batch.json',
+      text: vi.fn().mockResolvedValue('[]'),
+    };
+    Object.defineProperty(input.element, 'files', {
+      configurable: true,
+      value: [file],
+    });
+
+    await input.trigger('change');
+
+    expect(input.element.value).toBe('');
+    expect(wrapper.text()).toContain('Selected file: batch.json');
+    expect(findButton(wrapper, 'Upload & Run').attributes('disabled')).toBeUndefined();
+
+    await findButton(wrapper, 'Upload & Run').trigger('click');
+    await flushPromises();
+
+    expect(file.text).toHaveBeenCalledOnce();
+    expect(wrapper.text()).toContain('Completed 0 cases.');
+
+    await input.trigger('change');
+    expect(wrapper.text()).toContain('Selected file: batch.json');
+
+    await findButton(wrapper, 'Clear').trigger('click');
+
+    expect(findButton(wrapper, 'Upload & Run').attributes('disabled')).toBeDefined();
+    expect(findButton(wrapper, 'Clear')).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it('runs with neutral buffs and cancels only the active worker on a rerun', async () => {
+    const wrapper = mountModal();
+    const simulator = useSimulatorStore();
+    const runSimulation = vi
+      .spyOn(simulator, 'runSingleSimulationPayloadWithDedicatedWorker')
+      .mockResolvedValue({ encounters: 1 });
+    const runSharedSimulation = vi.spyOn(simulator, 'runSingleSimulationPayload');
+    const input = wrapper.find('input[type="file"]');
+    const file = {
+      name: 'neutral-defaults.json',
+      text: vi.fn().mockResolvedValue(
+        JSON.stringify([
+          {
+            name: 'neutral-defaults',
+            players: [{ id: '1' }],
+            zoneHrid: '/actions/combat/test_zone',
+          },
+        ]),
+      ),
+    };
+    Object.defineProperty(input.element, 'files', {
+      configurable: true,
+      value: [file],
+    });
+
+    expect(simulator.simulationSettings.comExp).toBe(20);
+    expect(simulator.simulationSettings.comDrop).toBe(20);
+
+    await input.trigger('change');
+    await findButton(wrapper, 'Upload & Run').trigger('click');
+    await flushPromises();
+
+    expect(runSimulation).toHaveBeenCalledOnce();
+    expect(runSharedSimulation).not.toHaveBeenCalled();
+    expect(runSimulation.mock.calls[0][2]).toMatchObject({ scope: 'experimental' });
+    expect(runSimulation.mock.calls[0][0].extra).toMatchObject({
+      mooPass: false,
+      comExp: 0,
+      comDrop: 0,
+      enableHpMpVisualization: false,
+    });
+    expect(wrapper.text()).toContain('Completed 1 cases.');
+
+    let rejectRun;
+    const cancel = vi.fn(() => {
+      const error = new Error('Simulation cancelled.');
+      error.code = 'cancelled';
+      rejectRun(error);
+    });
+    runSimulation.mockImplementation(
+      (_payload, _onProgress, options) =>
+        new Promise((_resolve, reject) => {
+          rejectRun = reject;
+          options.onHandle({ scope: options.scope, cancel });
+        }),
+    );
+    await findButton(wrapper, 'Upload & Run').trigger('click');
+    await flushPromises();
+    await findButton(wrapper, 'Cancel').trigger('click');
+    await flushPromises();
+
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(runSimulation).toHaveBeenCalledTimes(2);
+    expect(runSharedSimulation).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('Cancelled.');
     wrapper.unmount();
   });
 });

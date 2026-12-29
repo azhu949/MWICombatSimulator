@@ -1,37 +1,158 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createCachedModuleLoader } from '../cachedModuleLoader.js';
+import { runParallelWorkerPool } from '../workerPool.js';
 import { parse } from 'acorn';
 import { convertAmountFromBaseUnits, convertAmountToBaseUnits, formatCompactAmount } from '../amountFormatting.js';
 import { getAbilityUpgradeCostKey } from '../queueUpgradeCost.js';
+import { formatAdvisorCompactValue, formatAdvisorDailyProfitValue } from '../advisorFormatting.js';
+import { GAME_MODE_IRONCOW, GAME_MODE_STANDARD, normalizeGameMode } from '../gameMode.js';
+import {
+  itemIconHref,
+  itemIconNameFromHrid,
+  itemIconSymbolId,
+  resolveOfficialItemSpriteUrl,
+} from '../itemIconSprite.js';
+import { normalizeAbilitySlotIndex } from '../utils.js';
 
-// 2026-10-03 合并：原 2 个工具/静态巡检测试文件（amountFormatting / queueUpgradeCost.keyContract）。
-// 用例、断言与注释逐字保留，仅减少测试文件数——全量墙钟瓶颈在文件数与 fork 启停。
+describe('createCachedModuleLoader', () => {
+  it('shares in-flight imports, retries rejected loads and caches only success', async () => {
+    const importModule = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('still offline'))
+      .mockResolvedValue({ value: 7 });
+    const load = createCachedModuleLoader(importModule);
+    await expect(load()).rejects.toThrow('offline');
+    await expect(load()).rejects.toThrow('still offline');
+    const first = load();
+    const second = load();
+    expect(importModule).toHaveBeenCalledTimes(3);
+    const result = await first;
+    expect(result.value).toBe(7);
+    expect(await second).toBe(result);
+    expect(await load()).toBe(result);
+    expect(importModule).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('runParallelWorkerPool', () => {
+  it('runs each task exactly once within the concurrency limit', async () => {
+    const ran = [];
+    let active = 0;
+    let peak = 0;
+    await runParallelWorkerPool({
+      taskCount: 6,
+      workerLimit: 3,
+      runTask: async (index) => {
+        ran.push(index);
+        active += 1;
+        peak = Math.max(peak, active);
+        await Promise.resolve();
+        active -= 1;
+      },
+    });
+    expect(peak).toBe(3);
+    expect(ran.sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('never assigns extra tasks when the worker limit exceeds the task count', async () => {
+    for (const clampWorkerCount of [true, false]) {
+      const ran = [];
+      await runParallelWorkerPool({
+        taskCount: 2,
+        workerLimit: 8,
+        clampWorkerCount,
+        runTask: async (index) => ran.push(index),
+      });
+      expect(ran.sort()).toEqual([0, 1]);
+    }
+  });
+
+  it('calls ensureActive immediately before each task is reserved', async () => {
+    const events = [];
+    await runParallelWorkerPool({
+      taskCount: 4,
+      workerLimit: 2,
+      ensureActive: () => {
+        events.push('ensure');
+      },
+      runTask: async (index) => {
+        events.push(`task-${index}`);
+      },
+    });
+
+    expect(events).toHaveLength(8);
+    for (let index = 0; index < 4; index += 1) {
+      const taskPosition = events.indexOf(`task-${index}`);
+      expect(events[taskPosition - 1]).toBe('ensure');
+    }
+  });
+
+  it('aborts the pool when ensureActive throws', async () => {
+    const ensureActive = vi.fn(() => {
+      throw new Error('cancelled');
+    });
+    const runTask = vi.fn();
+
+    await expect(
+      runParallelWorkerPool({
+        taskCount: 4,
+        workerLimit: 2,
+        ensureActive,
+        runTask,
+      }),
+    ).rejects.toThrow('cancelled');
+    expect(runTask).not.toHaveBeenCalled();
+  });
+
+  it('rejects with the first task failure', async () => {
+    const boom = new Error('boom');
+    await expect(
+      runParallelWorkerPool({
+        taskCount: 4,
+        workerLimit: 2,
+        runTask: async (index) => {
+          if (index === 1) {
+            throw boom;
+          }
+        },
+      }),
+    ).rejects.toThrow('boom');
+  });
+
+  it('resolves immediately for an empty task range', async () => {
+    const runTask = vi.fn();
+    await runParallelWorkerPool({
+      taskCount: 0,
+      workerLimit: 3,
+      runTask,
+    });
+
+    expect(runTask).not.toHaveBeenCalled();
+  });
+});
 
 describe('formatCompactAmount', () => {
-  it('uses fixed K, M, and B amount suffixes', () => {
-    expect(formatCompactAmount(999)).toBe('999');
-    expect(formatCompactAmount(1_000)).toBe('1K');
-    expect(formatCompactAmount(12_500)).toBe('12.5K');
-    expect(formatCompactAmount(1_250_000)).toBe('1.25M');
-    expect(formatCompactAmount(1_500_000_000)).toBe('1.5B');
-  });
-
-  it('supports locale-independent lowercase units', () => {
-    expect(formatCompactAmount(12_500, { locale: 'zh-CN', unitCase: 'lower' })).toBe('12.5k');
-    expect(formatCompactAmount(1_250_000, { locale: 'zh-CN', unitCase: 'lower' })).toBe('1.25m');
-    expect(formatCompactAmount(1_500_000_000, { locale: 'zh-CN', unitCase: 'lower' })).toBe('1.5b');
-  });
-
-  it('supports negative amounts and invalid placeholders', () => {
-    expect(formatCompactAmount(-2_500_000)).toBe('-2.5M');
-    expect(formatCompactAmount(Number.NaN)).toBe('—');
-  });
-
-  it('promotes values that would round to the next unit', () => {
-    expect(formatCompactAmount(999_999)).toBe('1M');
-    expect(formatCompactAmount(999_999_999)).toBe('1B');
+  it('covers suffixes, unit casing, invalid values, and unit promotion', () => {
+    for (const [amount, options, expected] of [
+      [999, undefined, '999'],
+      [1_000, undefined, '1K'],
+      [12_500, undefined, '12.5K'],
+      [1_250_000, undefined, '1.25M'],
+      [1_500_000_000, undefined, '1.5B'],
+      [12_500, { locale: 'zh-CN', unitCase: 'lower' }, '12.5k'],
+      [1_250_000, { locale: 'zh-CN', unitCase: 'lower' }, '1.25m'],
+      [1_500_000_000, { locale: 'zh-CN', unitCase: 'lower' }, '1.5b'],
+      [-2_500_000, undefined, '-2.5M'],
+      [Number.NaN, undefined, '—'],
+      [999_999, undefined, '1M'],
+      [999_999_999, undefined, '1B'],
+    ]) {
+      expect(formatCompactAmount(amount, options)).toBe(expected);
+    }
   });
 
   it('converts numeric inputs with explicit K, M, and B units', () => {
@@ -41,6 +162,79 @@ describe('formatCompactAmount', () => {
     expect(convertAmountFromBaseUnits(1_500_000_000, 'M')).toBe(1_500);
     expect(convertAmountFromBaseUnits(1_500_000_000, 'B')).toBe(1.5);
     expect(convertAmountToBaseUnits(10, 'G')).toBeNull();
+  });
+});
+
+describe('advisorFormatting', () => {
+  it('formats compact values with two decimals', () => {
+    expect(formatAdvisorCompactValue(999)).toBe('999.00');
+    expect(formatAdvisorCompactValue(1234)).toBe('1.23K');
+    expect(formatAdvisorCompactValue(1250000)).toBe('1.25M');
+  });
+
+  it('formats daily profit from hourly profit', () => {
+    expect(formatAdvisorDailyProfitValue(1000)).toBe('24.00K');
+    expect(formatAdvisorDailyProfitValue(0)).toBe('0.00');
+  });
+});
+
+describe('itemIconSprite', () => {
+  it('maps item hrids to collision-safe SVG symbol references', () => {
+    expect(itemIconNameFromHrid('/items/gatherer_cape')).toBe('gatherer_cape');
+    expect(itemIconSymbolId('/items/gatherer_cape')).toBe('mwi-item-icon-gatherer_cape');
+    expect(itemIconHref('/items/gatherer_cape')).toBe('#mwi-item-icon-gatherer_cape');
+    expect(itemIconHref('/items/not safe')).toBe('');
+  });
+
+  it('resolves the current sprite path from the official asset manifest', () => {
+    expect(
+      resolveOfficialItemSpriteUrl({
+        files: {
+          'static/media/items_sprite.abc123.svg': '/static/media/items_sprite.abc123.svg',
+        },
+      }),
+    ).toBe('https://www.milkywayidle.com/static/media/items_sprite.abc123.svg');
+  });
+
+  it('rejects manifests that omit the item sprite', () => {
+    expect(() => resolveOfficialItemSpriteUrl({ files: {} })).toThrow(/item sprite/i);
+  });
+});
+
+describe('gameMode', () => {
+  it('normalizes ironcow and defaults every other value to standard', () => {
+    expect(GAME_MODE_STANDARD).toBe('standard');
+    expect(GAME_MODE_IRONCOW).toBe('ironcow');
+    for (const mode of ['ironcow', 'IRONCOW', '  IronCow  ']) expect(normalizeGameMode(mode)).toBe('ironcow');
+    for (const mode of ['standard', 'bogus', '', undefined, null, 123])
+      expect(normalizeGameMode(mode)).toBe('standard');
+  });
+});
+
+describe('normalizeAbilitySlotIndex', () => {
+  it('floors numeric input, applies the fallback and stays idempotent across UI and store calls', () => {
+    // null and the empty string map to slot zero under Number coercion.
+    for (const [input, expected] of [
+      [1, 1],
+      [4, 4],
+      [0, 0],
+      ['2', 2],
+      [1.9, 1],
+      ['2.7', 2],
+      [null, 0],
+      ['', 0],
+      [-1, -1],
+      [-1.9, -1],
+      ['x', -1],
+      [undefined, -1],
+      [NaN, -1],
+      [Infinity, -1],
+    ]) {
+      const index = normalizeAbilitySlotIndex(input);
+      expect(index, String(input)).toBe(expected);
+      expect(normalizeAbilitySlotIndex(index)).toBe(index);
+    }
+    expect(normalizeAbilitySlotIndex('x', 7)).toBe(7);
   });
 });
 

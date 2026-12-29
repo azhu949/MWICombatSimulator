@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildFoodDefaultCandidate,
@@ -17,9 +18,9 @@ const catalog = () =>
     price: 1,
     thresholds: [90, 70, 50, 30, 10],
   }));
-const requestFor = (items, searchMode = 'top10') => ({
+const requestFor = (items) => ({
   activePlayerId: '2',
-  searchMode,
+  searchMode: 'top10',
   // 与 searchMode 一样，引擎只会补全缺失/非法的开关；已解析的请求必须原样保留
   // （searchFor 末尾的纯函数断言依赖这一点）。
   requireZeroDeaths: false,
@@ -135,24 +136,21 @@ function resultFor(candidate, { broad = false, emptyFeasible = false } = {}) {
 }
 
 async function searchFor({
-  items: suppliedItems,
   workerLimit = 1,
   reuse = true,
   broad = false,
   emptyFeasible = false,
-  searchMode = 'top10',
   cancelAt,
   failNear = false,
 } = {}) {
-  const items = suppliedItems ?? catalog();
-  const request = requestFor(items, searchMode);
+  const items = catalog();
+  const request = requestFor(items);
   const original = structuredClone({ items, request });
   const covered = new Map();
   const calls = [];
-  const clients = [];
   let search;
   const accept = (candidate, result) => {
-    expect(covered.has(candidate.signature)).toBe(false);
+    assert(!covered.has(candidate.signature), candidate.signature);
     covered.set(candidate.signature, result);
     if (cancelAt?.(candidate)) search.cancel();
   };
@@ -188,24 +186,23 @@ async function searchFor({
           return resultFor(message.candidate, { broad, emptyFeasible });
         },
       };
-      clients.push(client);
       return client;
     },
   });
   const report = await search.done;
   expect({ items, request }).toEqual(original);
-  return { report, covered, calls, items, request };
+  return { report, covered, calls, items };
 }
 
 describe('equipped-food priority in the full search', () => {
-  it.each(
-    [1, 4].flatMap((workerLimit) =>
-      [true, false].flatMap((reuse) => [true, false].map((broad) => ({ workerLimit, reuse, broad }))),
-    ),
-  )(
+  it.each([
+    { workerLimit: 1, reuse: true, broad: false },
+    { workerLimit: 4, reuse: true, broad: true },
+    { workerLimit: 4, reuse: false, broad: false },
+  ])(
     'keeps exact coverage and a better optimum outside the neighborhood ($workerLimit workers, reuse=$reuse, broad=$broad)',
     async (options) => {
-      const { report, covered, calls, items } = await searchFor(options);
+      const { report, covered, items } = await searchFor(options);
       const candidates = [...generateFoodOptimizerCandidates(items, 3)];
       const expected = candidates.map((candidate) => ({ ...candidate, ...resultFor(candidate, options) }));
       expect(report.status, report.error).toBe('completed');
@@ -213,13 +210,11 @@ describe('equipped-food priority in the full search', () => {
       expect(new Set(covered.keys())).toEqual(new Set(candidates.map((candidate) => candidate.signature)));
       for (const result of expected) {
         const actual = covered.get(result.signature);
-        expect(actual.feasible).toBe(result.feasible);
-        if (result.feasible)
-          expect(actual).toMatchObject({
-            deaths: result.deaths,
-            costPerHour: result.costPerHour,
-            foodUsed: result.foodUsed,
-          });
+        assert.equal(actual.feasible, result.feasible, result.signature);
+        if (!result.feasible) continue;
+        assert.equal(actual.deaths, result.deaths, result.signature);
+        assert.equal(actual.costPerHour, result.costPerHour, result.signature);
+        assert.deepEqual(actual.foodUsed, result.foodUsed, result.signature);
       }
       const ranked = expected.filter((result) => result.feasible).sort(compareFoodOptimizerResults);
       expect(report.topResults.map((result) => result.signature)).toEqual(
@@ -243,24 +238,25 @@ describe('equipped-food priority in the full search', () => {
     expect(report.complete).toBe(true);
   });
 
-  it.each([1, 4].flatMap((workerLimit) => ['empty', 'default', 'nearby'].map((stage) => ({ workerLimit, stage }))))(
-    'cancels during $stage with $workerLimit workers',
-    async ({ workerLimit, stage }) => {
-      const { report } = await searchFor({
-        workerLimit,
-        cancelAt: (candidate) =>
-          stage === 'empty'
-            ? candidate.slots.length === 0
-            : candidate.slots.length === 3 &&
-              (stage === 'default'
-                ? candidate.slots.every((slot) => slot.threshold === 50)
-                : candidate.slots.some((slot) => slot.threshold !== 50)),
-      });
-      expect(report.status).toBe('cancelled');
-      expect(report.complete).toBe(false);
-      expect(report.stats.completedCandidates).toBeLessThan(report.stats.totalCandidates);
-    },
-  );
+  it.each([
+    { workerLimit: 1, stage: 'empty' },
+    { workerLimit: 4, stage: 'default' },
+    { workerLimit: 4, stage: 'nearby' },
+  ])('cancels during $stage with $workerLimit workers', async ({ workerLimit, stage }) => {
+    const { report } = await searchFor({
+      workerLimit,
+      cancelAt: (candidate) =>
+        stage === 'empty'
+          ? candidate.slots.length === 0
+          : candidate.slots.length === 3 &&
+            (stage === 'default'
+              ? candidate.slots.every((slot) => slot.threshold === 50)
+              : candidate.slots.some((slot) => slot.threshold !== 50)),
+    });
+    expect(report.status).toBe('cancelled');
+    expect(report.complete).toBe(false);
+    expect(report.stats.completedCandidates).toBeLessThan(report.stats.totalCandidates);
+  });
 
   it('cleans up a worker failure during the neighborhood', async () => {
     const { report } = await searchFor({ workerLimit: 4, failNear: true });

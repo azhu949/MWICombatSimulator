@@ -34,16 +34,12 @@ vi.mock('../../services/workerClient.js', () => {
     multiCalls: [],
     singleCalls: [],
     failMultiTypes: new Set(),
-    failSingleKeys: new Set(),
+    shouldFailSingle: null,
     zoneMetricResolver: null,
     labyrinthMetricResolver: null,
-    singleMetricSequenceByKey: new Map(),
-    failSingleRemainingByKey: new Map(),
-    asyncSingleDelayMs: 0,
-    asyncMultiItemDelayMs: 0,
-    asyncMultiBatchDelayMs: 0,
+    deferSingleResult: false,
+    deferMultiResults: false,
     deferMultiCompletion: false,
-    deferredMultiRuns: [],
     deferredMultiRunWaiters: [],
     activeSingleRuns: 0,
     maxConcurrentSingleRuns: 0,
@@ -56,16 +52,12 @@ vi.mock('../../services/workerClient.js', () => {
       this.multiCalls = [];
       this.singleCalls = [];
       this.failMultiTypes = new Set();
-      this.failSingleKeys = new Set();
+      this.shouldFailSingle = null;
       this.zoneMetricResolver = null;
       this.labyrinthMetricResolver = null;
-      this.singleMetricSequenceByKey = new Map();
-      this.failSingleRemainingByKey = new Map();
-      this.asyncSingleDelayMs = 0;
-      this.asyncMultiItemDelayMs = 0;
-      this.asyncMultiBatchDelayMs = 0;
+      this.deferSingleResult = false;
+      this.deferMultiResults = false;
       this.deferMultiCompletion = false;
-      this.deferredMultiRuns = [];
       this.deferredMultiRunWaiters = [];
       this.activeSingleRuns = 0;
       this.maxConcurrentSingleRuns = 0;
@@ -179,35 +171,23 @@ vi.mock('../../services/workerClient.js', () => {
           workerState.activeSingleRuns = Math.max(0, workerState.activeSingleRuns - 1);
         }
       };
-      const remainingFailures = Number(workerState.failSingleRemainingByKey.get(key) || 0);
-      if (workerState.failSingleKeys.has(key) || remainingFailures > 0) {
-        if (remainingFailures > 0) {
-          workerState.failSingleRemainingByKey.set(key, remainingFailures - 1);
-        }
-        const emitFailure = () => finish(() => handlers.onError?.(`forced single failure: ${key}`));
-        if (workerState.asyncSingleDelayMs > 0) {
-          setTimeout(emitFailure, workerState.asyncSingleDelayMs);
-        } else {
-          emitFailure();
-        }
+      if (workerState.shouldFailSingle?.(key)) {
+        finish(() => handlers.onError?.(`forced single failure: ${key}`));
         return;
       }
-      const queuedMetrics = workerState.singleMetricSequenceByKey.get(key);
-      const nextMetric =
-        Array.isArray(queuedMetrics) && queuedMetrics.length > 0
-          ? queuedMetrics.shift()
-          : payload.zone
-            ? workerState.zoneMetricResolver?.(payload.zone, workerState.singleCalls.length - 1, 'single') ||
-              defaultMetricFromZone(payload.zone, workerState.singleCalls.length - 1)
-            : workerState.labyrinthMetricResolver?.(payload.labyrinth, workerState.singleCalls.length - 1, 'single') ||
-              defaultMetricFromLabyrinth(payload.labyrinth, workerState.singleCalls.length - 1);
+      const index = workerState.singleCalls.length - 1;
+      const nextMetric = payload.zone
+        ? workerState.zoneMetricResolver?.(payload.zone, index, 'single') || defaultMetricFromZone(payload.zone, index)
+        : workerState.labyrinthMetricResolver?.(payload.labyrinth, index, 'single') ||
+          defaultMetricFromLabyrinth(payload.labyrinth, index);
       const emitSuccess = () =>
         finish(() => {
           handlers.onProgress?.({ progress: 1 });
           handlers.onResult?.(createSimResult(payload, nextMetric));
         });
-      if (workerState.asyncSingleDelayMs > 0) {
-        setTimeout(emitSuccess, workerState.asyncSingleDelayMs);
+      // 并发测试只需要等同轮任务派发完毕，无需实际等待定时器。
+      if (workerState.deferSingleResult) {
+        queueMicrotask(emitSuccess);
       } else {
         emitSuccess();
       }
@@ -271,7 +251,6 @@ vi.mock('../../services/workerClient.js', () => {
             emitBatchResult();
           },
         };
-        workerState.deferredMultiRuns.push(deferredRun);
         workerState.deferredMultiRunWaiters.shift()?.(deferredRun);
         if (targets.length > 0) {
           emitItemResult(targets[0], 0);
@@ -279,21 +258,15 @@ vi.mock('../../services/workerClient.js', () => {
         return;
       }
 
-      if (workerState.asyncMultiItemDelayMs > 0 || workerState.asyncMultiBatchDelayMs > 0) {
-        targets.forEach((target, index) => {
-          const delayMs = workerState.asyncMultiItemDelayMs * (index + 1);
-          setTimeout(() => emitItemResult(target, index), delayMs);
-        });
-        const batchDelayMs = Math.max(
-          workerState.asyncMultiBatchDelayMs,
-          workerState.asyncMultiItemDelayMs * Math.max(1, targets.length),
-        );
-        setTimeout(() => emitBatchResult(), batchDelayMs);
-        return;
+      const emitResults = () => {
+        targets.forEach(emitItemResult);
+        emitBatchResult();
+      };
+      if (workerState.deferMultiResults) {
+        queueMicrotask(emitResults);
+      } else {
+        emitResults();
       }
-
-      targets.forEach((target, index) => emitItemResult(target, index));
-      emitBatchResult();
     }
 
     stopSimulation() {}
@@ -336,7 +309,7 @@ describe('advisor store', () => {
     return { simulator, mockWorkerState };
   }
 
-  it('runs advisor across zone targets only and sorts the quick list', async () => {
+  it('scans only zones across quick rounds and persists settings only at start and finish', async () => {
     const { simulator, mockWorkerState } = createStoreWithMocks();
     simulator.advisor.filters = {
       ...simulator.advisor.filters,
@@ -349,6 +322,7 @@ describe('advisor store', () => {
       killsPerHour: 12 + index,
       deathsPerHour: 0.3 + Number(zone?.difficultyTier || 0) * 0.2,
     });
+    global.localStorage.setItem.mockClear();
 
     const rows = await simulator.runAdvisorScan();
     expect(rows.length).toBeGreaterThan(0);
@@ -356,96 +330,51 @@ describe('advisor store', () => {
     expect(rows.some((row) => row.targetType === 'labyrinth')).toBe(false);
     expect(simulator.advisor.filters).not.toHaveProperty('includeLabyrinths');
     expect(simulator.advisor.topCards.some((card) => card.key === 'labyrinth')).toBe(false);
+    const { quickRounds } = simulator.advisor.filters;
+    expect(quickRounds).toBeGreaterThan(1);
     expect(mockWorkerState.multiCalls.map((payload) => payload.type)).toEqual(
-      Array(simulator.advisor.filters.quickRounds).fill('start_simulation_all_zones'),
+      Array(quickRounds).fill('start_simulation_all_zones'),
     );
+    expect(rows.length * quickRounds).toBeGreaterThan(1);
+
+    // 修复后：advisor 设置键仅扫描开始 + 扫描完成收尾各落盘 1 次（共 2 次）。
+    const advisorKeyWrites = global.localStorage.setItem.mock.calls.filter(
+      ([key]) => key === 'mwi.advisor.settings.v1',
+    );
+    expect(advisorKeyWrites).toHaveLength(2);
+    // 落盘内容与当前设置一致（收尾写覆盖的设置快照）。
+    const persisted = JSON.parse(global.localStorage.getItem('mwi.advisor.settings.v1'));
+    expect(persisted.goalPreset).toBe(simulator.advisor.goalPreset);
+    expect(persisted.filters.quickRounds).toBe(quickRounds);
   });
 
-  it('uses the active player metrics instead of summing selected party members', async () => {
+  it('ranks zones and reports metrics for the active player even when a teammate earns more', async () => {
     const { simulator, mockWorkerState } = createStoreWithMocks();
     simulator.players[1].selected = true;
+    simulator.setActivePlayer('2');
     simulator.advisor.filters = {
       ...simulator.advisor.filters,
-      refineTopEnabled: false,
-    };
-    mockWorkerState.zoneMetricResolver = () => ({
-      profitPerHour: 0,
-      xpPerHour: 0,
-      killsPerHour: 14,
-      deathsPerHour: 0,
-      playerMetrics: {
-        player1: {
-          profitPerHour: 111,
-          xpPerHour: 222,
-          deathsPerHour: 0.25,
-        },
-        player2: {
-          profitPerHour: 999,
-          xpPerHour: 888,
-          deathsPerHour: 3.5,
-        },
-      },
-    });
-
-    const rows = await simulator.runAdvisorScan();
-
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows[0].profitPerHour).toBe(111);
-    expect(rows[0].xpPerHour).toBe(222);
-    expect(rows[0].deathsPerHour).toBe(0.25);
-    expect(simulator.advisor.metricPlayerId).toBe('1');
-    expect(simulator.advisor.metricPlayerName).toBe('Player 1');
-  });
-
-  it('ranks advisor targets by the active player metrics rather than party totals', async () => {
-    const { simulator, mockWorkerState } = createStoreWithMocks();
-    simulator.players[1].selected = true;
-    simulator.advisor.filters = {
-      ...simulator.advisor.filters,
+      quickRounds: 1,
       refineTopEnabled: false,
     };
     simulator.advisor.goalPreset = 'profit';
-    mockWorkerState.zoneMetricResolver = (_zone, index) => {
-      if (index === 0) {
-        return {
-          profitPerHour: 0,
-          xpPerHour: 0,
-          killsPerHour: 10,
-          deathsPerHour: 0.1,
-          playerMetrics: {
-            player1: { profitPerHour: 50, xpPerHour: 50, deathsPerHour: 0.1 },
-            player2: { profitPerHour: 500, xpPerHour: 500, deathsPerHour: 0.1 },
-          },
-        };
-      }
-      if (index === 1) {
-        return {
-          profitPerHour: 0,
-          xpPerHour: 0,
-          killsPerHour: 11,
-          deathsPerHour: 0.1,
-          playerMetrics: {
-            player1: { profitPerHour: 400, xpPerHour: 400, deathsPerHour: 0.1 },
-            player2: { profitPerHour: 0, xpPerHour: 0, deathsPerHour: 0.1 },
-          },
-        };
-      }
-      return {
-        profitPerHour: 0,
-        xpPerHour: 0,
-        killsPerHour: 5,
-        deathsPerHour: 0.2,
-        playerMetrics: {
-          player1: { profitPerHour: 10, xpPerHour: 10, deathsPerHour: 0.2 },
-          player2: { profitPerHour: 10, xpPerHour: 10, deathsPerHour: 0.2 },
-        },
-      };
-    };
+    // 第一张图的队伍总收益更高，第二张图的当前玩家收益更高。经验和安全性在各图间不变。
+    mockWorkerState.zoneMetricResolver = (_zone, index) => ({
+      killsPerHour: 10,
+      playerMetrics: {
+        player1: { profitPerHour: index === 0 ? 500 : 25, xpPerHour: 888, deathsPerHour: 3.5 },
+        player2: { profitPerHour: index === 1 ? 400 : 50, xpPerHour: 222, deathsPerHour: 0.25 },
+      },
+    });
 
     const rows = await simulator.runAdvisorScan();
     const zonePayload = mockWorkerState.multiCalls.find((payload) => payload.type === 'start_simulation_all_zones');
     const expectedTopZone = zonePayload?.zones?.[1];
 
+    expect(simulator.advisor.metricPlayerId).toBe('2');
+    expect(simulator.advisor.metricPlayerName).toBe('Player 2');
+    expect(rows[0].xpPerHour).toBe(222);
+    expect(rows[0].deathsPerHour).toBe(0.25);
     expect(rows[0].profitPerHour).toBe(400);
     expect(rows[0].targetHrid).toBe(expectedTopZone?.zoneHrid);
     expect(rows[0].difficultyTier).toBe(expectedTopZone?.difficultyTier);
@@ -458,6 +387,7 @@ describe('advisor store', () => {
     simulator.setActivePlayer('2');
     simulator.advisor.filters = {
       ...simulator.advisor.filters,
+      quickRounds: 1,
       refineTopEnabled: false,
     };
     mockWorkerState.zoneMetricResolver = () => ({
@@ -495,12 +425,13 @@ describe('advisor store', () => {
     simulator.queueRuntime.parallelWorkerLimit = 3;
     simulator.advisor.filters = {
       ...simulator.advisor.filters,
+      quickRounds: 1,
       refineTopEnabled: true,
       refineTopCount: 8,
       refineRounds: 2,
     };
     simulator.advisor.goalPreset = 'balanced';
-    mockWorkerState.asyncSingleDelayMs = 1;
+    mockWorkerState.deferSingleResult = true;
     mockWorkerState.zoneMetricResolver = (zone, index) => ({
       profitPerHour: 200 + index,
       xpPerHour: 100 + index,
@@ -517,7 +448,7 @@ describe('advisor store', () => {
     expect(refinedRows.every((row) => row.successfulRounds === 2)).toBe(true);
   });
 
-  it('streams quick scan rows before the batch run finishes', async () => {
+  it('streams a single quick scan even when started twice before the mapper loads', async () => {
     const { simulator, mockWorkerState } = createStoreWithMocks();
     simulator.advisor.filters = {
       ...simulator.advisor.filters,
@@ -535,9 +466,12 @@ describe('advisor store', () => {
 
     const deferredRunPromise = mockWorkerState.waitForDeferredMultiRun();
     const runPromise = simulator.runAdvisorScan();
+    // 第二次调用落在动态导入期间，此时 isRunning 尚未置位。
+    const duplicate = simulator.runAdvisorScan();
     const deferredRun = await deferredRunPromise;
 
     expect(deferredRun).toBeDefined();
+    expect(await duplicate).toEqual([]);
     const zonePayload = mockWorkerState.multiCalls.find((payload) => payload.type === 'start_simulation_all_zones');
     expect(zonePayload?.zones?.length).toBeGreaterThan(3);
     expect(simulator.advisor.runtime.isRunning).toBe(true);
@@ -548,6 +482,12 @@ describe('advisor store', () => {
     deferredRun.complete();
     const rows = await runPromise;
     expect(rows).toHaveLength(zonePayload.zones.length);
+    expect(mockWorkerState.multiCalls).toHaveLength(1);
+    expect(simulator.advisor.runtime.runId).toBe(1);
+    expect(simulator.advisor.runtime.scanInFlight).toBe(false);
+    expect(simulator.advisor.runtime.isRunning).toBe(false);
+    expect(simulator.advisor.runtime.phase).toBe('done');
+    expect(simulator.advisor.error).toBe('');
   });
 
   it('keeps refining serial when parallel worker limit is 1', async () => {
@@ -555,11 +495,12 @@ describe('advisor store', () => {
     simulator.queueRuntime.parallelWorkerLimit = 1;
     simulator.advisor.filters = {
       ...simulator.advisor.filters,
+      quickRounds: 1,
       refineTopEnabled: true,
       refineTopCount: 4,
       refineRounds: 2,
     };
-    mockWorkerState.asyncSingleDelayMs = 1;
+    mockWorkerState.deferSingleResult = true;
     mockWorkerState.zoneMetricResolver = (zone, index) => ({
       profitPerHour: 300 + index,
       xpPerHour: 150 + index,
@@ -591,12 +532,7 @@ describe('advisor store', () => {
     const survivorKey = `${survivor.targetHrid}#${survivor.difficultyTier}`;
 
     mockWorkerState.failMultiTypes.add('start_simulation_all_zones');
-    for (const candidate of candidates) {
-      const key = `${candidate.targetHrid}#${candidate.difficultyTier}`;
-      if (key !== survivorKey) {
-        mockWorkerState.failSingleKeys.add(key);
-      }
-    }
+    mockWorkerState.shouldFailSingle = (key) => key !== survivorKey;
 
     await simulator.runAdvisorScan();
 
@@ -613,7 +549,7 @@ describe('advisor store', () => {
     simulator.queueRuntime.parallelWorkerLimit = 4;
     simulator.advisor.filters = {
       ...simulator.advisor.filters,
-      refineTopEnabled: false,
+      refineTopEnabled: true,
       refineTopCount: 2,
       refineRounds: 2,
     };
@@ -624,22 +560,14 @@ describe('advisor store', () => {
       deathsPerHour: 0.05 + Number(zone?.difficultyTier || 0) * 0.05,
     });
 
-    await simulator.runAdvisorScan();
-    const targetToFail = simulator.advisor.quickRows[0];
-    const survivingTarget = simulator.advisor.quickRows[1];
-
-    mockWorkerState.singleCalls = [];
-    mockWorkerState.maxConcurrentSingleRuns = 0;
-    mockWorkerState.activeSingleRuns = 0;
-    mockWorkerState.failSingleRemainingByKey.set(`${targetToFail.targetHrid}#${targetToFail.difficultyTier}`, 2);
-    simulator.advisor.filters = {
-      ...simulator.advisor.filters,
-      refineTopEnabled: true,
-      refineTopCount: 2,
-      refineRounds: 2,
+    // 精修开始时快扫榜已经就绪，直接让第一名每轮失败，无需预跑一遍。
+    mockWorkerState.shouldFailSingle = (key) => {
+      const top = simulator.advisor.quickRows[0];
+      return key === `${top.targetHrid}#${top.difficultyTier}`;
     };
 
     await simulator.runAdvisorScan();
+    const [targetToFail, survivingTarget] = simulator.advisor.quickRows;
     const failedRow = simulator.advisor.refinedRows.find((row) => row.id === targetToFail.id);
     const survivorRow = simulator.advisor.refinedRows.find((row) => row.id === survivingTarget.id);
     expect(mockWorkerState.singleCalls).toHaveLength(4);
@@ -692,8 +620,7 @@ describe('advisor store', () => {
       ...simulator.advisor.filters,
       refineTopEnabled: false,
     };
-    mockWorkerState.asyncMultiItemDelayMs = 2;
-    mockWorkerState.asyncMultiBatchDelayMs = 20;
+    mockWorkerState.deferMultiResults = true;
 
     simulator.rerankAdvisorResults = vi.fn(() => {
       throw new Error('forced rerank failure');
@@ -748,36 +675,6 @@ describe('advisor store', () => {
     expect(simulator.advisor.error).toBe('');
     expect(simulator.advisor.quickRows[0]?.profitPerHour).toBe(topProfitAfterRerun);
     expect(topProfitAfterRerun).toBeGreaterThan(4000);
-  });
-
-  it('ignores duplicate runAdvisorScan calls while the first scan is still starting', async () => {
-    const { simulator, mockWorkerState } = createStoreWithMocks();
-    simulator.advisor.filters = {
-      ...simulator.advisor.filters,
-      refineTopEnabled: false,
-      quickRounds: 1,
-    };
-
-    // 模拟双击：第二次调用发生在第一次扫描仍停留在 loadPlayerMapperModule 的
-    // await 上（isRunning 尚未置位）的窗口内。
-    const firstRunPromise = simulator.runAdvisorScan();
-    const duplicateRows = await simulator.runAdvisorScan();
-
-    // 重复请求静默返回 []，不报 ANOTHER_RUN 错误。
-    expect(duplicateRows).toEqual([]);
-    const rows = await firstRunPromise;
-    expect(rows.length).toBeGreaterThan(0);
-
-    // 窗口期重复请求被去重：quick 批量扫描只派发一次（旧实现会并发派发两次并
-    // spawn 双 worker 池），runId 只递增一次，首次扫描完整跑完。
-    expect(mockWorkerState.multiCalls.filter((payload) => payload.type === 'start_simulation_all_zones')).toHaveLength(
-      1,
-    );
-    expect(simulator.advisor.runtime.runId).toBe(1);
-    expect(simulator.advisor.runtime.scanInFlight).toBe(false);
-    expect(simulator.advisor.runtime.isRunning).toBe(false);
-    expect(simulator.advisor.runtime.phase).toBe('done');
-    expect(simulator.advisor.error).toBe('');
   });
 
   it('applyAdvisorTarget backfills Home target without touching unrelated settings', async () => {
@@ -871,7 +768,7 @@ describe('advisor store', () => {
     expect(mockWorkerState.multiCalls).toHaveLength(0);
   });
 
-  it('records scan metadata and per-item drop rates for ironcow scans', async () => {
+  it('tracks ironcow drop rates, their freshness and the selected items after clearing results', async () => {
     const { simulator, mockWorkerState } = createStoreWithMocks();
     simulator.advisor.goalPreset = 'ironcow';
     simulator.updateAdvisorFilters({
@@ -908,9 +805,41 @@ describe('advisor store', () => {
     expect(persisted.version).toBe(1);
     expect(persisted.goalPreset).toBe('ironcow');
     expect(persisted.filters.dropItemHrids).toEqual(['/items/marine_scale']);
+
+    // 改物品 → 陈旧（updateAdvisorFilters 即时置位，rerank 保持）
+    simulator.updateAdvisorFilters({ dropItemHrids: ['/items/marine_scale', '/items/pearl'] });
+    expect(simulator.advisor.dropDataStale).toBe(true);
+    simulator.rerankAdvisorResults();
+    expect(simulator.advisor.dropDataStale).toBe(true);
+
+    // 改回原物品集合 → 复位
+    simulator.updateAdvisorFilters({ dropItemHrids: ['/items/marine_scale'] });
+    expect(simulator.advisor.dropDataStale).toBe(false);
+
+    // 切到非铁牛预设：掉落数据不参与评分 → 不标记陈旧
+    simulator.rerankAdvisorResults({ goalPreset: 'balanced' });
+    expect(simulator.advisor.dropDataStale).toBe(false);
+
+    // 切回铁牛且物品未变 → 仍不陈旧
+    simulator.rerankAdvisorResults({ goalPreset: 'ironcow' });
+    expect(simulator.advisor.dropDataStale).toBe(false);
+
+    expect(simulator.advisor.quickRows.length).toBeGreaterThan(0);
+
+    expect(simulator.clearAdvisorResults()).toBe(true);
+    // 会话内结果状态全部清空。
+    expect(simulator.advisor.quickRows).toEqual([]);
+    expect(simulator.advisor.refinedRows).toEqual([]);
+    expect(simulator.advisor.topCards).toEqual([]);
+    expect(simulator.advisor.scannedGoalPreset).toBe('');
+    expect(simulator.advisor.scannedDropItemHrids).toEqual([]);
+    expect(simulator.advisor.dropDataStale).toBe(false);
+    // 已持久化的设置不受影响。
+    expect(simulator.advisor.goalPreset).toBe('ironcow');
+    expect(simulator.advisor.filters.dropItemHrids).toEqual(['/items/marine_scale']);
   });
 
-  it('ignores residual drop item selection for non-ironcow scans', async () => {
+  it('ignores saved drops in balanced scans and refreshes them on the next ironcow scan', async () => {
     const { simulator, mockWorkerState } = createStoreWithMocks();
     // 铁牛模式选过物品后切回 balanced：物品列表随设置残留非空，
     // 但非铁牛模式不消费掉落数据，quick/refine 两条采样路径的扫描行都
@@ -947,6 +876,13 @@ describe('advisor store', () => {
     expect(simulator.advisor.filters.dropItemHrids).toEqual(['/items/marine_scale']);
     const persisted = JSON.parse(global.localStorage.getItem('mwi.advisor.settings.v1'));
     expect(persisted.filters.dropItemHrids).toEqual(['/items/marine_scale']);
+    expect(simulator.advisor.scannedGoalPreset).toBe('balanced');
+    simulator.rerankAdvisorResults({ goalPreset: 'ironcow' });
+    expect(simulator.advisor.dropDataStale).toBe(true);
+    await simulator.runAdvisorScan();
+    expect(simulator.advisor.scannedGoalPreset).toBe('ironcow');
+    expect(simulator.advisor.scannedDropItemHrids).toEqual(['/items/marine_scale']);
+    expect(simulator.advisor.dropDataStale).toBe(false);
   });
 
   it('persists settings on rerank by default and skips the storage write with persist:false', () => {
@@ -996,140 +932,6 @@ describe('advisor store', () => {
       persist: false,
     });
     expect(simulator.advisor.customWeightInputs).toEqual({ profitPerHour: 0.6, xpPerHour: 0.42 });
-  });
-
-  it('does not amplify advisor settings writes during a streaming scan', async () => {
-    const { simulator, mockWorkerState } = createStoreWithMocks();
-    // 直接赋值 filters（不经 updateAdvisorFilters），排除额外落盘干扰。
-    simulator.advisor.filters = {
-      ...simulator.advisor.filters,
-      refineTopEnabled: false,
-    };
-    mockWorkerState.zoneMetricResolver = (_zone, index) => ({
-      profitPerHour: 100 + index,
-      xpPerHour: 50 + index,
-      killsPerHour: 10,
-      deathsPerHour: 0.1,
-    });
-    global.localStorage.setItem.mockClear();
-
-    const rows = await simulator.runAdvisorScan();
-    const quickRounds = simulator.advisor.filters.quickRounds;
-
-    // 扫描确有足量流式 rerank（每个候选每轮 quick 结果触发一次），
-    // 修复前 advisor 键写入次数 ≈ 候选数 × quick 轮数 + 收尾 + 扫描开始。
-    expect(rows.length).toBeGreaterThan(0);
-    expect(mockWorkerState.multiCalls).toHaveLength(quickRounds);
-    expect(rows.length * quickRounds).toBeGreaterThan(1);
-
-    // 修复后：advisor 设置键仅扫描开始 + 扫描完成收尾各落盘 1 次（共 2 次）。
-    const advisorKeyWrites = global.localStorage.setItem.mock.calls.filter(
-      ([key]) => key === 'mwi.advisor.settings.v1',
-    );
-    expect(advisorKeyWrites).toHaveLength(2);
-    // 落盘内容与当前设置一致（收尾写覆盖的设置快照）。
-    const persisted = JSON.parse(global.localStorage.getItem('mwi.advisor.settings.v1'));
-    expect(persisted.goalPreset).toBe(simulator.advisor.goalPreset);
-    expect(persisted.filters.quickRounds).toBe(quickRounds);
-  });
-
-  it('marks ironcow drop data stale when items change after a scan', async () => {
-    const { simulator, mockWorkerState } = createStoreWithMocks();
-    simulator.advisor.goalPreset = 'ironcow';
-    simulator.updateAdvisorFilters({
-      dropItemHrids: ['/items/marine_scale'],
-      refineTopEnabled: false,
-      quickRounds: 1,
-    });
-    mockWorkerState.zoneMetricResolver = () => ({
-      profitPerHour: 100,
-      xpPerHour: 50,
-      killsPerHour: 10,
-      deathsPerHour: 0.1,
-      mockDropCountsByItem: { '/items/marine_scale': 12 },
-    });
-    await simulator.runAdvisorScan();
-    expect(simulator.advisor.dropDataStale).toBe(false);
-
-    // 改物品 → 陈旧（updateAdvisorFilters 即时置位，rerank 保持）
-    simulator.updateAdvisorFilters({ dropItemHrids: ['/items/marine_scale', '/items/pearl'] });
-    expect(simulator.advisor.dropDataStale).toBe(true);
-    simulator.rerankAdvisorResults();
-    expect(simulator.advisor.dropDataStale).toBe(true);
-
-    // 改回原物品集合 → 复位
-    simulator.updateAdvisorFilters({ dropItemHrids: ['/items/marine_scale'] });
-    expect(simulator.advisor.dropDataStale).toBe(false);
-
-    // 切到非铁牛预设：掉落数据不参与评分 → 不标记陈旧
-    simulator.rerankAdvisorResults({ goalPreset: 'balanced' });
-    expect(simulator.advisor.dropDataStale).toBe(false);
-
-    // 切回铁牛且物品未变 → 仍不陈旧
-    simulator.rerankAdvisorResults({ goalPreset: 'ironcow' });
-    expect(simulator.advisor.dropDataStale).toBe(false);
-  });
-
-  it('clears scan results via clearAdvisorResults without touching persisted settings', async () => {
-    const { simulator, mockWorkerState } = createStoreWithMocks();
-    simulator.advisor.goalPreset = 'ironcow';
-    simulator.updateAdvisorFilters({
-      dropItemHrids: ['/items/marine_scale'],
-      refineTopEnabled: false,
-      quickRounds: 1,
-    });
-    mockWorkerState.zoneMetricResolver = () => ({
-      profitPerHour: 100,
-      xpPerHour: 50,
-      killsPerHour: 10,
-      deathsPerHour: 0.1,
-      mockDropCountsByItem: { '/items/marine_scale': 12 },
-    });
-    await simulator.runAdvisorScan();
-    expect(simulator.advisor.quickRows.length).toBeGreaterThan(0);
-
-    expect(simulator.clearAdvisorResults()).toBe(true);
-    // 会话内结果状态全部清空。
-    expect(simulator.advisor.quickRows).toEqual([]);
-    expect(simulator.advisor.refinedRows).toEqual([]);
-    expect(simulator.advisor.topCards).toEqual([]);
-    expect(simulator.advisor.scannedGoalPreset).toBe('');
-    expect(simulator.advisor.scannedDropItemHrids).toEqual([]);
-    expect(simulator.advisor.dropDataStale).toBe(false);
-    // 已持久化的设置不受影响。
-    expect(simulator.advisor.goalPreset).toBe('ironcow');
-    expect(simulator.advisor.filters.dropItemHrids).toEqual(['/items/marine_scale']);
-  });
-
-  it('marks ironcow results stale until a scan runs in ironcow mode', async () => {
-    const { simulator, mockWorkerState } = createStoreWithMocks();
-    simulator.updateAdvisorFilters({
-      dropItemHrids: ['/items/marine_scale'],
-      refineTopEnabled: false,
-      quickRounds: 1,
-    });
-    mockWorkerState.zoneMetricResolver = () => ({
-      profitPerHour: 100,
-      xpPerHour: 50,
-      killsPerHour: 10,
-      deathsPerHour: 0.1,
-      mockDropCountsByItem: { '/items/marine_scale': 3 },
-    });
-
-    // 默认 balanced 扫描：scannedGoalPreset 记为 balanced
-    await simulator.runAdvisorScan();
-    expect(simulator.advisor.scannedGoalPreset).toBe('balanced');
-
-    // 切到铁牛（未重新扫描）→ 掉落数据陈旧
-    simulator.rerankAdvisorResults({ goalPreset: 'ironcow' });
-    expect(simulator.advisor.dropDataStale).toBe(true);
-
-    // 铁牛下重新扫描 → 复位
-    simulator.advisor.goalPreset = 'ironcow';
-    await simulator.runAdvisorScan();
-    expect(simulator.advisor.scannedGoalPreset).toBe('ironcow');
-    expect(simulator.advisor.scannedDropItemHrids).toEqual(['/items/marine_scale']);
-    expect(simulator.advisor.dropDataStale).toBe(false);
   });
 
   it('normalizes and persists advisor filter patches without resetting siblings', () => {

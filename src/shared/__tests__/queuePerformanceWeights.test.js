@@ -5,119 +5,63 @@ import {
 } from '../queuePerformanceWeights.js';
 
 describe('queuePerformanceWeights', () => {
-  it('rounds valid profit/xp weights to a single decimal place', () => {
-    const resolved = resolveQueuePerformanceSubweights({
-      weightProfit: 0.25,
-      weightXp: 0.35,
-    });
-
-    expect(resolved.weightProfit).toBeCloseTo(0.3, 6);
-    expect(resolved.weightXp).toBeCloseTo(0.4, 6);
-    expect(resolved.weightDeathSafety).toBeCloseTo(0.3, 6);
-    expect(resolved.weightDps).toBeCloseTo(0.15, 6);
-    expect(resolved.weightKills).toBeCloseTo(0.15, 6);
+  it('covers normalized profit/xp weight input shapes', () => {
+    for (const { input, expected } of [
+      {
+        input: { weightProfit: 0.25, weightXp: 0.35 },
+        expected: { weightProfit: 0.3, weightXp: 0.4, weightDeathSafety: 0.3, weightDps: 0.15, weightKills: 0.15 },
+      },
+      {
+        input: { weightProfit: 0.25, weightXp: 0.85 },
+        // 0.25 + 0.85 exceeds one, so the ratio is allocated as 2 and 8 tenths.
+        expected: { weightProfit: 0.2, weightXp: 0.8, weightDeathSafety: 0 },
+      },
+      {
+        input: { weightProfit: 0.3, weightXp: 1.7 },
+        expected: { weightProfit: 0.1, weightXp: 0.9, weightDeathSafety: 0, weightDps: 0, weightKills: 0 },
+      },
+    ]) {
+      const resolved = resolveQueuePerformanceSubweights(input);
+      for (const [key, value] of Object.entries(expected)) {
+        expect(resolved[key]).toBeCloseTo(value, 6);
+      }
+    }
   });
 
-  it('normalizes oversized profit/xp weights onto 0.1 steps', () => {
-    const resolved = resolveQueuePerformanceSubweights({
-      weightProfit: 0.25,
-      weightXp: 0.85,
-    });
-
-    // 0.25 + 0.85 exceeds one, so the ratio is allocated as 2 and 8 tenths.
-    expect(resolved.weightProfit).toBeCloseTo(0.2, 6);
-    expect(resolved.weightXp).toBeCloseTo(0.8, 6);
-    expect(resolved.weightDeathSafety).toBeCloseTo(0, 6);
-  });
-
-  it('keeps fully normalized oversized weights on 0.1 steps without leaking remainder to dps or kills', () => {
-    const resolved = resolveQueuePerformanceSubweights({
-      weightProfit: 0.3,
-      weightXp: 1.7,
-    });
-
-    expect(resolved.weightProfit).toBeCloseTo(0.1, 6);
-    expect(resolved.weightXp).toBeCloseTo(0.9, 6);
-    expect(resolved.weightDeathSafety).toBeCloseTo(0, 6);
-    expect(resolved.weightDps).toBeCloseTo(0, 6);
-    expect(resolved.weightKills).toBeCloseTo(0, 6);
-  });
-
-  it('caps the edited weight so profit and xp cannot exceed one together', () => {
-    const profitEdited = constrainEditedQueuePerformanceWeights(
+  it('covers edited weight caps, rounding, and remaining budget limits', () => {
+    for (const { input, editedKey, expected } of [
       {
-        weightProfit: 0.6,
-        weightXp: 0.7,
+        input: { weightProfit: 0.6, weightXp: 0.7 },
+        editedKey: 'weightProfit',
+        expected: { weightProfit: 0.3, weightXp: 0.7 },
       },
-      'weightProfit',
-    );
-    const xpEdited = constrainEditedQueuePerformanceWeights(
       {
-        weightProfit: 0.6,
-        weightXp: 0.7,
+        input: { weightProfit: 0.6, weightXp: 0.7 },
+        editedKey: 'weightXp',
+        expected: { weightProfit: 0.6, weightXp: 0.4 },
       },
-      'weightXp',
-    );
-
-    expect(profitEdited).toEqual({
-      weightProfit: 0.3,
-      weightXp: 0.7,
-    });
-    expect(xpEdited).toEqual({
-      weightProfit: 0.6,
-      weightXp: 0.4,
-    });
-  });
-
-  it('rounds both weights to a single decimal place before applying edit constraints', () => {
-    const profitEdited = constrainEditedQueuePerformanceWeights(
       {
-        weightProfit: 0.3,
-        weightXp: 0.35,
+        input: { weightProfit: 0.3, weightXp: 0.35 },
+        editedKey: 'weightProfit',
+        expected: { weightProfit: 0.3, weightXp: 0.4 },
       },
-      'weightProfit',
-    );
-    const xpEdited = constrainEditedQueuePerformanceWeights(
       {
-        weightProfit: 0.25,
-        weightXp: 0.4,
+        input: { weightProfit: 0.25, weightXp: 0.4 },
+        editedKey: 'weightXp',
+        expected: { weightProfit: 0.3, weightXp: 0.4 },
       },
-      'weightXp',
-    );
-
-    expect(profitEdited).toEqual({
-      weightProfit: 0.3,
-      weightXp: 0.4,
-    });
-    expect(xpEdited).toEqual({
-      weightProfit: 0.3,
-      weightXp: 0.4,
-    });
-  });
-
-  it('never rounds the edited weight above the remaining 0.1-step budget', () => {
-    const profitEdited = constrainEditedQueuePerformanceWeights(
       {
-        weightProfit: 0.65,
-        weightXp: 0.4,
+        input: { weightProfit: 0.65, weightXp: 0.4 },
+        editedKey: 'weightProfit',
+        expected: { weightProfit: 0.6, weightXp: 0.4 },
       },
-      'weightProfit',
-    );
-    const xpEdited = constrainEditedQueuePerformanceWeights(
       {
-        weightProfit: 0.7,
-        weightXp: 0.35,
+        input: { weightProfit: 0.7, weightXp: 0.35 },
+        editedKey: 'weightXp',
+        expected: { weightProfit: 0.7, weightXp: 0.3 },
       },
-      'weightXp',
-    );
-
-    expect(profitEdited).toEqual({
-      weightProfit: 0.6,
-      weightXp: 0.4,
-    });
-    expect(xpEdited).toEqual({
-      weightProfit: 0.7,
-      weightXp: 0.3,
-    });
+    ]) {
+      expect(constrainEditedQueuePerformanceWeights(input, editedKey)).toEqual(expected);
+    }
   });
 });

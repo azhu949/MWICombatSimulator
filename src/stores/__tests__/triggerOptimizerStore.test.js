@@ -15,6 +15,7 @@ const LTE = '/combat_trigger_comparators/less_than_equal';
 //（同 foodOptimizerStore.test.js 对 foodOptimizerSearch 的手法）。
 const controls = vi.hoisted(() => ({
   calls: [],
+  onStart: null,
   robustnessCalls: [],
   // 复核追加（2026-09-26）：与首跑复核是**同一个 store 动作的两态**，但走服务层的
   // 另一个导出 —— 单独一只桶，用例据此分清「首跑」与「追加」各被调了几次。
@@ -26,12 +27,14 @@ vi.mock('../../services/triggerOptimizerSearch.js', () => ({
   optimizeTriggers(input, callbacks) {
     return new Promise((resolve) => {
       controls.calls.push({ input, callbacks, resolve });
+      controls.onStart?.();
     });
   },
   // 换难度复核（2026-09-23）走同一个模块的动态 import，必须一并打桩。
   verifyTriggerOptimizerRobustness(input, options) {
     return new Promise((resolve) => {
       controls.robustnessCalls.push({ input, options, resolve });
+      controls.onStart?.();
     });
   },
   // 追加复验（2026-09-24）同上：动态 import 的**每个**用到的导出都得打桩，
@@ -39,6 +42,7 @@ vi.mock('../../services/triggerOptimizerSearch.js', () => ({
   appendTriggerOptimizerVerification(input, options) {
     return new Promise((resolve) => {
       controls.appendCalls.push({ input, options, resolve });
+      controls.onStart?.();
     });
   },
   // 复核追加（2026-09-26）同上：store 的两态编排里动态 import 解构出的**每一个**
@@ -47,6 +51,7 @@ vi.mock('../../services/triggerOptimizerSearch.js', () => ({
   appendTriggerOptimizerRobustness(input, options) {
     return new Promise((resolve) => {
       controls.robustnessAppendCalls.push({ input, options, resolve });
+      controls.onStart?.();
     });
   },
 }));
@@ -64,6 +69,7 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', storageMock());
   setActivePinia(createPinia());
   controls.calls = [];
+  controls.onStart = null;
   controls.robustnessCalls = [];
   controls.robustnessAppendCalls = [];
   controls.appendCalls = [];
@@ -125,15 +131,19 @@ function makeResult(overrides = {}) {
 // 注意：不能直接 `return pending` —— async 函数会收养返回的 promise，
 // 调用方 `await startPending()` 将一直等到搜索被 resolve（而 resolve 在之后）→ 死锁。
 // 因此返回普通对象包装。
-async function startPending(store) {
-  const pending = store.startTriggerOptimizer();
-  // playerMapper 冷加载 + 构建模拟玩家需要数秒（首个用例尤甚），给足等待预算。
-  await vi.waitFor(() => expect(controls.calls.length).toBeGreaterThan(0), { timeout: 20000 });
+async function startPending(start, calls = controls.calls) {
+  const nextCall = calls.length + 1;
+  const started = new Promise((resolve) => (controls.onStart = resolve));
+  const pending = start();
+  // 等到实际派发后核对服务入口。若 action 拒绝启动，也要立即报出缺失的调用。
+  await Promise.race([started, pending]);
+  controls.onStart = null;
+  expect(calls).toHaveLength(nextCall);
   return { pending };
 }
 
 async function completeStart(store, result = makeResult()) {
-  const { pending } = await startPending(store);
+  const { pending } = await startPending(() => store.startTriggerOptimizer());
   controls.calls.at(-1).resolve(result);
   await pending;
   return result;
@@ -191,10 +201,10 @@ describe('trigger optimizer store', () => {
     expect(controls.calls).toHaveLength(0);
   });
 
-  it('runs the search with the active player, zone and weights, then stores the fresh result', async () => {
+  it('uses the active player, zone and weights and expires the fresh report on a settings change', async () => {
     const store = importedStore();
     const result = makeResult();
-    const { pending } = await startPending(store);
+    const { pending } = await startPending(() => store.startTriggerOptimizer());
 
     const { input, callbacks } = controls.calls.at(-1);
     expect(input.playerConfig.id).toBe('1');
@@ -233,10 +243,23 @@ describe('trigger optimizer store', () => {
     expect(store.triggerOptimizer.results.bestTriggerMap).toEqual(result.bestTriggerMap);
     expect(store.triggerOptimizerReportStale).toBe(false);
     expect(store.triggerOptimizer.runtime.serviceRunInFlight).toBe(false);
+
+    expect(store.setTriggerOptimizerSettings({ maxRounds: 3 })).toBe(true);
+    expect(store.triggerOptimizer.settings.maxRounds).toBe(3);
+    expect(store.triggerOptimizer.results.stale).toBe(true);
+    expect(store.triggerOptimizerReportStale).toBe(true);
+
+    // 落盘可回读（simulatorStorage 的版本化键）。
+    const raw = JSON.parse(global.localStorage.getItem('mwi.triggerOptimizer.settings.v1'));
+    expect(raw.maxRounds).toBe(3);
+    expect(raw.version).toBe(1);
   }, 30000);
 
-  it('applies recommended triggers without touching food keys and reverts completely', async () => {
+  it('applies only ability changes and defers reverting them until other work finishes', async () => {
     const store = importedStore();
+    expect(store.applyTriggerOptimizerResult()).toBe(false);
+    expect(store.triggerOptimizer.runtime.error).toBe('common:triggerOptimizer.noResults');
+
     const foodTrigger = [customTrigger(10)];
     const beforeMap = {
       '/items/donut': foodTrigger,
@@ -255,6 +278,18 @@ describe('trigger optimizer store', () => {
     expect(store.triggerOptimizer.baselineSnapshot.triggerMap).toEqual(beforeMap);
     expect(store.triggerOptimizer.results.changeDescriptors.length).toBeGreaterThan(0);
 
+    const appliedMap = JSON.parse(JSON.stringify(store.activePlayer.triggerMap));
+    const snapshotBefore = store.triggerOptimizer.baselineSnapshot;
+
+    store.pricing.isLoading = true;
+
+    expect(store.revertTriggerOptimizerChanges()).toBe(false);
+    expect(store.triggerOptimizer.runtime.error).toBe('common:triggerOptimizer.busy');
+    // 玩家 triggerMap 与基线快照都必须原样保留（撤销没有写回）。
+    expect(store.activePlayer.triggerMap).toEqual(appliedMap);
+    expect(store.triggerOptimizer.baselineSnapshot).toEqual(snapshotBefore);
+
+    store.pricing.isLoading = false;
     expect(store.revertTriggerOptimizerChanges()).toBe(true);
     expect(store.activePlayer.triggerMap).toEqual(beforeMap);
     expect(store.triggerOptimizer.baselineSnapshot).toBeNull();
@@ -306,28 +341,6 @@ describe('trigger optimizer store', () => {
     expect(store.triggerOptimizer.baselineSnapshot).not.toBeNull();
   }, 30000);
 
-  // 撤销与应用共用运行互斥闸门（2026-09-27）：任何其它在途任务期间，撤销必须与
-  // apply 一样被拒——页面 canRevert 早已按此口径禁用，这里是 store 层的回归锚点。
-  it('blocks revert while another feature run is in flight', async () => {
-    const store = importedStore();
-    await completeStart(store);
-    expect(store.applyTriggerOptimizerResult()).toBe(true);
-    const appliedMap = JSON.parse(JSON.stringify(store.activePlayer.triggerMap));
-    const snapshotBefore = store.triggerOptimizer.baselineSnapshot;
-
-    store.pricing.isLoading = true;
-
-    expect(store.revertTriggerOptimizerChanges()).toBe(false);
-    expect(store.triggerOptimizer.runtime.error).toBe('common:triggerOptimizer.busy');
-    // 玩家 triggerMap 与基线快照都必须原样保留（撤销没有写回）。
-    expect(store.activePlayer.triggerMap).toEqual(appliedMap);
-    expect(store.triggerOptimizer.baselineSnapshot).toEqual(snapshotBefore);
-
-    store.pricing.isLoading = false;
-    expect(store.revertTriggerOptimizerChanges()).toBe(true);
-    expect(store.triggerOptimizer.baselineSnapshot).toBeNull();
-  }, 30000);
-
   it('marks results stale when inputs change: apply blocked, revert still available', async () => {
     const store = importedStore();
     await completeStart(store);
@@ -344,37 +357,22 @@ describe('trigger optimizer store', () => {
     expect(store.triggerOptimizer.baselineSnapshot).toBeNull();
   }, 30000);
 
-  it('persists settings changes and flags the completed result stale', async () => {
-    const store = importedStore();
-    await completeStart(store);
-
-    expect(store.setTriggerOptimizerSettings({ maxRounds: 3 })).toBe(true);
-    expect(store.triggerOptimizer.settings.maxRounds).toBe(3);
-    expect(store.triggerOptimizer.results.stale).toBe(true);
-    expect(store.triggerOptimizerReportStale).toBe(true);
-
-    // 落盘可回读（simulatorStorage 的版本化键）。
-    const raw = JSON.parse(global.localStorage.getItem('mwi.triggerOptimizer.settings.v1'));
-    expect(raw.maxRounds).toBe(3);
-    expect(raw.version).toBe(1);
-  }, 30000);
-
   // 队伍载荷（2026-09-27）：队友集合存设置（归一化 + 落盘 + 过期标记），运行期解析成
   // **冻结副本**随 payload 传入；主角自身永不入队、未知 id 静默跳过（报告靠指纹变化自然过期）。
   it('resolves party teammates from settings and binds them into the run and fingerprint', async () => {
     const store = importedStore();
-    // 队友槽位须先导入真数据：players 2-5 常驻但默认空配置，幽灵队友防御只认
-    // importedProfileByPlayer 标记为 true 的槽位（见下一用例）。
-    store.setImportedProfileState('2', true);
     expect(store.setTriggerOptimizerPartyPlayers(['2', '2', '1', '9'])).toBe(true);
     // 归一化：去重 + 保序；主角（'1'）与未知 id（'9'）允许留在集合里，解析时排除。
     expect(store.triggerOptimizer.settings.partyPlayerIds).toEqual(['2', '1', '9']);
+    // 只有已导入的队友才参与模拟。
+    expect(resolveTriggerOptimizerTeammates(store)).toEqual([]);
+    store.setImportedProfileState('2', true);
 
     const teammates = resolveTriggerOptimizerTeammates(store);
     expect(teammates.map((player) => String(player.id))).toEqual(['2']);
     expect(teammates[0]).not.toBe(store.players[1]); // 冻结副本：不是 Pinia 的响应式对象
 
-    const { pending } = await startPending(store);
+    const { pending } = await startPending(() => store.startTriggerOptimizer());
     expect(controls.calls.at(-1).input.teammates.map((player) => String(player.id))).toEqual(['2']);
 
     controls.calls.at(-1).resolve(makeResult());
@@ -385,16 +383,6 @@ describe('trigger optimizer store', () => {
     expect(store.setTriggerOptimizerPartyPlayers(['2', '3'])).toBe(true);
     expect(store.triggerOptimizerReportStale).toBe(true);
   }, 30000);
-
-  // 幽灵队友防御（2026-10-04，与预算优化器同款）：勾选残留但队友槽位未导入
-  //（刷新后数据已丢）时，空配置玩家不得混进整队模拟 —— resolve 直接过滤。
-  it('skips unimported party slots when resolving teammates (ghost teammate guard)', () => {
-    const store = importedStore();
-    expect(store.setTriggerOptimizerPartyPlayers(['2', '3'])).toBe(true);
-
-    const teammates = resolveTriggerOptimizerTeammates(store);
-    expect(teammates).toEqual([]);
-  });
 
   // 勾选不落盘（2026-10-04）：队友配置数据是会话级的，勾选状态随会话丢弃；
   // 刷新后 store 从存储 hydrate，partyPlayerIds 必为空（残留的旧存档也被清空）。
@@ -479,15 +467,9 @@ describe('trigger optimizer store', () => {
     expect(store.triggerOptimizer.baselineSnapshot).not.toBeNull();
   }, 30000);
 
-  it('rejects apply without results and apply while stale', async () => {
-    const store = importedStore();
-    expect(store.applyTriggerOptimizerResult()).toBe(false);
-    expect(store.triggerOptimizer.runtime.error).toBe('common:triggerOptimizer.noResults');
-  });
-
   it('stop cancels the run and a late result is dropped by the runId guard', async () => {
     const store = importedStore();
-    const { pending } = await startPending(store);
+    const { pending } = await startPending(() => store.startTriggerOptimizer());
 
     store.stopTriggerOptimizer();
     expect(store.triggerOptimizer.runtime).toMatchObject({ isRunning: false, phase: 'cancelled' });
@@ -541,8 +523,7 @@ describe('trigger optimizer store', () => {
     // 搜索完成后首页设置被改过（难度 4）：复核必须用**报告记录的范围**，不是当前设置。
     store.simulationSettings.difficultyTier = 4;
 
-    const pending = store.runTriggerOptimizerRobustness();
-    await vi.waitFor(() => expect(controls.robustnessCalls.length).toBe(1), { timeout: 20000 });
+    const { pending } = await startPending(() => store.runTriggerOptimizerRobustness(), controls.robustnessCalls);
     const { input, options } = controls.robustnessCalls.at(-1);
 
     // 目标难度 = 相邻难度（fly 的合法区间 0..5，tier 0 → +1）；时长取报告当时的 24 小时。
@@ -681,8 +662,7 @@ describe('trigger optimizer store', () => {
     // 搜索完成后首页难度被改过：追加必须沿用**复核记录的**难度 1（不是重算报告范围的相邻难度）。
     store.simulationSettings.difficultyTier = 4;
 
-    const pending = store.runTriggerOptimizerRobustness();
-    await vi.waitFor(() => expect(controls.robustnessAppendCalls.length).toBe(1), { timeout: 20000 });
+    const { pending } = await startPending(() => store.runTriggerOptimizerRobustness(), controls.robustnessAppendCalls);
     const { input, options } = controls.robustnessAppendCalls.at(-1);
 
     // 首跑入口（verify 桩）一次都没被调用：报告已有结论 ⇒ 走追加路径。
@@ -844,8 +824,7 @@ describe('trigger optimizer store', () => {
       }),
     );
 
-    const pending = store.runTriggerOptimizerRobustness();
-    await vi.waitFor(() => expect(controls.robustnessAppendCalls.length).toBe(1), { timeout: 20000 });
+    const { pending } = await startPending(() => store.runTriggerOptimizerRobustness(), controls.robustnessAppendCalls);
     expect(store.triggerOptimizer.runtime.robustness.isRunning).toBe(true);
 
     store.stopTriggerOptimizer();
@@ -907,8 +886,7 @@ describe('trigger optimizer store', () => {
     // 搜索完成后首页设置被改过（难度 4）：追加必须用**报告记录的范围**（原难度 0）—— 不换难度。
     store.simulationSettings.difficultyTier = 4;
 
-    const pending = store.runTriggerOptimizerVerificationAppend();
-    await vi.waitFor(() => expect(controls.appendCalls.length).toBe(1), { timeout: 20000 });
+    const { pending } = await startPending(() => store.runTriggerOptimizerVerificationAppend(), controls.appendCalls);
     const { input, options } = controls.appendCalls.at(-1);
 
     expect(input.simulationSettings).toMatchObject({
@@ -1045,8 +1023,10 @@ describe('trigger optimizer store', () => {
     //    反解说「上限 24 轮也不够」⇒ A′ 先要补到上限（要 18 轮），再被单次护栏钳到 10 轮 ——
     //    实际派出去的轮数就必须是 10，瓶颈记为 'single'。
     store.triggerOptimizer.results.simulations = 100;
-    const guarded = store.runTriggerOptimizerVerificationAppend();
-    await vi.waitFor(() => expect(controls.appendCalls.length).toBe(1), { timeout: 20000 });
+    const { pending: guarded } = await startPending(
+      () => store.runTriggerOptimizerVerificationAppend(),
+      controls.appendCalls,
+    );
     expect(controls.appendCalls.at(-1).options.rounds).toBe(10);
     expect(controls.appendCalls.at(-1).options.plan?.limitedBy).toBe('single');
     controls.appendCalls.at(-1).resolve({ cancelled: true });
@@ -1085,8 +1065,10 @@ describe('trigger optimizer store', () => {
       ...verificationWith({ mean: 0.01, stdError: 0.02, verdict: 'inconclusive' }),
       attempts: [{ attempt: 1, rounds: 18, mergedRounds: 24, mergedVerdict: 'inconclusive' }],
     };
-    const cumulative = store.runTriggerOptimizerVerificationAppend();
-    await vi.waitFor(() => expect(controls.appendCalls.length).toBe(2), { timeout: 20000 });
+    const { pending: cumulative } = await startPending(
+      () => store.runTriggerOptimizerVerificationAppend(),
+      controls.appendCalls,
+    );
     expect(controls.appendCalls.at(-1).options.rounds).toBe(2);
     expect(controls.appendCalls.at(-1).options.plan?.limitedBy).toBe('cumulative');
     controls.appendCalls.at(-1).resolve({ cancelled: true });
@@ -1172,8 +1154,7 @@ describe('trigger optimizer store', () => {
       }),
     );
 
-    const pending = store.runTriggerOptimizerRobustness();
-    await vi.waitFor(() => expect(controls.robustnessCalls.length).toBe(1), { timeout: 20000 });
+    const { pending } = await startPending(() => store.runTriggerOptimizerRobustness(), controls.robustnessCalls);
     expect(store.triggerOptimizer.runtime.robustness.isRunning).toBe(true);
 
     store.stopTriggerOptimizer();
@@ -1201,8 +1182,7 @@ describe('trigger optimizer store', () => {
         evaluationScope: { zoneHrid: '/actions/combat/fly', difficultyTier: 0, simulationHours: 24 },
       }),
     );
-    const pending = store.runTriggerOptimizerRobustness();
-    await vi.waitFor(() => expect(controls.robustnessCalls.length).toBe(1), { timeout: 20000 });
+    const { pending } = await startPending(() => store.runTriggerOptimizerRobustness(), controls.robustnessCalls);
     // 这份报告没有复验统计（makeResult 不带 verification）⇒ 反解不出来 ⇒ 省略 rounds，由服务层
     // 缺省 6 轮兜底：旧报告的行为与自适应之前逐字一致（不留一个「凭空的计划」）。
     expect(controls.robustnessCalls.at(-1).options.rounds).toBeUndefined();
@@ -1222,7 +1202,7 @@ describe('trigger optimizer store', () => {
   }, 60000);
 
   // 报告落盘/恢复（2026-09-24）：最近一份报告自动持久化，换新 store 从存储恢复。
-  it('persists the finished report and restores it in a fresh store', async () => {
+  it('restores the saved report after empty results and deletes it only on explicit reset', async () => {
     const store = importedStore();
     await completeStart(store, makeResult());
     await nextTick();
@@ -1235,33 +1215,22 @@ describe('trigger optimizer store', () => {
     expect(stored.version).toBe(1);
     expect(stored.report.createdAt).toBe(createdAt);
 
-    // 模拟刷新/重进：全新 pinia + 全新 store，state 工厂从存储 hydrate 最近一份报告。
+    // 搜索开始或中断时的空结果不应覆盖上次报告，刷新后仍能恢复。
+    store.triggerOptimizer.results = {};
+    await nextTick();
+    expect(localStorage.getItem('mwi.triggerOptimizer.report.v1')).toBe(raw);
+    store.triggerOptimizer.results = { createdAt: 0, stale: false };
+    await nextTick();
+    expect(localStorage.getItem('mwi.triggerOptimizer.report.v1')).toBe(raw);
+
     setActivePinia(createPinia());
     const restored = useSimulatorStore();
     expect(restored.triggerOptimizer.results.createdAt).toBe(createdAt);
     expect(restored.triggerOptimizer.results.bestTriggerMap).toEqual({
       [ABILITY_HRID]: [customTrigger(500)],
     });
-  }, 60000);
 
-  // 防丢语义（核心）：结果被清空（开跑/崩溃）**不删**存储 —— 上一份报告要能找回；
-  // 只在 resetTriggerOptimizerResults（导入新存档）显式删除。
-  it('keeps the stored report when results are cleared, and deletes it only on explicit reset', async () => {
-    const store = importedStore();
-    await completeStart(store, makeResult());
-    await nextTick();
-    expect(localStorage.getItem('mwi.triggerOptimizer.report.v1')).toBeTruthy();
-
-    store.triggerOptimizer.results = {};
-    await nextTick();
-    expect(localStorage.getItem('mwi.triggerOptimizer.report.v1')).toBeTruthy();
-
-    // 空结果自带 createdAt: 0（createEmptyResult 形状）——同样既不覆盖也不删除存档。
-    store.triggerOptimizer.results = { createdAt: 0, stale: false };
-    await nextTick();
-    expect(localStorage.getItem('mwi.triggerOptimizer.report.v1')).toBeTruthy();
-
-    store.resetTriggerOptimizerResults();
+    restored.resetTriggerOptimizerResults();
     await nextTick();
     expect(localStorage.getItem('mwi.triggerOptimizer.report.v1')).toBeNull();
   }, 60000);

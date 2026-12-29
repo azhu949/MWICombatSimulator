@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { flushPromises, mount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, nextTick, ref } from 'vue';
+import BaseModal from '../components/BaseModal.vue';
+import DisclosurePanel from '../components/DisclosurePanel.vue';
+import { Button } from '../components/ui/button/index.js';
+import { applyTheme, initializeTheme, THEME_STORAGE_KEY, useTheme } from '../composables/useTheme.js';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../components/ui/accordion/index.js';
 import { SearchCombobox } from '../components/ui/combobox/index.js';
 import { NativeSelect } from '../components/ui/native-select/index.js';
@@ -10,6 +14,8 @@ import { NumberField } from '../components/ui/number-field/index.js';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '../components/ui/select/index.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs/index.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table/index.js';
+import { useI18nText } from '../composables/useI18nText.js';
+import i18next, { ensureLanguageBundle } from '../i18n/i18n.js';
 
 beforeAll(() => {
   class ResizeObserverStub {
@@ -41,7 +47,90 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+enableAutoUnmount(afterEach);
+
+describe('theme persistence', () => {
+  afterEach(() => {
+    localStorage.removeItem(THEME_STORAGE_KEY);
+    document.documentElement.classList.remove('dark');
+    delete document.documentElement.dataset.theme;
+  });
+
+  it('defaults to dark, restores light and persists manual toggles', () => {
+    localStorage.removeItem(THEME_STORAGE_KEY);
+    expect(initializeTheme()).toBe('dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    applyTheme('light');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+    expect(initializeTheme()).toBe('light');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    const { toggleTheme, theme } = useTheme();
+    toggleTheme();
+    expect(theme.value).toBe('dark');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+  });
+});
+
 describe('interactive shadcn-vue primitives', () => {
+  it('applies compact button variants', () => {
+    const wrapper = mount(Button, {
+      props: { variant: 'outline', size: 'icon-sm' },
+      slots: { default: 'Run' },
+    });
+    expect(wrapper.attributes('data-slot')).toBe('button');
+    expect(wrapper.classes()).toContain('size-8');
+    expect(wrapper.classes()).toContain('border-input');
+  });
+
+  it('opens and closes a disclosure through Reka Collapsible', async () => {
+    const wrapper = mount(DisclosurePanel, {
+      props: { title: 'Damage breakdown' },
+      slots: { default: 'Details' },
+      attachTo: document.body,
+    });
+
+    expect(wrapper.text()).not.toContain('Details');
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Details');
+    expect(wrapper.get('button').attributes('aria-expanded')).toBe('true');
+  });
+
+  it('renders BaseModal in a portal and reports button, escape, and backdrop close reasons', async () => {
+    const wrapper = mount(BaseModal, {
+      props: { open: true, title: 'Queue details' },
+      slots: { default: 'Queued simulation' },
+      attachTo: document.body,
+    });
+    await flushPromises();
+
+    const dialog = document.body.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('Queue details');
+    expect(dialog?.textContent).toContain('Queued simulation');
+
+    dialog.querySelector('button').click();
+    await flushPromises();
+    expect(wrapper.emitted('close')).toHaveLength(1);
+
+    await wrapper.setProps({ open: false });
+    await wrapper.setProps({ open: true });
+    await flushPromises();
+    const reopenedDialog = document.body.querySelector('[role="dialog"]');
+    reopenedDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flushPromises();
+    expect(wrapper.emitted('close')?.[1]?.[0]).toBe('escape');
+
+    await wrapper.setProps({ open: false });
+    await wrapper.setProps({ open: true });
+    await flushPromises();
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    await flushPromises();
+    expect(wrapper.emitted('close')?.[2]?.[0]).toBe('backdrop');
+  });
+
   it('renders Table primitives as semantic table elements', () => {
     const Host = defineComponent({
       components: { Table, TableBody, TableCell, TableHead, TableHeader, TableRow },
@@ -95,29 +184,7 @@ describe('interactive shadcn-vue primitives', () => {
     expect(wrapper.text()).toContain('Details panel');
   });
 
-  it('forwards Accordion attributes and toggles its content', async () => {
-    const Host = defineComponent({
-      components: { Accordion, AccordionContent, AccordionItem, AccordionTrigger },
-      template: `
-        <Accordion type="single" collapsible>
-          <AccordionItem value="guide">
-            <AccordionTrigger>Guide contents</AccordionTrigger>
-            <AccordionContent>Anchor links</AccordionContent>
-          </AccordionItem>
-        </Accordion>
-      `,
-    });
-    const wrapper = mount(Host, { attachTo: document.body });
-
-    expect(wrapper.text()).not.toContain('Anchor links');
-    await wrapper.get('[data-slot="accordion-trigger"]').trigger('click');
-    await flushPromises();
-
-    expect(wrapper.text()).toContain('Anchor links');
-    expect(wrapper.get('[data-slot="accordion-trigger"]').attributes('data-state')).toBe('open');
-  });
-
-  it('keeps Accordion open state controlled through v-model:model-value', async () => {
+  it('forwards aria-current to the Accordion trigger and keeps the open state controlled', async () => {
     const Host = defineComponent({
       components: { Accordion, AccordionContent, AccordionItem, AccordionTrigger },
       setup() {
@@ -127,7 +194,7 @@ describe('interactive shadcn-vue primitives', () => {
       template: `
         <Accordion type="multiple" v-model:model-value="openItems">
           <AccordionItem value="guide">
-            <AccordionTrigger>Guide contents</AccordionTrigger>
+            <AccordionTrigger aria-current="true">Guide contents</AccordionTrigger>
             <AccordionContent>Anchor links</AccordionContent>
           </AccordionItem>
         </Accordion>
@@ -135,7 +202,9 @@ describe('interactive shadcn-vue primitives', () => {
     });
     const wrapper = mount(Host, { attachTo: document.body });
 
-    // 受控：外部列表为空时不展开。
+    const trigger = wrapper.get('[data-slot="accordion-trigger"]');
+    expect(trigger.attributes('aria-current')).toBe('true');
+    expect(wrapper.get('h3').attributes('aria-current')).toBeUndefined();
     expect(wrapper.text()).not.toContain('Anchor links');
 
     // 外部写入 → 面板跟随展开（v-model 透传一旦断链，这里会红）。
@@ -144,42 +213,32 @@ describe('interactive shadcn-vue primitives', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('Anchor links');
 
-    // 点击触发器 → 反向回写外部列表。
-    await wrapper.get('[data-slot="accordion-trigger"]').trigger('click');
+    expect(trigger.attributes('data-state')).toBe('open');
+    await trigger.trigger('click');
     await flushPromises();
     expect(wrapper.vm.openItems).toEqual([]);
   });
 
-  it('forwards extra trigger attributes to the button rather than the header element', () => {
-    const Host = defineComponent({
-      components: { Accordion, AccordionContent, AccordionItem, AccordionTrigger },
-      template: `
-        <Accordion type="single" collapsible>
-          <AccordionItem value="guide">
-            <AccordionTrigger aria-current="true">Guide contents</AccordionTrigger>
-            <AccordionContent>Anchor links</AccordionContent>
-          </AccordionItem>
-        </Accordion>
-      `,
-    });
-    const wrapper = mount(Host);
-
-    // 可访问性语义（aria-*）与 data-* 必须落在可聚焦的 trigger 按钮上；包装层根元素是
-    // AccordionHeader（h3），关闭自动继承后不应再吞掉调用方透传的属性。
-    expect(wrapper.get('[data-slot="accordion-trigger"]').attributes('aria-current')).toBe('true');
-    expect(wrapper.get('h3').attributes('aria-current')).toBeUndefined();
-  });
-
-  it('updates Number Field values without exceeding the configured bounds', async () => {
+  it('labels the Number Field input and stops incrementing at its upper bound', async () => {
     const Host = defineComponent({
       components: { NumberField },
       setup() {
         const amount = ref(2);
         return { amount };
       },
-      template: '<NumberField v-model="amount" :min="1" :max="3" increment-label="Increase rounds" />',
+      template: `
+        <div>
+          <label for="round-count">Rounds</label>
+          <NumberField id="round-count" v-model="amount" :min="1" :max="3" increment-label="Increase rounds" />
+        </div>
+      `,
     });
     const wrapper = mount(Host);
+    const label = wrapper.get('label').element;
+    const input = wrapper.get('input').element;
+    expect(input.id).toBe('round-count');
+    expect(label.control).toBe(input);
+
     await flushPromises();
     const increment = wrapper.get('button[aria-label="Increase rounds"]');
 
@@ -194,25 +253,6 @@ describe('interactive shadcn-vue primitives', () => {
     await flushPromises();
     expect(wrapper.vm.amount).toBe(3);
     expect(increment.attributes('disabled')).toBeDefined();
-  });
-
-  it('forwards Number Field labels to the input instead of a stepper button', () => {
-    const Host = defineComponent({
-      components: { NumberField },
-      template: `
-        <div>
-          <label for="round-count">Rounds</label>
-          <NumberField id="round-count" :model-value="2" />
-        </div>
-      `,
-    });
-    const wrapper = mount(Host);
-
-    const label = wrapper.get('label').element;
-    const input = wrapper.get('input').element;
-    expect(input.id).toBe('round-count');
-    expect(label.control).toBe(input);
-
     wrapper.unmount();
   });
 
@@ -280,7 +320,7 @@ describe('interactive shadcn-vue primitives', () => {
     expect(wrapper.vm.selected).toBe('gamma');
   });
 
-  it('shows the full result set when opening with an existing selection', async () => {
+  it('opens the full Combobox list and refreshes the chosen label when options change', async () => {
     const Host = defineComponent({
       components: { SearchCombobox },
       setup() {
@@ -320,34 +360,13 @@ describe('interactive shadcn-vue primitives', () => {
 
     document.body.querySelectorAll('[role="option"]')[1].click();
     await flushPromises();
-    wrapper.unmount();
-  });
-
-  it('refreshes the selected Combobox label when option labels change', async () => {
-    const Host = defineComponent({
-      components: { SearchCombobox },
-      setup() {
-        const selected = ref('alpha');
-        const options = ref([
-          { value: 'alpha', label: 'Alpha' },
-          { value: 'beta', label: 'Beta' },
-        ]);
-        return { options, selected };
-      },
-      template: `<SearchCombobox v-model="selected" :options="options" aria-label="Region" />`,
-    });
-    const wrapper = mount(Host, { attachTo: document.body });
-    const input = wrapper.get('input');
-
-    await flushPromises();
-    expect(input.element.value).toBe('Alpha');
+    expect(wrapper.vm.selected).toBe('beta');
     wrapper.vm.options = [
       { value: 'alpha', label: '阿尔法' },
       { value: 'beta', label: '贝塔' },
     ];
     await flushPromises();
-    expect(input.element.value).toBe('阿尔法');
-    wrapper.unmount();
+    expect(input.element.value).toBe('贝塔');
   });
 
   it('maps an empty-string option through Reka Combobox without changing the public value', async () => {
@@ -413,5 +432,69 @@ describe('interactive shadcn-vue primitives', () => {
 
     expect(wrapper.vm.selected).toBe('composite');
     expect(trigger.text()).toContain('Composite');
+    wrapper.unmount();
+  });
+});
+
+describe('Select language refresh', () => {
+  it('refreshes the selected label without reopening the menu', async () => {
+    // 首次切换前直接预载，覆盖尚未初始化时的语言包注册。
+    expect(i18next.isInitialized).toBeFalsy();
+    await ensureLanguageBundle('en');
+    expect(i18next.isInitialized).toBe(true);
+    expect(i18next.hasResourceBundle('en', 'translation')).toBe(true);
+    expect(i18next.hasResourceBundle('en', 'common')).toBe(true);
+    await i18next.changeLanguage('en');
+    expect(i18next.t('common:menu.enhancement')).toBe('Enhancement');
+    const Host = defineComponent({
+      components: { Select, SelectContent, SelectItem, SelectTrigger },
+      setup() {
+        const selected = ref('strict');
+        const { language } = useI18nText();
+        return { language, selected };
+      },
+      template: `
+        <Select v-model="selected">
+          <SelectTrigger aria-label="Scoring mode" />
+          <SelectContent>
+            <SelectItem value="strict">{{ language === "zh" ? "严格" : "Strict" }}</SelectItem>
+          </SelectContent>
+        </Select>
+      `,
+    });
+    const wrapper = mount(Host, { attachTo: document.body });
+    await flushPromises();
+
+    expect(wrapper.get('[data-slot="select-trigger"]').text()).toContain('Strict');
+    await i18next.changeLanguage('zh');
+    await flushPromises();
+    expect(wrapper.get('[data-slot="select-trigger"]').text()).toContain('严格');
+
+    wrapper.unmount();
+    document.body.innerHTML = '';
+    await i18next.changeLanguage('en');
+  });
+});
+
+describe('Initial locale bundle failure', () => {
+  it('falls back to the default language when the initial bundle fails to load', async () => {
+    // 重新加载模块得到未被 init 污染的 i18n 实例，并把语言包加载器替换为必然失败。
+    vi.resetModules();
+    vi.doMock('../i18n/localeBundles.js', () => ({
+      DEFAULT_LANGUAGE: 'zh',
+      loadLocaleBundle: vi.fn().mockRejectedValue(new Error('locale bundle unavailable')),
+    }));
+    localStorage.setItem('i18nextLng', 'en');
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const freshI18n = await import('../i18n/i18n.js');
+    await expect(freshI18n.initI18n()).resolves.toBeDefined();
+    expect(freshI18n.default.language).toBe('zh');
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('falling back'), expect.any(Error));
+
+    warnSpy.mockRestore();
+    localStorage.removeItem('i18nextLng');
+    vi.doUnmock('../i18n/localeBundles.js');
+    vi.resetModules();
   });
 });

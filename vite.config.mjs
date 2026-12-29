@@ -26,7 +26,10 @@ const mainSiteImportScriptMeta = (() => {
 
 export default defineConfig({
   base: './',
+  // 测试只用 JSON 默认导出，避免各文件反复编译大型游戏数据对象。
+  json: { stringify: process.env.VITEST === 'true' },
   test: {
+    pool: 'threads',
     // jsdom 默认地址是 http://localhost:3000/，不在导入脚本的 @match 内，而侧栏会按
     // @match 覆盖率决定是否提供安装入口（见 AppSidebar 的 importScriptUnsupported）。
     // 统一用项目 dev 端口（脚本声明的 http://localhost:5173/*），让行为测试落在

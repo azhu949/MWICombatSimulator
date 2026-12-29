@@ -856,26 +856,19 @@ describe('simulatorStorage', () => {
   });
 
   describe('normalizeMarketItemValues（#33 形状校验直测）', () => {
-    it('保留合法条目并把等级键归一化为非负整数字符串（小数向下取整）', () => {
+    it('covers valid, invalid, and polluted market value shapes', () => {
       expect(normalizeMarketItemValues({ '/items/foo': { 0: 100, 1.7: 250 } })).toEqual({
         '/items/foo': { 0: 100, 1: 250 },
       });
-    });
 
-    it('非对象输入返回空对象', () => {
-      expect(normalizeMarketItemValues(null)).toEqual({});
-      expect(normalizeMarketItemValues([['/items/foo', { 0: 100 }]])).toEqual({});
-      expect(normalizeMarketItemValues('nope')).toEqual({});
-      expect(normalizeMarketItemValues(undefined)).toEqual({});
-    });
+      for (const value of [null, [['/items/foo', { 0: 100 }]], 'nope', undefined]) {
+        expect(normalizeMarketItemValues(value)).toEqual({});
+      }
 
-    it('丢弃非 /items/ 前缀与原型污染危险键（__proto__ 键经 JSON 形态注入）', () => {
       const protoPayload = JSON.parse('{"__proto__": {"0": 100}, "/items/foo": {"0": 100}}');
       expect(normalizeMarketItemValues(protoPayload)).toEqual({ '/items/foo': { 0: 100 } });
       expect(normalizeMarketItemValues({ foo: { 0: 100 }, constructor: { 0: 100 } })).toEqual({});
-    });
 
-    it('丢弃非法等级（负数/非数值）与非法值（零/负/非有限）', () => {
       expect(
         normalizeMarketItemValues({
           '/items/foo': {
@@ -888,9 +881,6 @@ describe('simulatorStorage', () => {
           },
         }),
       ).toEqual({ '/items/foo': { 5: 700 } });
-    });
-
-    it('等级档为空、值为全非法或档位形态非对象时该物品整体丢弃', () => {
       expect(
         normalizeMarketItemValues({
           '/items/empty': {},
@@ -904,7 +894,7 @@ describe('simulatorStorage', () => {
   });
 
   describe('normalizeMarketItemValueSources（#30 A3 形状校验直测）', () => {
-    it('保留合法 hrid 与白名单值（official/synthetic）', () => {
+    it('covers valid, invalid, and polluted market value source shapes', () => {
       expect(
         normalizeMarketItemValueSources({
           '/items/foo': 'synthetic',
@@ -914,16 +904,11 @@ describe('simulatorStorage', () => {
         '/items/foo': 'synthetic',
         '/items/bar': 'official',
       });
-    });
 
-    it('非对象输入返回空对象（旧缓存无该键 → 向后兼容）', () => {
-      expect(normalizeMarketItemValueSources(null)).toEqual({});
-      expect(normalizeMarketItemValueSources(undefined)).toEqual({});
-      expect(normalizeMarketItemValueSources(['official'])).toEqual({});
-      expect(normalizeMarketItemValueSources('synthetic')).toEqual({});
-    });
+      for (const value of [null, undefined, ['official'], 'synthetic']) {
+        expect(normalizeMarketItemValueSources(value)).toEqual({});
+      }
 
-    it('丢弃非法 hrid、危险键与非白名单值', () => {
       expect(
         normalizeMarketItemValueSources({
           foo: 'synthetic',

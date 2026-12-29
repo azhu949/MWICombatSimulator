@@ -3,6 +3,7 @@ import CombatUnit from '../combatUnit.js';
 import Equipment from '../equipment.js';
 import Monster from '../monster.js';
 import Player from '../player.js';
+import buffTypeDetailMap from '../data/buffTypeDetailMap.json';
 import combatMonsterDetailMap from '../data/combatMonsterDetailMap.json';
 
 const LEVELS = ['stamina', 'intelligence', 'attack', 'melee', 'defense', 'ranged', 'magic'];
@@ -456,6 +457,22 @@ describe('combat stat recalculation', () => {
     expect(player.combatDetails.currentManapoints).toBe(3);
   });
 
+  it('clearCCs folds its damageTaken zeroing into the recalculation baseline', () => {
+    const unit = new Player();
+    const curse = buff('/buff_uniques/clear_ccs_curse', 'damage_taken', 0, 0.04, 1_000e9);
+    unit.addBuff(curse, 0, 'attacker');
+    unit.updateCombatDetails();
+    expect(unit.combatDetails.combatStats.damageTaken).toBeCloseTo(0.04);
+    expect(unit.baseCombatStats.damageTaken).toBeCloseTo(0.04);
+
+    unit.clearCCs();
+    expect(unit.combatDetails.combatStats.damageTaken).toBe(0);
+    expect(unit.baseCombatStats.damageTaken).toBe(0);
+
+    unit.updateCombatDetails();
+    expect(unit.combatDetails.combatStats.damageTaken).toBeCloseTo(0.04);
+  });
+
   it('keeps a permanent damage-taken buff effective after reset and later recalculations', () => {
     const actual = createResetUnit('player');
     const reference = createResetUnit('player');
@@ -473,5 +490,97 @@ describe('combat stat recalculation', () => {
       expect(actual.combatDetails).toStrictEqual(reference.combatDetails);
       expect(actual.baseCombatStats).toStrictEqual(reference.baseCombatStats);
     }
+  });
+});
+
+function legacyLookup(type) {
+  return Object.values(this.combatBuffs)
+    .filter((buff) => buff.typeHrid == type)
+    .map((buff) => ({ ratioBoost: buff.ratioBoost, flatBoost: buff.flatBoost }));
+}
+
+function lookupBuff(type, ratioBoost = 0, flatBoost = 0) {
+  return { typeHrid: `/buff_types/${type}`, ratioBoost, flatBoost };
+}
+
+function createUnit(buffs, isPlayer = true, legacy = false) {
+  const unit = new CombatUnit();
+  unit.isPlayer = isPlayer;
+  unit.combatBuffs = structuredClone(buffs);
+  LEVELS.forEach((stat, index) => {
+    unit[`${stat}Level`] = 31 + index * 13;
+  });
+  if (legacy) {
+    unit.updateCombatDetails = unit.updateCombatDetailsFromBuffs;
+    unit.getBuffBoosts = legacyLookup;
+  }
+  return unit;
+}
+
+describe('buff lookup during stat recalculation', () => {
+  it.each([true, false])('matches all derived stats with mixed buff types (isPlayer = %s)', (isPlayer) => {
+    const types = Object.keys(buffTypeDetailMap);
+    const buffs = Object.fromEntries(
+      [0, 1, 2].flatMap((round) =>
+        types.map((typeHrid, index) => [
+          `${round}-${index}`,
+          {
+            uniqueHrid: `${round}-${index}`,
+            typeHrid,
+            ratioBoost: ((index % 5) - round) / 100,
+            flatBoost: (round - 1) / 10,
+          },
+        ]),
+      ),
+    );
+    const actual = createUnit(buffs, isPlayer);
+    const expected = createUnit(buffs, isPlayer, true);
+    for (let round = 0; round < 3; round += 1) {
+      actual.updateCombatDetails();
+      expected.updateCombatDetails();
+      expect(actual.combatDetails).toStrictEqual(expected.combatDetails);
+      expect(actual.baseCombatStats).toStrictEqual(expected.baseCombatStats);
+    }
+  });
+
+  it('preserves Object.values order and order-sensitive floating-point sums', () => {
+    const buffs = {};
+    // Integer keys enumerate numerically, even though they were inserted in a different order.
+    buffs['10'] = lookupBuff('armor', 0, 1);
+    buffs['2'] = lookupBuff('armor', 0, -1e16);
+    buffs['1'] = lookupBuff('armor', 0, 1e16);
+    buffs.speed1 = lookupBuff('attack_speed', 1e16);
+    buffs.other = lookupBuff('water_resistance', 0.1, 0.2);
+    buffs.speed2 = lookupBuff('attack_speed', -1e16);
+    buffs.speed3 = lookupBuff('attack_speed', 1);
+    const actual = createUnit(buffs);
+    const expected = createUnit(buffs, true, true);
+    actual.defenseLevel = expected.defenseLevel = 0;
+    actual.updateCombatDetails();
+    expected.updateCombatDetails();
+    expect(actual.combatDetails).toStrictEqual(expected.combatDetails);
+    expect(actual.combatDetails.totalArmor).toBe(1);
+    expect(actual.combatDetails.combatStats.attackInterval).toBe(3e9 / (1 + actual.attackLevel / 2000) / 2);
+  });
+
+  it('observes direct mutations, replacement, addition, and deletion on the next recalculation', () => {
+    const unit = createUnit({ first: lookupBuff('armor', 0.1, 2), second: lookupBuff('attack_speed', 0.2) });
+    const check = () => {
+      const reference = createUnit(unit.combatBuffs, true, true);
+      unit.updateCombatDetails();
+      reference.updateCombatDetails();
+      expect(unit.combatDetails).toStrictEqual(reference.combatDetails);
+    };
+    check();
+    unit.combatBuffs.first.ratioBoost = 0.7;
+    unit.combatBuffs.first.typeHrid = '/buff_types/fire_resistance';
+    unit.combatBuffs.third = lookupBuff('armor', 0.4, 3);
+    delete unit.combatBuffs.second;
+    expect(unit.getBuffBoosts('/buff_types/armor')).toEqual([{ ratioBoost: 0.4, flatBoost: 3 }]);
+    check();
+    unit.combatBuffs = { replacement: lookupBuff('max_hitpoints', 0.25, 100) };
+    check();
+    unit.combatBuffs = {};
+    check();
   });
 });

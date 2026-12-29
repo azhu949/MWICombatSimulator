@@ -1,3 +1,7 @@
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   buildEnginePrewarmUrls,
@@ -6,7 +10,7 @@ import {
   scheduleEnginePrewarm,
   resetEnginePrewarmForTests,
 } from '../enginePrewarm.js';
-import { getGlueUrlCandidates } from '../wasmEngineLoader.js';
+import { getGlueUrlCandidates, loadWasmEngine } from '../wasmEngineLoader.js';
 
 const RESPONSE = { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) };
 
@@ -17,52 +21,61 @@ function createWasmStub({ compileStreamingResult = Promise.resolve({}) } = {}) {
   };
 }
 
-describe('buildEnginePrewarmUrls', () => {
-  it('dev 布局：与 wasmEngineLoader 同目录，两级上跳到站点根', () => {
-    const urls = buildEnginePrewarmUrls({
-      moduleUrl: 'http://localhost:5173/src/services/enginePrewarm.js',
-      dev: true,
-    });
-    expect(urls.glueUrl).toBe('http://localhost:5173/engine/pkg/mwi_combat_engine.js');
-    expect(urls.wasmUrl).toBe('http://localhost:5173/engine/pkg/mwi_combat_engine_bg.wasm');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const pkgDir = resolve(root, 'engine', 'pkg');
+const gluePath = resolve(pkgDir, 'mwi_combat_engine.js');
+const wasmPath = resolve(pkgDir, 'mwi_combat_engine_bg.wasm');
+const wasmPackageBuilt = existsSync(gluePath) && existsSync(wasmPath);
+
+describe('wasmEngineLoader', () => {
+  it('warns and returns null when the wasm package is unavailable', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const engine = await loadWasmEngine({ glueUrl: new URL('./missing-wasm-package.js', import.meta.url).href });
+      expect(engine).toBeNull();
+      // 失败原因必须落日志（此前静默导致 engine_unavailable 雪崩无从定位）。
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('missing-wasm-package.js'), expect.anything());
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 
-  it('打包布局：模块位于 assets/，一级上跳到站点根（含 GitHub Pages 子路径）', () => {
-    const urls = buildEnginePrewarmUrls({
-      moduleUrl: 'https://user.github.io/mwisim/assets/index-B123.js',
-      dev: false,
+  it.runIf(wasmPackageBuilt)('loads the built wasm package and exposes the bridge probe', async () => {
+    const engine = await loadWasmEngine({
+      glueUrl: pathToFileURL(gluePath).href,
+      // Node 无法 fetch file:// URL，直接注入 wasm 字节；浏览器端可用默认路径。
+      moduleOrPath: await readFile(wasmPath),
     });
-    expect(urls.glueUrl).toBe('https://user.github.io/mwisim/engine/pkg/mwi_combat_engine.js');
-    expect(urls.wasmUrl).toBe('https://user.github.io/mwisim/engine/pkg/mwi_combat_engine_bg.wasm');
+    expect(engine).not.toBeNull();
+    expect(engine.bridge_probe(2, 3)).toContain('2+3=5');
   });
 });
 
-// 缓存键一致性（2026-10-01）：预热 URL 必须与 worker 侧 wasmEngineLoader 的
-// **胜出候选**同一 URL —— 否则预热的 HTTP 缓存 / 代码缓存对 realm 内加载无效。
-// 两模块各自以「dev ? '../..' : '..'」判定布局，此套断言把双方的胜出 URL 锁在一起。
-describe('loader 与 prewarm 的胜出 URL 一致性', () => {
-  it('dev：两模块同目录，两级上跳命中同一 glue URL', () => {
-    const loaderCandidates = getGlueUrlCandidates({
+// 预热必须命中 worker 的首选 URL，否则无法复用浏览器缓存。
+describe('buildEnginePrewarmUrls', () => {
+  it.each([
+    {
       dev: true,
-      moduleUrl: 'http://localhost:5173/src/services/wasmEngineLoader.js',
-    });
-    const prewarmUrls = buildEnginePrewarmUrls({
-      moduleUrl: 'http://localhost:5173/src/services/enginePrewarm.js',
-      dev: true,
-    });
-    expect(loaderCandidates[0]).toBe(prewarmUrls.glueUrl);
-  });
-
-  it('打包：worker bundle 与主 chunk 同处 assets/，一级上跳命中同一 glue URL', () => {
-    const loaderCandidates = getGlueUrlCandidates({
+      page: 'http://localhost:5173/src/services/enginePrewarm.js',
+      worker: 'http://localhost:5173/src/services/wasmEngineLoader.js',
+      base: 'http://localhost:5173/',
+      fallback: 'http://localhost:5173/src/',
+    },
+    {
       dev: false,
-      moduleUrl: 'https://user.github.io/mwisim/assets/worker-abc123.js',
-    });
-    const prewarmUrls = buildEnginePrewarmUrls({
-      moduleUrl: 'https://user.github.io/mwisim/assets/index-B123.js',
-      dev: false,
-    });
-    expect(loaderCandidates[0]).toBe(prewarmUrls.glueUrl);
+      page: 'https://user.github.io/mwisim/assets/index-B123.js',
+      worker: 'https://user.github.io/mwisim/assets/worker-abc123.js',
+      base: 'https://user.github.io/mwisim/',
+      fallback: 'https://user.github.io/',
+    },
+  ])('prewarms the preferred worker URL under $base', ({ dev, page, worker, base, fallback }) => {
+    const urls = buildEnginePrewarmUrls({ moduleUrl: page, dev });
+    expect(urls.glueUrl).toBe(base + 'engine/pkg/mwi_combat_engine.js');
+    expect(urls.wasmUrl).toBe(base + 'engine/pkg/mwi_combat_engine_bg.wasm');
+    expect(getGlueUrlCandidates({ dev, moduleUrl: worker })).toEqual([
+      urls.glueUrl,
+      fallback + 'engine/pkg/mwi_combat_engine.js',
+    ]);
   });
 });
 

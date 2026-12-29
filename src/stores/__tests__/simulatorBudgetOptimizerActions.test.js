@@ -18,12 +18,13 @@ import { cancelSharedWorkerRun, runSharedSingleSimulationPayload } from '../../s
 import { resolveBudgetOptimizerTeammates } from '../simulatorBudgetOptimizerActions.js';
 import { useSimulatorStore } from '../simulatorStore.js';
 
-const controls = vi.hoisted(() => ({ calls: [] }));
+const controls = vi.hoisted(() => ({ calls: [], onStart: null }));
 
 vi.mock('../../services/budgetOptimizerSearch.js', () => ({
   optimizeBudgetUpgrades(input, callbacks) {
     return new Promise((resolve) => {
       controls.calls.push({ input, callbacks, resolve });
+      controls.onStart?.();
     });
   },
 }));
@@ -76,6 +77,7 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', storageMock());
   setActivePinia(createPinia());
   controls.calls = [];
+  controls.onStart = null;
   assetValueOverrides.resolveEquipment = null;
   assetValueOverrides.resolveItem = null;
 });
@@ -152,11 +154,14 @@ function makeAbilityChainResult(candidate, { cancelled = false, stopReason = 'ex
 
 // 注意：不能直接 `return pending` —— async 函数会收养返回的 promise，
 // 调用方 `await startPending()` 将一直等到搜索被 resolve（而 resolve 在之后）→ 死锁。
-// 计数按基线对比：同一用例内二次 start 时，旧调用记录不能让 waitFor 抢跑。
+// 每次只等本次搜索桩的通知，若 action 提前返回，直接检查调用次数。
 async function startPending(store) {
-  const baseline = controls.calls.length;
+  const nextCall = controls.calls.length + 1;
+  const started = new Promise((resolve) => (controls.onStart = resolve));
   const pending = store.startBudgetOptimizer();
-  await vi.waitFor(() => expect(controls.calls.length).toBeGreaterThan(baseline), { timeout: 20000 });
+  await Promise.race([started, pending]);
+  controls.onStart = null;
+  expect(controls.calls).toHaveLength(nextCall);
   return { pending };
 }
 
@@ -269,23 +274,6 @@ describe('budget optimizer store', () => {
     expect(controls.calls).toHaveLength(0);
   });
 
-  it('reads the queue baselineSaleSide setting into the search input (default bid / ask)', async () => {
-    const store = importedStore();
-    // 缺省路径：未显式设置时按归一化默认 'bid' 透传（activeQueueState.settings 的缺省口径）。
-    const { pending } = await startPending(store);
-    expect(controls.calls.at(-1).input.saleSide).toBe('bid');
-    controls.calls.at(-1).resolve(makeResult());
-    await pending;
-
-    // ask 口径：写入 activeQueueState.settings 后由 startBudgetOptimizer 读取（与队列页/成本
-    // 弹窗同源），归一化后透传搜索层，进抵扣取价与指纹（snapshotBudgetOptimizerInput）。
-    store.updateActiveQueueSettings({ baselineSaleSide: 'ask' });
-    const { pending: askPending } = await startPending(store);
-    expect(controls.calls.at(-1).input.saleSide).toBe('ask');
-    controls.calls.at(-1).resolve(makeResult());
-    await askPending;
-  }, 30000);
-
   it('估值回退 resolver 拒绝 vendor（商店卖店价）源：卖店价不是买入成本（魔术师帽★ 回归）', async () => {
     const store = importedStore();
     // 空行情：魔术师帽★ +20 买入侧除「商店卖店价」外全链无价（真实事故场景）。
@@ -389,20 +377,6 @@ describe('budget optimizer store', () => {
     await pending;
   }, 30000);
 
-  it('rejects a second start while its own run is in flight', async () => {
-    const store = importedStore();
-    const { pending } = await startPending(store);
-
-    await store.startBudgetOptimizer();
-
-    // 自身运行中：第二次 start 直接返回，不会打开第二条运行。
-    expect(controls.calls).toHaveLength(1);
-    expect(store.budgetOptimizer.runtime.isRunning).toBe(true);
-
-    controls.calls.at(-1).resolve(makeResult());
-    await pending;
-  }, 30000);
-
   it('rejects a start while a shared worker run is in flight', async () => {
     const store = importedStore();
     startHangingSharedRun();
@@ -414,13 +388,14 @@ describe('budget optimizer store', () => {
     expect(controls.calls).toHaveLength(0);
   });
 
-  it('runs the search with the active player, zone and settings, then stores the fresh result', async () => {
+  it('runs one search with the active settings and expires the fresh report on a budget change', async () => {
     const store = importedStore();
     const result = makeResult();
     const { pending } = await startPending(store);
 
     const { input, callbacks } = controls.calls.at(-1);
     expect(input.playerConfig.id).toBe('1');
+    expect(input.saleSide).toBe('bid');
     expect(input.simulationSettings).toMatchObject({
       mode: 'zone',
       zoneHrid: '/actions/combat/fly',
@@ -437,6 +412,11 @@ describe('budget optimizer store', () => {
     expect(store.budgetOptimizer.runtime.phase).toBe('preparing');
     // 「服务调用在途」是页面「忙」计算属性的响应式锚点（见 store 的说明）：调用期必须为真。
     expect(store.budgetOptimizer.runtime.serviceRunInFlight).toBe(true);
+
+    // 重复点击开始不能派发第二次搜索。
+    await store.startBudgetOptimizer();
+    expect(controls.calls).toHaveLength(1);
+    expect(store.budgetOptimizer.runtime.isRunning).toBe(true);
 
     // 进度回调直通 runtime（含阶段计数与步数）。
     callbacks.onProgress({
@@ -478,9 +458,19 @@ describe('budget optimizer store', () => {
     expect(store.budgetOptimizer.results.finalConfig).toBeUndefined();
     expect(store.budgetOptimizerReportStale).toBe(false);
     expect(store.budgetOptimizer.runtime.serviceRunInFlight).toBe(false);
+
+    expect(store.setBudgetOptimizerSettings({ budgetCoins: 2_000_000_000 })).toBe(true);
+    expect(store.budgetOptimizer.settings.budgetCoins).toBe(2_000_000_000);
+    expect(store.budgetOptimizer.results.stale).toBe(true);
+    expect(store.budgetOptimizerReportStale).toBe(true);
+
+    // 落盘可回读（simulatorStorage 的版本化键）。
+    const raw = JSON.parse(global.localStorage.getItem('mwi.budgetOptimizer.settings.v1'));
+    expect(raw.budgetCoins).toBe(2_000_000_000);
+    expect(raw.version).toBe(1);
   }, 30000);
 
-  it('writes the chain result back to the active player on completion and reverts it completely', async () => {
+  it('writes back the chain and allows a full revert only after other work finishes', async () => {
     const store = importedStore();
     const candidates = prepareAbilityCandidateEnvironment(store);
     const level11 = candidates.find((candidate) => candidate.effect.level === 11);
@@ -490,7 +480,7 @@ describe('budget optimizer store', () => {
 
     // 链结束自动写回：主角配置更新 + 一条整链撤销快照 + 应用后指纹。
     expect(abilityLevel(store)).toBe(11);
-    const stack = store.budgetOptimizer.baselineSnapshots;
+    const stack = [...store.budgetOptimizer.baselineSnapshots];
     expect(stack).toHaveLength(1);
     expect(stack[0]).toMatchObject({ playerId: '1' });
     // 快照记录的是**应用前**的三字段全量（撤销恢复的取值来源）。
@@ -500,6 +490,13 @@ describe('budget optimizer store', () => {
     // 应用后指纹与当前输入一致：不是过期报告（否则撤销按钮会立刻消失）。
     expect(store.budgetOptimizerReportStale).toBe(false);
 
+    store.pricing.isLoading = true;
+    expect(store.revertBudgetOptimizerChanges()).toBe(false);
+    expect(store.budgetOptimizer.runtime.error).toBe('common:budgetOptimizer.busy');
+    expect(abilityLevel(store)).toBe(11);
+    expect(store.budgetOptimizer.baselineSnapshots).toEqual(stack);
+
+    store.pricing.isLoading = false;
     expect(store.revertBudgetOptimizerChanges()).toBe(true);
     expect(abilityLevel(store)).toBe(10);
     expect(store.budgetOptimizer.baselineSnapshots).toEqual([]);
@@ -597,9 +594,7 @@ describe('budget optimizer store', () => {
 
   it('does not write back a zero-step chain (nothing affordable)', async () => {
     const store = importedStore();
-    const candidates = prepareAbilityCandidateEnvironment(store);
-    const level11 = candidates.find((candidate) => candidate.effect.level === 11);
-    expect(level11).toBeTruthy();
+    prepareAbilityCandidateEnvironment(store);
 
     // steps 为空 + finalConfig 存在：零步链不写回（无快照、无应用指纹）。
     await completeStart(store, makeResult({ finalConfig: { abilities: [{ abilityHrid: BERSERK, level: 11 }] } }));
@@ -642,29 +637,6 @@ describe('budget optimizer store', () => {
     expect(store.revertBudgetOptimizerChanges()).toBe(true);
     expect(store.budgetOptimizer.baselineSnapshots).toEqual([]);
     expect(store.activePlayer.levels.stamina).toBe(staminaBefore + 1);
-  }, 30000);
-
-  it('blocks revert while another feature run is in flight', async () => {
-    const store = importedStore();
-    const candidates = prepareAbilityCandidateEnvironment(store);
-    const level11 = candidates.find((candidate) => candidate.effect.level === 11);
-
-    await completeStart(store, makeAbilityChainResult(level11));
-    const appliedLevel = abilityLevel(store);
-    // 浅拷贝数组（元素引用同）：撤销若写出，长度或内容会偏离。
-    const snapshotsBefore = [...store.budgetOptimizer.baselineSnapshots];
-
-    store.pricing.isLoading = true;
-
-    expect(store.revertBudgetOptimizerChanges()).toBe(false);
-    expect(store.budgetOptimizer.runtime.error).toBe('common:budgetOptimizer.busy');
-    // 玩家配置与撤销栈都必须原样保留（撤销没有写回）。
-    expect(abilityLevel(store)).toBe(appliedLevel);
-    expect(store.budgetOptimizer.baselineSnapshots).toEqual(snapshotsBefore);
-
-    store.pricing.isLoading = false;
-    expect(store.revertBudgetOptimizerChanges()).toBe(true);
-    expect(store.budgetOptimizer.baselineSnapshots).toEqual([]);
   }, 30000);
 
   it('reverts chain by chain: two chains unwind one at a time', async () => {
@@ -711,13 +683,6 @@ describe('budget optimizer store', () => {
     expect(abilityLevel(store)).toBe(10);
   }, 30000);
 
-  it('rejects revert without a snapshot', () => {
-    const store = importedStore();
-
-    expect(store.revertBudgetOptimizerChanges()).toBe(false);
-    expect(store.budgetOptimizer.runtime.error).toBe('common:budgetOptimizer.noChangesToRevert');
-  });
-
   it('refuses revert and writes nothing when the snapshot player no longer exists', async () => {
     const store = importedStore();
     const candidates = prepareAbilityCandidateEnvironment(store);
@@ -746,21 +711,6 @@ describe('budget optimizer store', () => {
     expect(playersAfter).toEqual(playersBefore);
   }, 30000);
 
-  it('persists settings changes and flags the completed result stale', async () => {
-    const store = importedStore();
-    await completeStart(store);
-
-    expect(store.setBudgetOptimizerSettings({ budgetCoins: 2_000_000_000 })).toBe(true);
-    expect(store.budgetOptimizer.settings.budgetCoins).toBe(2_000_000_000);
-    expect(store.budgetOptimizer.results.stale).toBe(true);
-    expect(store.budgetOptimizerReportStale).toBe(true);
-
-    // 落盘可回读（simulatorStorage 的版本化键）。
-    const raw = JSON.parse(global.localStorage.getItem('mwi.budgetOptimizer.settings.v1'));
-    expect(raw.budgetCoins).toBe(2_000_000_000);
-    expect(raw.version).toBe(1);
-  }, 30000);
-
   it('defaults to the profit objective, switches it through settings, persists and flags results stale', async () => {
     const store = importedStore();
     // 默认目标：利润（归一化缺省；切换到非默认值验证写盘与过期）。
@@ -779,11 +729,10 @@ describe('budget optimizer store', () => {
     expect(store.budgetOptimizer.settings.objective).toBe('xp');
   }, 30000);
 
-  it('persists the simulation step limit (mode + steps); invalid modes are rejected', async () => {
+  it('persists the simulation step limit (mode + steps); invalid modes are rejected', () => {
     const store = importedStore();
     // 默认「用完预算」（unlimited，旧行为：上限 = 安全阀 40）。
     expect(store.budgetOptimizer.settings.stepLimitMode).toBe('unlimited');
-    await completeStart(store);
 
     expect(store.setBudgetOptimizerSettings({ stepLimitMode: 'custom', maxChainSteps: 5 })).toBe(true);
     expect(store.budgetOptimizer.settings.stepLimitMode).toBe('custom');
@@ -795,7 +744,7 @@ describe('budget optimizer store', () => {
     // 非法模式被白名单拒绝：设置保持不变。
     expect(store.setBudgetOptimizerSettings({ stepLimitMode: 'deluxe' })).toBe(false);
     expect(store.budgetOptimizer.settings.stepLimitMode).toBe('custom');
-  }, 30000);
+  });
 
   it('rejects fractional integer fields the same way the UI draft validation does', () => {
     const store = importedStore();
@@ -808,12 +757,12 @@ describe('budget optimizer store', () => {
 
   it('resolves party teammates from settings and binds them into the run and fingerprint', async () => {
     const store = importedStore();
-    // 队友槽位须先导入真数据：players 2-5 常驻但默认空配置，幽灵队友防御只认
-    // importedProfileByPlayer 标记为 true 的槽位（见下一用例）。
-    store.setImportedProfileState('2', true);
     expect(store.setBudgetOptimizerPartyPlayers(['2', '2', '1', '9'])).toBe(true);
     // 归一化：去重 + 保序；主角（'1'）与未知 id（'9'）允许留在集合里，解析时排除。
     expect(store.budgetOptimizer.settings.partyPlayerIds).toEqual(['2', '1', '9']);
+    // 勾选未导入的常驻槽位不能产生空配置队友。
+    expect(resolveBudgetOptimizerTeammates(store)).toEqual([]);
+    store.setImportedProfileState('2', true);
 
     const teammates = resolveBudgetOptimizerTeammates(store);
     expect(teammates.map((player) => String(player.id))).toEqual(['2']);
@@ -830,16 +779,6 @@ describe('budget optimizer store', () => {
     expect(store.setBudgetOptimizerPartyPlayers(['2', '3'])).toBe(true);
     expect(store.budgetOptimizerReportStale).toBe(true);
   }, 30000);
-
-  // 幽灵队友防御（2026-10-04）：勾选残留但队友槽位未导入（刷新后数据已丢）时，
-  // 空配置玩家不得混进整队模拟 —— resolve 直接过滤，运行按单人载荷进行。
-  it('skips unimported party slots when resolving teammates (ghost teammate guard)', () => {
-    const store = importedStore();
-    expect(store.setBudgetOptimizerPartyPlayers(['2', '3'])).toBe(true);
-
-    const teammates = resolveBudgetOptimizerTeammates(store);
-    expect(teammates).toEqual([]);
-  });
 
   // 勾选不落盘（2026-10-04）：队友配置数据是会话级的，勾选状态随会话丢弃；
   // 刷新后 store 从存储 hydrate，partyPlayerIds 必为空（残留的旧存档也被清空）。
@@ -870,11 +809,12 @@ describe('budget optimizer store', () => {
   // 停止收尾（2026-10-06 修复）：stop 顶掉 runId 后，搜索层把已完成步骤收敛成取消报告 resolve
   // 回来（不抛错）——store 必须写入 results 并照常写回（既成事实），否则 UI 数据源从
   // runtime.chainSteps 切回 results.steps 时「已搜出的步骤」整段消失。
-  it('stop cancels the run; the cancelled report with completed steps is kept and written back', async () => {
+  it('keeps completed steps on stop and clears the cancelled report when restarting with ask prices', async () => {
     const store = importedStore();
     const candidates = prepareAbilityCandidateEnvironment(store);
     const level11 = candidates.find((candidate) => candidate.effect.level === 11);
     expect(level11).toBeTruthy();
+    store.updateActiveQueueSettings({ baselineSaleSide: 'ask' });
     const { pending } = await startPending(store);
 
     // 已完成一步（渐进上报，UI 运行中读 chainSteps）后，进度上报一次再点「停止」。
@@ -902,6 +842,18 @@ describe('budget optimizer store', () => {
     expect(store.budgetOptimizer.baselineSnapshots).toHaveLength(1);
     // 取消不算完成：不触发完成通知。
     expect(store.budgetOptimizer.runtime.completionNoticeId).toBe(0);
+
+    const second = await startPending(store);
+    expect(controls.calls.at(-1).input.saleSide).toBe('ask');
+    expect(store.budgetOptimizer.runtime.isRunning).toBe(true);
+    // 新链入口清空：旧取消报告不再上屏，步骤区跟随新链。
+    expect(store.budgetOptimizer.results.createdAt).toBeFalsy();
+    expect(store.budgetOptimizer.runtime.chainSteps).toEqual([]);
+
+    controls.calls.at(-1).resolve(makeResult());
+    await second.pending;
+    expect(store.budgetOptimizer.results.createdAt).toBeTruthy();
+    expect(store.budgetOptimizer.runtime.phase).toBe('done');
   }, 30000);
 
   // runId 闸门的另一半语义不变：迟到的**非取消**结果（停止后服务层异常路径漏出的 resolve）
@@ -918,30 +870,6 @@ describe('budget optimizer store', () => {
     expect(store.budgetOptimizer.runtime.phase).toBe('cancelled');
     expect(store.budgetOptimizer.results.createdAt).toBeFalsy();
     expect(store.budgetOptimizer.runtime.completionNoticeId).toBe(0);
-  }, 30000);
-
-  // 停止 → 保留取消报告 → 再点开始（用户「停一下看看、再从当前配置续跑」的完整回路）：
-  // 新链入口照常清空旧取消报告（results / chainSteps），旧数据不串进新链。
-  it('starts a fresh run after a kept cancelled report, clearing it at entrance', async () => {
-    const store = importedStore();
-    const candidates = prepareAbilityCandidateEnvironment(store);
-    const level11 = candidates.find((candidate) => candidate.effect.level === 11);
-    const first = await startPending(store);
-    store.stopBudgetOptimizer();
-    controls.calls[0].resolve(makeAbilityChainResult(level11, { cancelled: true }));
-    await first.pending;
-    expect(store.budgetOptimizer.results.cancelled).toBe(true);
-
-    const second = await startPending(store);
-    expect(store.budgetOptimizer.runtime.isRunning).toBe(true);
-    // 新链入口清空：旧取消报告不再上屏，步骤区跟随新链。
-    expect(store.budgetOptimizer.results.createdAt).toBeFalsy();
-    expect(store.budgetOptimizer.runtime.chainSteps).toEqual([]);
-
-    controls.calls[1].resolve(makeResult());
-    await second.pending;
-    expect(store.budgetOptimizer.results.createdAt).toBeTruthy();
-    expect(store.budgetOptimizer.runtime.phase).toBe('done');
   }, 30000);
 
   // 预检失败不吞旧报告（memo 0366940866278162432）：start 的同步段已越过入口预检（一次互斥检查），
@@ -1004,9 +932,12 @@ describe('budget optimizer store', () => {
     expect(store.budgetOptimizer.baselineSnapshots).toEqual([]);
   }, 30000);
 
-  it('resets session results when a player data snapshot is restored', async () => {
+  it('clears the current report and revert stack when restoring a player snapshot', async () => {
     const store = importedStore();
-    await completeStart(store);
+    const candidates = prepareAbilityCandidateEnvironment(store);
+    const level11 = candidates.find((candidate) => candidate.effect.level === 11);
+    await completeStart(store, makeAbilityChainResult(level11));
+    expect(store.budgetOptimizer.baselineSnapshots).toHaveLength(1);
     expect(store.budgetOptimizer.results.createdAt).toBeTruthy();
 
     // 空玩家配置不算「有意义的快照」（simulatorStorage 的 hasMeaningful 校验会过滤掉），
@@ -1022,23 +953,7 @@ describe('budget optimizer store', () => {
     expect(store.budgetOptimizer.runtime.error).toBe('');
   }, 30000);
 
-  it('clears the revert stack when a player data snapshot is restored', async () => {
-    const store = importedStore();
-    const candidates = prepareAbilityCandidateEnvironment(store);
-    const level11 = candidates.find((candidate) => candidate.effect.level === 11);
-    await completeStart(store, makeAbilityChainResult(level11));
-    expect(store.budgetOptimizer.baselineSnapshots).toHaveLength(1);
-
-    // 导入/恢复新存档：配置整体被替换，旧撤销栈随之作废。
-    store.players[0].levels.stamina = 77;
-    expect((await store.savePlayerDataSnapshot()).ok).toBe(true);
-    store.players[0].levels.stamina = 1;
-    expect((await store.loadPlayerDataSnapshot()).ok).toBe(true);
-
-    expect(store.budgetOptimizer.baselineSnapshots).toEqual([]);
-  }, 30000);
-
-  it('persists the finished report and restores it in a fresh store', async () => {
+  it('restores the saved report after empty results and deletes it only on explicit reset', async () => {
     const store = importedStore();
     await completeStart(store, makeResult());
     await nextTick();
@@ -1051,28 +966,19 @@ describe('budget optimizer store', () => {
     expect(stored.version).toBe(1);
     expect(stored.report.createdAt).toBe(createdAt);
 
-    // 模拟刷新/重进：全新 pinia + 全新 store，state 工厂从存储 hydrate 最近一份报告。
+    // 搜索开始或中断时的空结果不应覆盖上次报告，刷新后仍能恢复。
+    store.budgetOptimizer.results = {};
+    await nextTick();
+    expect(localStorage.getItem('mwi.budgetOptimizer.report.v1')).toBe(raw);
+    store.budgetOptimizer.results = { createdAt: 0, stale: false };
+    await nextTick();
+    expect(localStorage.getItem('mwi.budgetOptimizer.report.v1')).toBe(raw);
+
     setActivePinia(createPinia());
     const restored = useSimulatorStore();
     expect(restored.budgetOptimizer.results.createdAt).toBe(createdAt);
-  }, 60000);
 
-  it('keeps the stored report when results are cleared, and deletes it only on explicit reset', async () => {
-    const store = importedStore();
-    await completeStart(store, makeResult());
-    await nextTick();
-    expect(localStorage.getItem('mwi.budgetOptimizer.report.v1')).toBeTruthy();
-
-    store.budgetOptimizer.results = {};
-    await nextTick();
-    expect(localStorage.getItem('mwi.budgetOptimizer.report.v1')).toBeTruthy();
-
-    // 空结果自带 createdAt: 0（createEmptyBudgetOptimizerResult 形状）——同样既不覆盖也不删除存档。
-    store.budgetOptimizer.results = { createdAt: 0, stale: false };
-    await nextTick();
-    expect(localStorage.getItem('mwi.budgetOptimizer.report.v1')).toBeTruthy();
-
-    store.resetBudgetOptimizerResults();
+    restored.resetBudgetOptimizerResults();
     await nextTick();
     expect(localStorage.getItem('mwi.budgetOptimizer.report.v1')).toBeNull();
   }, 60000);

@@ -7,7 +7,6 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import FoodOptimizerPage from '../pages/FoodOptimizerPage.vue';
 import { useSimulatorStore } from '../../stores/simulatorStore.js';
 import { initI18n } from '../i18n/i18n.js';
-import appRouter from '../router/index.js';
 import FoodOptimizerDetails from '../components/FoodOptimizerDetails.vue';
 import { createFoodOptimizerReport } from '../../services/foodOptimizerSearch.js';
 import {
@@ -91,61 +90,68 @@ describe('food optimizer page', () => {
     expect(wrapper.find('[data-food-optimizer-report-reuse]').exists()).toBe(false);
   });
 
-  it.each([false, true])(
-    'blocks labyrinth optimization and restores normal targets (dungeon=%s)',
-    async (useDungeon) => {
-      const { wrapper, store } = await mountPage((current) => {
-        current.setImportedProfileState('1', true);
-        current.setSimulationMode('labyrinth');
-      });
-      const start = () => wrapper.findAll('button').find((button) => button.text().includes('开始搜索'));
-      expect(start().element.disabled).toBe(true);
-      expect(wrapper.text()).toContain('食物优化不支持迷宫，请选择普通地图或地下城。');
-      // The preview stub deliberately supplies an old, matching preview. The page
-      // must still avoid presenting it as a supported labyrinth search.
-      expect(wrapper.findAll('dd').filter((entry) => entry.text() === '—')).toHaveLength(2);
-      expect(wrapper.text()).not.toContain('110 / 110');
+  it('blocks labyrinth optimization and restores both zone and dungeon searches', async () => {
+    const { wrapper, store } = await mountPage((current) => {
+      current.setImportedProfileState('1', true);
+      current.setSimulationMode('labyrinth');
+    });
+    const start = () => wrapper.findAll('button').find((button) => button.text().includes('开始搜索'));
+    expect(start().element.disabled).toBe(true);
+    expect(wrapper.text()).toContain('食物优化不支持迷宫，请选择普通地图或地下城。');
+    // The preview stub deliberately supplies an old, matching preview. The page
+    // must still avoid presenting it as a supported labyrinth search.
+    expect(wrapper.findAll('dd').filter((entry) => entry.text() === '—')).toHaveLength(2);
+    expect(wrapper.text()).not.toContain('110 / 110');
 
+    for (const useDungeon of [false, true]) {
       store.setSimulationMode('zone');
       store.simulationSettings.useDungeon = useDungeon;
       await flushPromises();
       expect(start().element.disabled).toBe(false);
       expect(wrapper.text()).not.toContain('食物优化不支持迷宫');
-    },
-  );
+      store.setSimulationMode('labyrinth');
+      await flushPromises();
+      expect(start().element.disabled).toBe(true);
+    }
+  });
 
-  it.each(['simulation', 'payload'])('disables applying old labyrinth results described by %s', async (key) => {
-    const { wrapper, store } = await mountPage((current) => {
-      current.setImportedProfileState('1', true);
-      const input = snapshotFoodOptimizerInput(current);
-      const request = {
-        ...input,
-        inputSignature: current.foodOptimizerInputSignature,
-        payload: { ...input.simulation, players: [{ hrid: 'player1', food: [null, null, null] }] },
-      };
-      request[key] = {
+  it('blocks old labyrinth results whether the target is stored in simulation or payload', async () => {
+    const { wrapper, store } = await mountPage((current) => current.setImportedProfileState('1', true));
+    const input = snapshotFoodOptimizerInput(store);
+    const request = {
+      ...input,
+      inputSignature: store.foodOptimizerInputSignature,
+      payload: { ...input.simulation, players: [{ hrid: 'player1', food: [null, null, null] }] },
+    };
+    const food = getFoodOptimizerItems({ maxHp: 110, maxMp: 110, thresholdStepPercent: 10 })[0];
+    const candidate = buildFoodCandidate([{ ...food, threshold: 40 }]);
+    for (const key of ['simulation', 'payload']) {
+      const target = {
         ...request[key],
         zone: null,
-        labyrinth: { labyrinthHrid: current.simulationSettings.labyrinthHrid, roomLevel: 40 },
+        labyrinth: { labyrinthHrid: store.simulationSettings.labyrinthHrid, roomLevel: 40 },
       };
-      const food = getFoodOptimizerItems({ maxHp: 110, maxMp: 110, thresholdStepPercent: 10 })[0];
-      const candidate = buildFoodCandidate([{ ...food, threshold: 40 }]);
-      const report = createFoodOptimizerReport(request, [food], 1);
+      const report = createFoodOptimizerReport({ ...request, [key]: target }, [food], 1);
       Object.assign(report, {
         complete: true,
         status: 'completed',
         baseline: { foodUsed: {}, costPerHour: 0, deaths: 0, ranOutOfMana: false },
         topResults: [{ ...candidate, foodUsed: {}, costPerHour: 0, savingsPerHour: 0, deaths: 0 }],
       });
-      current.foodOptimizer.report = report;
-    });
+      store.foodOptimizer.report = report;
+      await flushPromises();
 
-    expect(store.foodOptimizerReportStale).toBe(false);
-    const apply = wrapper.findAll('button').find((button) => button.text().includes('应用方案'));
-    expect(apply.element.disabled).toBe(true);
-    expect(wrapper.text()).toContain('食物优化不支持迷宫，请选择普通地图或地下城。');
-    const start = wrapper.findAll('button').find((button) => button.text().includes('开始搜索'));
-    expect(start.element.disabled).toBe(false);
+      expect(store.foodOptimizerReportStale, key).toBe(false);
+      const apply = wrapper.findAll('button').find((button) => button.text().includes('应用方案'));
+      expect(apply.element.disabled, key).toBe(true);
+      expect(wrapper.text(), key).toContain('食物优化不支持迷宫，请选择普通地图或地下城。');
+      expect(wrapper.get('[data-food-optimizer-open-scope]').element.disabled, key).toBe(false);
+
+      store.foodOptimizer.report.request = request;
+      await flushPromises();
+      expect(apply.element.disabled, key).toBe(false);
+      expect(wrapper.text(), key).not.toContain('食物优化不支持迷宫');
+    }
   });
 
   it('keeps a stale report applicable and confirms before force-applying or restarting', async () => {
@@ -223,27 +229,47 @@ describe('food optimizer page', () => {
     expect(cells[4].text()).toBe('4');
     expect(cells[5].text()).toBe('10');
   });
-  it('registers a lazy independent Simulation page after Advisor', () => {
-    const route = appRouter.getRoutes().find((entry) => entry.name === 'food-optimizer');
-    expect(route.path).toBe('/food-optimizer');
-    expect(typeof route.components.default).toBe('function');
-    expect(route.meta).toMatchObject({ showCombatToolbar: false, navGroup: 'simulation', navOrder: 2.5 });
-  });
-
-  it('accepts configurable integer steps, persists them, and blocks invalid drafts', async () => {
+  it('requires valid inputs before opening the default scope with all foods selected', async () => {
     const { wrapper, store } = await mountPage();
+    const start = wrapper.get('[data-food-optimizer-open-scope]');
+    expect(wrapper.text()).toContain('尚未导入');
+    expect(wrapper.find('a').attributes('href')).toBe('/home');
+    expect(start.element.disabled).toBe(true);
+
     store.setImportedProfileState('1', true);
     await flushPromises();
+    expect(start.element.disabled).toBe(false);
     const inputs = wrapper.findAll('input[type="number"]');
+    expect(inputs).toHaveLength(2);
+    expect(inputs.map((input) => input.attributes('min'))).toEqual([
+      String(FOOD_OPTIMIZER_MIN_STEP_PERCENT),
+      String(FOOD_OPTIMIZER_MIN_ROUNDS),
+    ]);
+    expect(inputs.map((input) => input.attributes('max'))).toEqual([
+      String(FOOD_OPTIMIZER_MAX_STEP_PERCENT),
+      String(FOOD_OPTIMIZER_MAX_ROUNDS),
+    ]);
     expect(inputs[0].element.value).toBe('10');
     expect(inputs[1].element.value).toBe('1');
+    // 默认 1 轮是产品口径，页面必须同时披露“结论只由单次抽样证明”。
+    expect(store.foodOptimizer.settings.rounds).toBe(1);
+    const hint = wrapper.get('[data-food-optimizer-rounds-hint]').text();
+    expect(hint).toContain('重复次数越少');
+    expect(hint).toContain('单次抽样');
+
     await inputs[0].setValue('15');
     expect(store.foodOptimizer.settings.thresholdStepPercent).toBe(15);
     await inputs[0].setValue('1.5');
     await flushPromises();
     expect(inputs[0].attributes('aria-invalid')).toBe('true');
-    const start = wrapper.findAll('button').find((button) => button.text().includes('开始搜索'));
     expect(start.element.disabled).toBe(true);
+
+    await inputs[0].setValue('10');
+    await start.trigger('click');
+    await flushPromises();
+    const items = wrapper.findAll('[data-food-optimizer-scope-item]');
+    expect(items.length).toBeGreaterThan(2);
+    expect(items.every((box) => box.element.checked)).toBe(true);
   });
 
   it('opens the food scope dialog before starting and searches with the chosen foods', async () => {
@@ -331,136 +357,73 @@ describe('food optimizer page', () => {
     await wrapper.get('[data-food-optimizer-open-scope]').trigger('click');
     await flushPromises();
     expect(checkedHrids().sort()).toEqual([...kept].sort());
-  });
+    expect(wrapper.get('[data-food-optimizer-scope-summary]').text()).toContain(`已选 ${kept.length}`);
 
-  it('restores the persisted food scope on reopen in sync with the page label', async () => {
-    const catalog = getFoodOptimizerCatalogHrids();
-    const saved = [catalog[2], catalog[5]];
-    const { wrapper } = await mountPage((current) => {
-      current.setImportedProfileState('1', true);
-      current.setFoodOptimizerSettings({ foodHrids: saved });
-    });
-    // 刷新后页面标签显示已保存的范围，重新打开弹窗的默认勾选与之完全一致。
-    expect(wrapper.get('[data-food-optimizer-scope]').text()).toBe(`2/${catalog.length}`);
-    await wrapper.get('[data-food-optimizer-open-scope]').trigger('click');
-    await flushPromises();
-    const checked = wrapper
-      .findAll('[data-food-optimizer-scope-item]')
-      .filter((box) => box.element.checked)
-      .map((box) => box.attributes('data-food-optimizer-scope-item'));
-    expect(checked.sort()).toEqual([...saved].sort());
-    expect(wrapper.get('[data-food-optimizer-scope-summary]').text()).toContain(`已选 ${saved.length}`);
-  });
-
-  it('checks every food by default when no equipped food is available', async () => {
-    const { wrapper } = await mountPage((current) => current.setImportedProfileState('1', true));
-    await wrapper.get('[data-food-optimizer-open-scope]').trigger('click');
-    await flushPromises();
-    const scopeItems = () => wrapper.findAll('[data-food-optimizer-scope-item]');
-    expect(scopeItems().length).toBeGreaterThan(2);
-    expect(scopeItems().every((box) => box.element.checked)).toBe(true);
-  });
-
-  it('keeps a confirmed full selection instead of falling back to the equipped default', async () => {
-    const catalog = getFoodOptimizerCatalogHrids();
-    const { wrapper, store } = await mountPage((current) => {
-      current.setImportedProfileState('1', true);
-      current.activePlayer.food = [catalog[0], null, null];
-    });
-    vi.spyOn(store, 'startFoodOptimizer').mockImplementation(() => {});
-    await wrapper.get('[data-food-optimizer-open-scope]').trigger('click');
-    await flushPromises();
-    await wrapper
-      .findAll('button')
-      .find((button) => button.text().includes('全选'))
-      .trigger('click');
-    await flushPromises();
+    // 显式全选需保留完整数组。重开时不能回退到只勾选装备的食物。
+    await scopeButton('全选').trigger('click');
     await wrapper.get('[data-food-optimizer-scope-start]').trigger('click');
     await flushPromises();
-
-    // 全选确认后保留显式完整数组（不折叠为 null），重开仍全选而非装备默认。
     expect(store.foodOptimizer.settings.foodHrids).toEqual(catalog);
     await wrapper.get('[data-food-optimizer-open-scope]').trigger('click');
     await flushPromises();
-    expect(wrapper.findAll('[data-food-optimizer-scope-item]').every((box) => box.element.checked)).toBe(true);
+    expect(checkedHrids().sort()).toEqual([...catalog].sort());
   });
 
-  it('recommends exact top 10 and saves a switch to complete statistics', async () => {
-    const { wrapper, store } = await mountPage();
-    const mode = wrapper.get('[data-food-optimizer-search-mode]');
-    expect(mode.element.value).toBe('top10');
-    expect(mode.find('option[value="top10"]').text()).toBe('精确前 10（推荐）');
-    expect(wrapper.get('[data-food-optimizer-mode-hint]').text()).toContain('精确找出');
+  it('labels deaths by report rounds and filtering, falling back for legacy reports', async () => {
+    const { wrapper, store } = await mountPage((current) => current.setImportedProfileState('1', true));
+    const food = getFoodOptimizerItems({ maxHp: 110, maxMp: 110, thresholdStepPercent: 10 })[0];
+    const candidate = buildFoodCandidate([{ ...food, threshold: 40 }]);
+    store.foodOptimizer.runtime.phase = 'completed';
 
-    await mode.setValue('complete');
-    await flushPromises();
-
-    expect(store.foodOptimizer.settings.searchMode).toBe('complete');
-    expect(JSON.parse(localStorage.getItem('mwi.foodOptimizer.settings.v1')).searchMode).toBe('complete');
-    expect(wrapper.get('[data-food-optimizer-mode-hint]').text()).toContain('统计全部候选的可行性');
-    expect(store.foodOptimizer.preview.totalCandidates).toBe(100);
-  });
-
-  it('discloses the single-sample default of one round next to the controls', async () => {
-    const { wrapper, store } = await mountPage();
-    // 默认 1 轮是产品口径，页面必须同时披露“结论只由单次抽样证明”。
-    expect(store.foodOptimizer.settings.rounds).toBe(1);
-    const hint = wrapper.get('[data-food-optimizer-rounds-hint]').text();
-    expect(hint).toContain('重复次数越少');
-    expect(hint).toContain('单次抽样');
-  });
-
-  it.each([1, 2])('labels cumulative deaths as the sum of %i sample round(s)', async (rounds) => {
-    const { wrapper } = await mountPage((current) => {
-      current.setImportedProfileState('1', true);
-      current.setFoodOptimizerSettings({ rounds });
-      const input = snapshotFoodOptimizerInput(current);
+    for (const { rounds, deaths, requireZeroDeaths } of [
+      { rounds: 1, deaths: 0, requireZeroDeaths: true },
+      { rounds: 1, deaths: 0, requireZeroDeaths: false },
+      { rounds: 2, deaths: 1, requireZeroDeaths: false },
+    ]) {
+      store.setFoodOptimizerSettings({ rounds, requireZeroDeaths });
+      const input = snapshotFoodOptimizerInput(store);
       const request = {
         ...input,
-        inputSignature: current.foodOptimizerInputSignature,
+        inputSignature: store.foodOptimizerInputSignature,
         payload: { ...input.simulation, players: [{ hrid: 'player1', food: [null, null, null] }] },
       };
-      const food = getFoodOptimizerItems({ maxHp: 110, maxMp: 110, thresholdStepPercent: 10 })[0];
-      const candidate = buildFoodCandidate([{ ...food, threshold: 40 }]);
       const report = createFoodOptimizerReport(request, [food], 1);
       Object.assign(report, {
         complete: true,
         status: 'completed',
-        baseline: { foodUsed: {}, costPerHour: 12, deaths: rounds === 1 ? 0 : 1, ranOutOfMana: false },
-        topResults: [{ ...candidate, foodUsed: {}, costPerHour: 10, savingsPerHour: 2, deaths: rounds === 1 ? 0 : 1 }],
+        baseline: { foodUsed: {}, costPerHour: 12, deaths, ranOutOfMana: false },
+        topResults: [{ ...candidate, foodUsed: {}, costPerHour: 10, savingsPerHour: 2, deaths }],
       });
-      current.foodOptimizer.report = report;
-      current.foodOptimizer.runtime.phase = 'completed';
-    });
+      // 旧报告没有该字段：按未启用处理，与引擎的缺失回落一致。
+      if (!requireZeroDeaths) delete report.request.requireZeroDeaths;
+      store.foodOptimizer.report = report;
+      await flushPromises();
 
-    // 「累计死亡」是各轮死亡数之和：标签必须写明轮数；rounds=1 时还要在榜单旁披露
-    // 单条抽样风险，避免用户按 0 死落地、提高重复次数复核时被翻案。
-    expect(wrapper.text()).toContain(`累计死亡（${rounds} 轮抽样之和）`);
-    const hint = wrapper.find('[data-food-optimizer-single-round-deaths-hint]');
-    expect(hint.exists()).toBe(rounds === 1);
-    if (rounds === 1) expect(hint.text()).toContain('单条抽样');
-  });
+      // 「累计死亡」是各轮死亡数之和：标签必须写明轮数；rounds=1 时还要在榜单旁披露
+      // 单条抽样风险，避免用户按 0 死落地、提高重复次数复核时被翻案。
+      expect(wrapper.text()).toContain(`累计死亡（${rounds} 轮抽样之和）`);
+      const hint = wrapper.find('[data-food-optimizer-single-round-deaths-hint]');
+      expect(hint.exists(), 'rounds=' + rounds).toBe(rounds === 1);
+      if (rounds === 1) expect(hint.text()).toContain('单条抽样');
 
-  it('keeps the plain deaths label when the report rounds are unusable', async () => {
-    const { wrapper } = await mountPage((current) => {
-      current.setImportedProfileState('1', true);
-      const input = snapshotFoodOptimizerInput(current);
-      const request = {
-        ...input,
-        inputSignature: current.foodOptimizerInputSignature,
-        payload: { ...input.simulation, players: [{ hrid: 'player1', food: [null, null, null] }] },
-      };
-      const report = createFoodOptimizerReport(request, [], 0);
-      Object.assign(report, {
-        complete: true,
-        status: 'completed',
-        baseline: { foodUsed: {}, costPerHour: 12, deaths: 0, ranOutOfMana: false },
-        topResults: [],
-      });
-      delete report.request.rounds;
-      current.foodOptimizer.report = report;
-      current.foodOptimizer.runtime.phase = 'completed';
-    });
+      const note = wrapper.find('[data-food-optimizer-zero-deaths-report-hint]');
+      expect(note.exists()).toBe(requireZeroDeaths);
+      if (requireZeroDeaths) {
+        expect(note.text()).toContain('排除有死亡的方案');
+        expect(note.text()).toContain('累计死亡为 0');
+      }
+    }
+
+    const { request, baseline } = store.foodOptimizer.report;
+    const legacy = createFoodOptimizerReport({ ...request }, [], 0);
+    delete legacy.request.rounds;
+    store.foodOptimizer.report = {
+      ...legacy,
+      complete: true,
+      status: 'completed',
+      baseline: { ...baseline, deaths: 0 },
+    };
+    await flushPromises();
 
     // 旧报告/异常请求缺 rounds 时退回原标签，不显示带轮数文案与单轮提示。
     expect(wrapper.find('[data-food-optimizer-single-round-deaths-hint]').exists()).toBe(false);
@@ -468,7 +431,7 @@ describe('food optimizer page', () => {
     expect(wrapper.text()).not.toContain('轮抽样之和');
   });
 
-  it('toggles the zero-death switch, discloses it next to the controls, and persists it', async () => {
+  it('persists zero-death filtering, locks controls during search and keeps the search running on unmount', async () => {
     const { wrapper, store } = await mountPage();
     const box = () => wrapper.get('[data-food-optimizer-zero-deaths]');
     expect(box().element.checked).toBe(false);
@@ -480,64 +443,10 @@ describe('food optimizer page', () => {
     expect(JSON.parse(localStorage.getItem('mwi.foodOptimizer.settings.v1')).requireZeroDeaths).toBe(true);
     expect(wrapper.get('[data-food-optimizer-zero-deaths-hint]').text()).toContain('累计死亡');
 
-    // 搜索期间设置锁死：勾选框也必须不可改（persist:false 的前提）。
-    store.foodOptimizer.runtime.isRunning = true;
-    await flushPromises();
-    expect(box().element.disabled).toBe(true);
-  });
-
-  it.each([true, false])('labels the ranking with the zero-death criterion (%s)', async (requireZeroDeaths) => {
-    const { wrapper } = await mountPage((current) => {
-      current.setImportedProfileState('1', true);
-      current.setFoodOptimizerSettings({ requireZeroDeaths });
-      const input = snapshotFoodOptimizerInput(current);
-      const request = {
-        ...input,
-        inputSignature: current.foodOptimizerInputSignature,
-        payload: { ...input.simulation, players: [{ hrid: 'player1', food: [null, null, null] }] },
-      };
-      const food = getFoodOptimizerItems({ maxHp: 110, maxMp: 110, thresholdStepPercent: 10 })[0];
-      const candidate = buildFoodCandidate([{ ...food, threshold: 40 }]);
-      const report = createFoodOptimizerReport(request, [food], 1);
-      Object.assign(report, {
-        complete: true,
-        status: 'completed',
-        baseline: { foodUsed: {}, costPerHour: 12, deaths: 0, ranOutOfMana: false },
-        topResults: [{ ...candidate, foodUsed: {}, costPerHour: 10, savingsPerHour: 2, deaths: 0 }],
-      });
-      // 旧报告没有该字段：按未启用处理，与引擎的缺失回落一致。
-      if (!requireZeroDeaths) delete report.request.requireZeroDeaths;
-      current.foodOptimizer.report = report;
-      current.foodOptimizer.runtime.phase = 'completed';
-    });
-
-    const note = wrapper.find('[data-food-optimizer-zero-deaths-report-hint]');
-    expect(note.exists()).toBe(requireZeroDeaths);
-    if (requireZeroDeaths) {
-      expect(note.text()).toContain('排除有死亡的方案');
-      expect(note.text()).toContain('累计死亡为 0');
-    }
-  });
-
-  it('binds the numeric input bounds to the shared range constants', async () => {
-    const { wrapper } = await mountPage();
-    const inputs = wrapper.findAll('input[type="number"]');
-    expect(inputs).toHaveLength(2);
-    expect(inputs.map((input) => input.attributes('min'))).toEqual([
-      String(FOOD_OPTIMIZER_MIN_STEP_PERCENT),
-      String(FOOD_OPTIMIZER_MIN_ROUNDS),
-    ]);
-    expect(inputs.map((input) => input.attributes('max'))).toEqual([
-      String(FOOD_OPTIMIZER_MAX_STEP_PERCENT),
-      String(FOOD_OPTIMIZER_MAX_ROUNDS),
-    ]);
-  });
-
-  it('locks controls while running and does not stop on unmount', async () => {
-    const { wrapper, store } = await mountPage();
     const stop = vi.spyOn(store, 'stopFoodOptimizer');
     store.foodOptimizer.runtime.isRunning = true;
     await flushPromises();
+    expect(box().element.disabled).toBe(true);
     expect(wrapper.find('select').element.disabled).toBe(true);
     expect(wrapper.get('[data-food-optimizer-search-mode]').element.disabled).toBe(true);
     expect(wrapper.findAll('input[type="number"]').every((input) => input.element.disabled)).toBe(true);
@@ -547,14 +456,19 @@ describe('food optimizer page', () => {
     expect(store.foodOptimizer.runtime.isRunning).toBe(true);
   });
 
-  it.each(['top10', 'complete'])(
-    'keeps stop available in %s mode and unlocks settings afterward',
-    async (searchMode) => {
-      const { wrapper, store } = await mountPage((current) => current.setFoodOptimizerSettings({ searchMode }));
-      const stop = vi.spyOn(store, 'stopFoodOptimizer');
+  it('persists the change from top 10 to complete and unlocks each mode after stopping', async () => {
+    const { wrapper, store } = await mountPage();
+    const stop = vi.spyOn(store, 'stopFoodOptimizer');
+    const mode = wrapper.get('[data-food-optimizer-search-mode]');
+    expect(mode.element.value).toBe('top10');
+    expect(mode.find('option[value="top10"]').text()).toBe('精确前 10（推荐）');
+    expect(wrapper.get('[data-food-optimizer-mode-hint]').text()).toContain('精确找出');
+
+    async function stopSearch(searchMode) {
+      stop.mockClear();
       store.foodOptimizer.runtime.isRunning = true;
+      store.foodOptimizer.runtime.phase = 'searching';
       await flushPromises();
-      const mode = wrapper.get('[data-food-optimizer-search-mode]');
       expect(mode.element.disabled).toBe(true);
       await wrapper
         .findAll('button')
@@ -567,59 +481,71 @@ describe('food optimizer page', () => {
       expect(store.foodOptimizer.runtime.phase).toBe('cancelled');
       expect(mode.element.disabled).toBe(false);
       expect(mode.element.value).toBe(searchMode);
-    },
-  );
+    }
 
-  it.each([true, false])(
-    'explains top-10 counts using the report mode after settings change (complete=%s)',
-    async (complete) => {
-      const { wrapper, store } = await mountPage((current) => {
-        current.setImportedProfileState('1', true);
-        const input = snapshotFoodOptimizerInput(current);
-        const request = {
-          ...input,
-          inputSignature: current.foodOptimizerInputSignature,
-          payload: { ...input.simulation, players: [{ hrid: 'player1', food: [null, null, null] }] },
-        };
-        const food = getFoodOptimizerItems({ maxHp: 110, maxMp: 110, thresholdStepPercent: 10 })[0];
-        const candidate = buildFoodCandidate([{ ...food, threshold: 40 }]);
-        const report = createFoodOptimizerReport(request, [food], 1);
-        Object.assign(report, {
-          complete,
-          status: complete ? 'completed' : 'cancelled',
-          baseline: { foodUsed: {}, costPerHour: 15, deaths: 0, ranOutOfMana: false },
-          topResults: [{ ...candidate, foodUsed: {}, costPerHour: 10, savingsPerHour: 5, deaths: 0 }],
-        });
-        Object.assign(report.stats, {
-          totalCandidates: 100,
-          completedCandidates: 100,
-          simulatedCandidates: 10,
-          reusedCandidates: 5,
-          skippedCandidates: 5,
-          prunedCandidates: 80,
-          feasibleCandidates: 14,
-          rejectedMana: 4,
-          rejectedDeaths: 2,
-        });
-        current.foodOptimizer.report = report;
-        current.foodOptimizer.runtime.phase = report.status;
+    await stopSearch('top10');
+    await mode.setValue('complete');
+    await flushPromises();
+    expect(store.foodOptimizer.settings.searchMode).toBe('complete');
+    expect(JSON.parse(localStorage.getItem('mwi.foodOptimizer.settings.v1')).searchMode).toBe('complete');
+    expect(wrapper.get('[data-food-optimizer-mode-hint]').text()).toContain('统计全部候选的可行性');
+    expect(store.foodOptimizer.preview.totalCandidates).toBe(100);
+    await stopSearch('complete');
+  });
+
+  it('keeps top-10 counts across cancellation and mode changes', async () => {
+    const { wrapper, store } = await mountPage((current) => {
+      current.setImportedProfileState('1', true);
+      const input = snapshotFoodOptimizerInput(current);
+      const request = {
+        ...input,
+        inputSignature: current.foodOptimizerInputSignature,
+        payload: { ...input.simulation, players: [{ hrid: 'player1', food: [null, null, null] }] },
+      };
+      const food = getFoodOptimizerItems({ maxHp: 110, maxMp: 110, thresholdStepPercent: 10 })[0];
+      const candidate = buildFoodCandidate([{ ...food, threshold: 40 }]);
+      const report = createFoodOptimizerReport(request, [food], 1);
+      Object.assign(report, {
+        complete: true,
+        status: 'completed',
+        baseline: { foodUsed: {}, costPerHour: 15, deaths: 0, ranOutOfMana: false },
+        topResults: [{ ...candidate, foodUsed: {}, costPerHour: 10, savingsPerHour: 5, deaths: 0 }],
       });
+      Object.assign(report.stats, {
+        totalCandidates: 100,
+        completedCandidates: 100,
+        simulatedCandidates: 10,
+        reusedCandidates: 5,
+        skippedCandidates: 5,
+        prunedCandidates: 80,
+        feasibleCandidates: 14,
+        rejectedMana: 4,
+        rejectedDeaths: 2,
+      });
+      current.foodOptimizer.report = report;
+      current.foodOptimizer.runtime.phase = report.status;
+    });
 
-      expect(wrapper.get('[data-food-optimizer-pruned-count]').text()).toBe('已排除无法入榜: 80');
-      expect(wrapper.text()).toContain('已确认可行: 14');
-      expect(wrapper.get('[data-food-optimizer-stats-hint]').text()).toContain('不代表可行方案总数');
-      expect(wrapper.text()).not.toContain('所有可行方案都参与排名');
-      expect(wrapper.findAll('h3').some((heading) => heading.text().includes('搜索未完成'))).toBe(!complete);
+    expect(wrapper.get('[data-food-optimizer-pruned-count]').text()).toBe('已排除无法入榜: 80');
+    expect(wrapper.text()).toContain('已确认可行: 14');
+    expect(wrapper.get('[data-food-optimizer-stats-hint]').text()).toContain('不代表可行方案总数');
+    expect(wrapper.text()).not.toContain('所有可行方案都参与排名');
+    const incomplete = () => wrapper.findAll('h3').some((heading) => heading.text().includes('搜索未完成'));
+    expect(incomplete()).toBe(false);
+    Object.assign(store.foodOptimizer.report, { complete: false, status: 'cancelled' });
+    store.foodOptimizer.runtime.phase = 'cancelled';
+    await flushPromises();
+    expect(incomplete()).toBe(true);
+    expect(wrapper.text()).toContain('已确认可行: 14');
 
-      await wrapper.get('[data-food-optimizer-search-mode]').setValue('complete');
-      await flushPromises();
+    await wrapper.get('[data-food-optimizer-search-mode]').setValue('complete');
+    await flushPromises();
 
-      expect(store.foodOptimizer.settings.searchMode).toBe('complete');
-      expect(store.foodOptimizer.report.request.searchMode).toBe('top10');
-      expect(wrapper.get('[data-food-optimizer-pruned-count]').text()).toBe('已排除无法入榜: 80');
-      expect(wrapper.get('[data-food-optimizer-stats-hint]').text()).toContain('不代表可行方案总数');
-    },
-  );
+    expect(store.foodOptimizer.settings.searchMode).toBe('complete');
+    expect(store.foodOptimizer.report.request.searchMode).toBe('top10');
+    expect(wrapper.get('[data-food-optimizer-pruned-count]').text()).toBe('已排除无法入榜: 80');
+    expect(wrapper.get('[data-food-optimizer-stats-hint]').text()).toContain('不代表可行方案总数');
+  });
 
   it('shows composition screening as a separate phase with accurate counts', async () => {
     const { wrapper, store } = await mountPage();
@@ -651,13 +577,5 @@ describe('food optimizer page', () => {
     expect(wrapper.find('[data-food-optimizer-pruned-count]').exists()).toBe(false);
     expect(wrapper.find('progress').element.value).toBe(0.1);
     expect(wrapper.text()).not.toContain('安全筛选跳过');
-  });
-
-  it('disables starting without imported data and links to combat setup', async () => {
-    const { wrapper } = await mountPage();
-    expect(wrapper.text()).toContain('尚未导入');
-    expect(wrapper.find('a').attributes('href')).toBe('/home');
-    const start = wrapper.findAll('button').find((button) => button.text().includes('开始搜索'));
-    expect(start.element.disabled).toBe(true);
   });
 });
