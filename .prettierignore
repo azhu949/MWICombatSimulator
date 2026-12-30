@@ -13,3 +13,5 @@ public/userscript/
 src/services/__tests__/fixtures/golden/
 # Cloudflare Pages 响应头配置（2026-10-01）：非代码文件、无 parser 可推断
 public/_headers
+# Playwright MCP 在本地走查时自动生成的页面快照
+/.playwright-mcp/page-*.yml

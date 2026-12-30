@@ -331,6 +331,19 @@ async function runAdvisorQuickPhase(context) {
   context.rerankLiveQuickRows();
 }
 
+// The two scans share round barriers and worker limits. A later round never races
+// the previous one, including when candidates use different party snapshots.
+export async function runAdvisorRounds(rows, rounds, workerLimit, runRow, ensureActive) {
+  for (let round = 0; round < rounds; round++) {
+    await runParallelWorkerPool({
+      taskCount: rows.length,
+      workerLimit,
+      ensureActive,
+      runTask: (index) => runRow(rows[index], round, index),
+    });
+  }
+}
+
 async function runAdvisorRefinePhase(context, store) {
   if (!context.normalizedFilters.refineTopEnabled || context.refineTopCount <= 0) {
     return;
@@ -393,20 +406,12 @@ async function runAdvisorRefinePhase(context, store) {
     }
   };
 
-  for (let roundIndex = 0; roundIndex < context.normalizedFilters.refineRounds; roundIndex += 1) {
-    if (refineParallelWorkerLimit > 1 && quickRowsForRefine.length > 1) {
-      await runParallelWorkerPool({
-        taskCount: quickRowsForRefine.length,
-        workerLimit: refineParallelWorkerLimit,
-        runTask: (rowIndex) => runRefineRoundForRow(quickRowsForRefine[rowIndex]),
-      });
-      continue;
-    }
-
-    for (const row of quickRowsForRefine) {
-      await runRefineRoundForRow(row);
-    }
-  }
+  await runAdvisorRounds(
+    quickRowsForRefine,
+    context.normalizedFilters.refineRounds,
+    refineParallelWorkerLimit,
+    runRefineRoundForRow,
+  );
 
   const refinedFailures = quickRowsForRefine.filter((row) => !context.refinedRowsById.has(row.id));
   const refinePartialError = buildAdvisorPartialErrorText('refine step', refinedFailures);

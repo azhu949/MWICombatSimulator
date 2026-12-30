@@ -86,6 +86,7 @@ const props = defineProps({
   modelValue: { type: [String, Number], default: '' },
   options: { type: Array, default: () => [] },
   maxResults: { type: Number, default: 80 },
+  clearSearchOnOpen: { type: Boolean, default: true },
   placeholder: { type: String, default: 'Search' },
   emptyLabel: { type: String, default: 'No results' },
   moreResultsLabel: { type: String, default: 'Refine the search to see {count} more results' },
@@ -133,7 +134,8 @@ function handleModelValueChange(value) {
 
 function handleOpenChange(value) {
   isOpen.value = value;
-  if (value) {
+  // In an add-another picker, typing the next query can itself reopen the list.
+  if (value && props.clearSearchOnOpen) {
     searchTerm.value = '';
   }
 }

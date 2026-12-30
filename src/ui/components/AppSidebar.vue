@@ -25,8 +25,6 @@
     </div>
 
     <nav class="min-h-0 flex-1 overflow-y-auto px-2 py-3" aria-label="Primary navigation">
-      <!-- 铁牛模式：只保留「首页」（玩家数据导入入口）与「刷图推荐」，
-           底部三个通用入口（补丁说明 / GitHub / 反馈）照常显示。 -->
       <!-- 折叠态（桌面图标模式）：保持原平面图标列表，不渲染手风琴。 -->
       <template v-if="collapsed">
         <div v-for="group in navigationGroups" :key="group.id" class="mb-4 last:mb-0">
@@ -38,6 +36,7 @@
               class="group flex h-10 items-center justify-center px-0 text-[15px] font-medium text-sidebar-foreground/72 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               :class="route.name === item.name ? 'bg-sidebar-accent text-sidebar-accent-foreground' : ''"
               :title="item.label"
+              :aria-label="item.label"
               @click="mobile && setMobileOpen(false)"
             >
               <component :is="item.icon" class="size-[1.125rem] shrink-0" />
@@ -173,7 +172,9 @@ import {
   House,
   ListChecks,
   MessageSquare,
+  Package,
   Plug,
+  Route,
   ScrollText,
   Settings,
   ShieldPlus,
@@ -232,6 +233,11 @@ function handlePatchNotesClick(mobile, event, navigate) {
 const iconByRoute = {
   home: House,
   advisor: Sparkles,
+  'ironcow-supply': Utensils,
+  'ironcow-items': Package,
+  'ironcow-xp': ChartNoAxesColumnIncreasing,
+  'ironcow-books': BookOpen,
+  'ironcow-growth': Route,
   'food-optimizer': Utensils,
   enhancement: ShieldPlus,
   'dungeon-calculator': Castle,
@@ -246,6 +252,7 @@ const iconByRoute = {
 
 const groupLabels = computed(() => ({
   simulation: t('common:vue.app.navSimulation', 'Simulation'),
+  ironcow: t('common:menu.ironcowOptimizer', 'Iron Cow Optimizer'),
   tools: t('common:vue.app.navTools', 'Tools'),
   support: t('common:vue.app.navSupport', 'Support'),
 }));
@@ -254,6 +261,11 @@ const navigationGroups = computed(() => {
   const items = router
     .getRoutes()
     .filter((entry) => entry.meta?.navOrder && !entry.meta?.navHidden)
+    .filter((entry) =>
+      props.ironcowMode
+        ? entry.name === 'home' || entry.name === 'advisor' || entry.meta.ironcowOnly
+        : !entry.meta.ironcowOnly,
+    )
     .sort((left, right) => left.meta.navOrder - right.meta.navOrder)
     .map((entry) => ({
       name: entry.name,
@@ -263,19 +275,8 @@ const navigationGroups = computed(() => {
       icon: iconByRoute[entry.name],
     }));
 
-  // 铁牛模式：第一期只开放「首页」（数据导入入口）与「刷图推荐」——导航只保留
-  // 这两个入口，避免把尚未按铁牛口径接入的页面暴露出来（点击后会落到筹备中空态）。
-  if (props.ironcowMode) {
-    return [
-      {
-        id: 'simulation',
-        label: groupLabels.value.simulation,
-        items: items.filter((item) => item.name === 'home' || item.name === 'advisor'),
-      },
-    ];
-  }
-
-  return ['simulation', 'tools', 'support'].map((id) => ({
+  const groups = props.ironcowMode ? ['simulation', 'ironcow'] : ['simulation', 'tools', 'support'];
+  return groups.map((id) => ({
     id,
     label: groupLabels.value[id],
     items: items.filter((item) => item.group === id),
@@ -288,7 +289,7 @@ const navigationGroups = computed(() => {
 // 路由分组，停留原地手动收起不会被弹开，跨组切回才重新展开。
 // immediate：main.js 同步挂载、路由全部懒加载，mount 时首次导航尚未完成、首跑分组为
 // 空不动作，导航完成后自动并入；同时兼容先完成导航再挂载的测试时序。
-const expandedGroups = ref(['simulation']);
+const expandedGroups = ref(['simulation', 'ironcow']);
 
 watch(
   () => route.meta?.navGroup,

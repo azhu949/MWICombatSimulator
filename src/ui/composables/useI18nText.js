@@ -3,11 +3,12 @@ import i18next, { ensureLanguageBundle, resolveInitialLanguage } from '../i18n/i
 
 const language = ref(resolveInitialLanguage());
 
-function onLanguageChanged(nextLanguage) {
-  language.value = nextLanguage;
-}
-
 export function useI18nText() {
+  // Each consumer must unsubscribe only its own listener when its page unmounts.
+  function onLanguageChanged(nextLanguage) {
+    language.value = nextLanguage;
+  }
+
   onMounted(() => {
     language.value = i18next.language || 'zh';
     i18next.on('languageChanged', onLanguageChanged);

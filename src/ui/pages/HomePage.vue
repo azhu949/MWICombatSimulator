@@ -1,14 +1,23 @@
 <template>
-  <section class="space-y-4">
+  <section :class="isIroncowMode ? 'ironcow-home space-y-3' : 'space-y-4'">
     <!-- 铁牛模式：保留装备、配装、等级与战斗属性（含「基础设置」「战斗属性」分页），
          只隐藏模拟入口（模拟参数、完整结果分页、工作台摘要）与市场相关块；
          数据导入与当前玩家切换在「角色与加成」面板内。 -->
     <HomeWorkspaceTabs
+      :compact="isIroncowMode"
       :model-value="activeWorkspaceTab"
       :tabs="visibleWorkspaceTabs"
       :aria-label="t('common:vue.home.workspaceTabsAria', 'Home workspace sections')"
       @update:model-value="requestWorkspaceTabChange"
     />
+
+    <p
+      v-if="isIroncowMode && triggerController.blockedMessage.value"
+      class="text-sm font-medium text-warning"
+      role="status"
+    >
+      {{ triggerController.blockedMessage.value }}
+    </p>
 
     <div
       v-if="combatPreview.partyAuraPreviewTruncated.value"
@@ -54,15 +63,21 @@
         activeWorkspaceTab !== 'results' && !isIroncowMode ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : '',
       ]"
     >
-      <div class="min-w-0 space-y-4">
-        <div class="grid gap-4 xl:grid-cols-12">
+      <div class="min-w-0" :class="isIroncowMode ? 'space-y-3' : 'space-y-4'">
+        <div
+          v-if="activeWorkspaceTab === 'base' || !isIroncowMode"
+          :class="isIroncowMode ? 'grid gap-3' : 'grid gap-4 xl:grid-cols-12'"
+        >
           <div
             v-if="activeWorkspaceTab === 'base'"
-            class="grid gap-4 xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)] xl:col-span-12"
+            :class="
+              isIroncowMode ? 'contents' : 'grid gap-4 xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)] xl:col-span-12'
+            "
           >
-            <HomeLevelsPanel />
+            <HomeLevelsPanel v-if="!isIroncowMode" />
             <HomeSimulationPanel
               :snapshot-controller="snapshotController"
+              :block-player-config-replacement="triggerController.blockPlayerConfigReplacement"
               @open-combat-scrolls="openCombatScrollsModal = true"
               @open-import-export="openPlayerImportModal = true"
               @open-house-rooms="openHouseRoomsModal = true"
@@ -71,12 +86,17 @@
               @open-experimental="openExperimentalModal = true"
               @open-snapshot-info="openPlayerSnapshotInfoModal = true"
             />
+            <HomeLevelsPanel v-if="isIroncowMode" compact />
           </div>
           <HomeEquipmentPanel v-if="activeWorkspaceTab === 'base'" />
         </div>
 
         <HomeLoadoutPanels v-if="activeWorkspaceTab === 'base'" :trigger-controller="triggerController" />
-        <HomeCombatAttributesPanel v-if="activeWorkspaceTab === 'advanced'" :sections="combatStatSections" />
+        <HomeCombatAttributesPanel
+          v-if="activeWorkspaceTab === 'advanced'"
+          :sections="combatStatSections"
+          :compact="isIroncowMode"
+        />
 
         <section v-if="!isIroncowMode && activeWorkspaceTab === 'results'" ref="homeResultsSection" class="space-y-4">
           <div v-if="simulator.runtime.isRunning" class="surface-panel">
@@ -320,3 +340,14 @@ watch(
 onMounted(() => window.addEventListener('message', handleTampermonkeyImportWindowMessage));
 onBeforeUnmount(() => window.removeEventListener('message', handleTampermonkeyImportWindowMessage));
 </script>
+
+<style scoped>
+.ironcow-home {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.ironcow-home :deep(button:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+</style>

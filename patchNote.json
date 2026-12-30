@@ -1,4 +1,40 @@
 {
+  "2026年12月30日（v3.4.0）": {
+    "label": {
+      "zh": "2026年12月30日（v3.4.0）",
+      "en": "December 30, 2026 (v3.4.0)"
+    },
+    "newFeatures": {
+      "zh": [
+        "新增「铁牛优化」页面：选择参战角色和目标后，自动比较地图难度与配装，按计入备货时间的净产出推荐方案。",
+        "刷物品与刷经验：可设置地图范围与难度、死亡/遭遇/经验门槛、并行或串行补给工时，按物品权重与数量偏好实时重排。",
+        "补给规划：支持长期自给与本次备货两种工时口径，可选手填工时、库存核对、全队备货清单与续航估算，并可禁用物品原料、替换同类食饮。",
+        "技能书循环：选 3 位角色和目标技能书，按等级与库存规划刷书路线，支持快速、稳健、省补给三种偏好，给出各阶段拿齐概率与等级缺口。",
+        "养成路线：为参战角色添加养成目标（获得并穿戴、备齐物品、提升战斗等级、学习技能书），按优先顺序规划刷图、制作和换装。",
+        "优化结果可一键采用配装；搜索设置、工时、技能书与养成目标可保存为本地方案并恢复或删除。"
+      ],
+      "en": [
+        "New Ironcow Optimizer page: pick party members and targets, and it compares zones and difficulties across loadouts, ranking plans by net output including preparation time.",
+        "Item and XP farming: configure zone range, difficulty, death/kill/XP thresholds and parallel or serial supply time; results re-rank instantly by item weights and quantity preference.",
+        "Supply planning: two time bases (long-term self-supply and this batch), manual time input, stock checks, a full-party preparation list and endurance estimates, plus banned items/materials and same-category drink/food swaps.",
+        "Skill book loop: pick 3 characters and target skill books, and it plans a book-farming route from each character's level and stock, with Fast, Steady and Frugal preferences, per-stage completion odds and a level gap ledger.",
+        "Growth routes: add growth goals per party member (obtain and equip, stock items, level up a combat skill, learn a skill book) and plan farming, crafting and gear swaps in priority order.",
+        "Apply an optimized loadout in one click; save search settings, labor times, books and growth goals as a local plan and restore or delete it."
+      ]
+    },
+    "improvements": {
+      "zh": [
+        "配装候选覆盖装备、符石、技能、食物、饮料与触发器槽位，可只开放部分槽位逐槽测试，候选池留空时按库存与等级尝试同类替代。",
+        "结果区分粗筛与复测，展示推荐理由、相对当前配置的变化、战补比与净产出等指标。",
+        "模拟运行轮次改为共享调度，供铁牛优化与其他优化器复用；首页导入按钮独立为组件，导入流程不变。"
+      ],
+      "en": [
+        "Loadout candidates cover gear, talismans, abilities, food, drinks and triggers; open only the slots you want, and when the candidate pool is empty it tries same-category swaps by stock and level proximity.",
+        "Results separate screening from verification, showing why a plan was recommended, its change versus the current setup, combat-to-prep ratio and net output.",
+        "Simulation rounds now share one scheduler reused by the optimizer and other optimizers; home import buttons are split into their own component with the same import flow."
+      ]
+    }
+  },
   "2026年12月28日（v3.3.4）": {
     "label": {
       "zh": "2026年12月28日（v3.3.4）",

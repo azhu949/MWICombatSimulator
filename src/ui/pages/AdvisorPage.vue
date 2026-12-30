@@ -1,6 +1,150 @@
 <template>
-  <section class="space-y-4">
-    <div class="grid grid-cols-1 gap-4">
+  <section class="space-y-4" :class="{ 'advisor-cow': isIroncowGameMode }">
+    <template v-if="isIroncowGameMode">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0 flex-1 basis-80">
+          <h2 class="flex items-center gap-2 font-heading text-xl font-semibold">
+            <Sparkles class="size-5 text-primary" aria-hidden="true" />{{ t('common:menu.advisor') }}
+          </h2>
+          <p class="mt-1 text-xs leading-5 text-muted-foreground">{{ a('ironPurpose') }}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button v-if="advisorHasResults && !scanBusy" type="button" class="button-secondary" @click="showIronResults">
+            {{ t('common:ironcowOptimizer.viewResults') }}
+          </button>
+          <button v-if="isRunning" type="button" class="button-danger" @click="simulator.stopAdvisorScan()">
+            <Square class="size-4" aria-hidden="true" />{{ a('stop') }}
+          </button>
+          <button v-else type="button" class="button-primary" :disabled="scanBusy || !!scanBlock" @click="runAdvisor()">
+            <Play class="size-4" aria-hidden="true" />{{ a(scanBusy ? 'running' : 'run') }}
+          </button>
+        </div>
+      </header>
+      <div
+        v-if="scanBusy || runtime.phase === 'cancelled' || (advisorHasResults && runtime.lastRunAt)"
+        role="status"
+        class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground"
+      >
+        {{ scanBusy && !isRunning ? a('running') : runtimeStatusText }}
+        <progress
+          v-if="isRunning"
+          class="h-2 min-w-24 flex-1 accent-primary"
+          :value="runtime.progress"
+          max="1"
+          :aria-label="a('progress')"
+        />
+      </div>
+      <p v-if="advisorErrorText" role="alert" class="text-destructive">{{ advisorErrorText }}</p>
+      <fieldset class="surface-panel min-w-0" :disabled="scanBusy">
+        <IroncowAdvisorTargets
+          v-model:query="dropItemSearchQuery"
+          :draft="filterDraft"
+          :total="dropItemEntries.length"
+          :entries="filteredDropItemEntries"
+          :selected="selectedDropItemEntries"
+          :busy="scanBusy"
+          :icon-visible="dropItemIconVisible"
+          @select="setDropItemSelected"
+          @weight="onDropItemWeightChange"
+          @clear="clearSelectedDropItems"
+          @remove="removeSelectedDropItem"
+        />
+        <p
+          v-if="scanBlock && ironcowWeightSumValid"
+          role="status"
+          class="mt-2 text-xs leading-5"
+          :class="scanBlock === 'errorNoDropItems' ? 'text-muted-foreground' : 'text-destructive'"
+        >
+          {{ a(scanBlock) }}
+        </p>
+        <details class="iron-settings mt-4 border-t border-border">
+          <summary class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 pt-3">
+            <Settings2 class="size-4 text-muted-foreground" aria-hidden="true" />
+            <strong>{{ a('ironSettings') }}</strong>
+            <span class="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">
+              {{ a('quickRounds') }} × {{ filterDraft.quickRounds }}
+              <template v-if="filterDraft.refineTopEnabled">
+                ·
+                {{
+                  a('refineSummary', { count: filterDraft.refineTopCount, rounds: filterDraft.refineRounds })
+                }}</template
+              >
+              <span v-if="!ironcowWeightSumValid" role="alert" class="block text-destructive">{{
+                a('weightSumError')
+              }}</span>
+            </span>
+            <ChevronDown class="size-4 text-muted-foreground" aria-hidden="true" />
+          </summary>
+          <div class="iron-settings-grid">
+            <label class="flex min-h-9 items-center gap-2">
+              <input v-model="filterDraft.refineTopEnabled" type="checkbox" class="accent-primary" />{{
+                a('enableRefine')
+              }}
+            </label>
+            <div v-for="field in scanFields" :key="field.key">
+              <label :for="'iron-' + field.key" class="control-label">{{ a(field.label) }}</label>
+              <NumberField
+                :id="'iron-' + field.key"
+                v-model="filterDraft[field.key]"
+                :min="1"
+                :max="field.max"
+                :disabled="isRunning"
+              />
+            </div>
+          </div>
+          <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <strong>{{ a('scoreWeights') }}</strong>
+            <span class="text-xs tabular-nums" :class="!ironcowWeightSumValid && 'text-destructive'">
+              {{ a('weightSumLabel') }} {{ ironcowWeightSumText }} / 1
+            </span>
+            <button
+              v-if="!ironcowWeightSumValid"
+              type="button"
+              class="text-xs font-medium text-primary hover:underline"
+              @click="syncIroncowWeightDraft(simulator.advisor.ironcowWeights)"
+            >
+              {{ a('restoreWeights') }}
+            </button>
+          </div>
+          <div class="iron-settings-grid">
+            <label v-for="field in ironcowInputFields" :key="field.key">
+              <span class="control-label">{{ field.label }}</span>
+              <input
+                type="number"
+                class="control-input"
+                min="0"
+                step="any"
+                :value="ironcowWeightDraft[field.key]"
+                :aria-invalid="!ironcowWeightSumValid || undefined"
+                @input="onIroncowWeightInput(field.key, $event)"
+                @change="onIroncowWeightChange"
+              />
+            </label>
+          </div>
+          <p v-if="!ironcowWeightSumValid" class="mt-2 text-xs">{{ customWeightSummaryText }}</p>
+          <details class="mt-3 text-xs leading-5 text-muted-foreground">
+            <summary class="cursor-pointer py-1 font-medium text-foreground">{{ a('scoreExplainTitle') }}</summary>
+            <p
+              v-for="key in ['scoreExplainIroncow1', 'scoreExplainIroncow2', 'ironConfidence']"
+              :key="key"
+              class="mt-1"
+            >
+              {{ a(key) }}
+            </p>
+          </details>
+        </details>
+      </fieldset>
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-muted-foreground">
+        <span>{{ selectedPlayersLabel }}</span>
+        <span v-if="simulator.selectedPlayers.length"
+          >{{ a('metricPlayer') }} · {{ simulator.resolvedAdvisorMetricPlayer.name }}</span
+        >
+        <strong v-if="selectedDropItemHrids.length" class="text-foreground">{{
+          a('scanTargets', { count: ironCandidates })
+        }}</strong>
+      </div>
+    </template>
+    <div v-else class="grid grid-cols-1 gap-4">
       <div class="surface-panel overflow-hidden">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
           <div class="space-y-2">
@@ -16,16 +160,6 @@
                 )
               }}
             </p>
-            <!-- 铁牛态顶栏战斗工具栏整条隐藏，运行入口必须落在页面内。 -->
-            <div v-if="isIroncowGameMode" class="flex flex-wrap items-center gap-2 pt-1">
-              <button type="button" class="button-primary" :disabled="isRunning" @click="runAdvisor()">
-                {{ isRunning ? t('common:advisor.running', 'Scanning...') : t('common:advisor.run', 'Run Advisor') }}
-              </button>
-              <button v-if="isRunning" type="button" class="button-secondary" @click="simulator.stopAdvisorScan()">
-                {{ t('common:advisor.stop', 'Stop Advisor') }}
-              </button>
-              <span v-if="isRunning" class="text-xs text-muted-foreground">{{ runtimeStatusText }}</span>
-            </div>
             <DisclosurePanel
               :title="t('common:advisor.scoreExplainTitle', 'How the Composite Score and Confidence are computed')"
               class="max-w-3xl"
@@ -518,7 +652,29 @@
       </aside>
     </div>
 
-    <div v-if="displayRows.length === 0" class="surface-panel">
+    <template v-if="isIroncowGameMode">
+      <div
+        v-if="advisorHasResults"
+        ref="ironResults"
+        tabindex="-1"
+        role="region"
+        :aria-label="a('tableTitle')"
+        class="scroll-mt-20"
+      >
+        <IroncowAdvisorReport
+          :rows="sortedRows"
+          :picks="topCardsWithRows"
+          :sort="sortState"
+          :maxima="maxAdvisorRowMetrics"
+          :summary="tableSummaryText"
+          :metric-player="metricPlayerLabel"
+          :stale="simulator.advisor.dropDataStale"
+          :format="ironFormat"
+          @sort="toggleAdvisorSort"
+        />
+      </div>
+    </template>
+    <div v-else-if="displayRows.length === 0" class="surface-panel">
       <p class="text-sm text-muted-foreground">
         {{
           t('common:advisor.noResults', "No advisor results yet. Click 'Run Advisor' to scan current farming targets.")
@@ -814,7 +970,8 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { Check, Search, X } from '@lucide/vue';
+import { Check, ChevronDown, Play, Search, Settings2, Sparkles, Square, X } from '@lucide/vue';
+import { buildAdvisorCandidates } from '../../services/advisorDomain.js';
 import { actionDetailIndex as actionDetailMap } from '../../shared/gameDataIndex.js';
 import { formatAdvisorCompactValue, formatAdvisorDailyProfitValue } from '../../services/advisorFormatting.js';
 import { useSimulatorStore } from '../../stores/simulatorStore.js';
@@ -836,12 +993,15 @@ import { useGameDataText } from '../composables/useGameDataText.js';
 import { useI18nText } from '../composables/useI18nText.js';
 import BaseModal from '../components/BaseModal.vue';
 import DisclosurePanel from '../components/DisclosurePanel.vue';
+import IroncowAdvisorTargets from '../components/ironcow/IroncowAdvisorTargets.vue';
+import IroncowAdvisorReport from '../components/ironcow/IroncowAdvisorReport.vue';
 import { NumberField } from '../components/ui/number-field/index.js';
 import { buildAdvisorRuntimePhaseText } from '../advisorRuntimePresentation.js';
 
 const simulator = useSimulatorStore();
 const router = useRouter();
 const { t } = useI18nText();
+const a = (key, data) => t(`common:advisor.${key}`, key, data);
 const { getActionName, getItemName, getItemNameEn, getOfficialGameText } = useGameDataText();
 const applyStatus = ref('');
 
@@ -849,8 +1009,7 @@ const metricValueClass = 'inline-flex items-center rounded-md border border-tran
 
 const maxMetricValueClass = `${metricValueClass} border-primary/40 bg-primary/10 font-semibold text-primary shadow-sm`;
 
-// 全局铁牛模式：第一期只开放本页，且强制使用「铁牛」评分口径（其它预设按
-// 市场价/收益计算，在铁牛下没有意义）。铁牛态只渲染铁牛预设按钮。
+// 标准模式仍可独立选择铁牛评分。只有全局铁牛模式使用精简布局。
 const isIroncowGameMode = computed(() => simulator.gameMode === GAME_MODE_IRONCOW);
 
 const presetOptions = computed(() => {
@@ -1254,6 +1413,39 @@ watch(
 
 const runtime = computed(() => simulator.advisor.runtime || {});
 const isRunning = computed(() => Boolean(runtime.value?.isRunning));
+const scanBusy = computed(() => Boolean(isRunning.value || runtime.value.scanInFlight));
+const ironResults = ref(null);
+function showIronResults() {
+  ironResults.value?.focus({ preventScroll: true });
+  ironResults.value?.scrollIntoView({ block: 'start' });
+}
+const scanFields = computed(() => [
+  { key: 'quickRounds', label: 'quickRounds', max: 10 },
+  ...(filterDraft.refineTopEnabled
+    ? [
+        { key: 'refineTopCount', label: 'refineCount', max: 32 },
+        { key: 'refineRounds', label: 'refineRounds', max: 30 },
+      ]
+    : []),
+]);
+const ironCandidates = computed(() => buildAdvisorCandidates(filterDraft, ADVISOR_GOAL_PRESET_IRONCOW).length);
+const scanBlock = computed(() => {
+  if (!ironcowWeightSumValid.value) return 'weightSumError';
+  if (!simulator.selectedPlayers.length) return 'errorNoPlayer';
+  if (!filterDraft.includeSoloZones && !filterDraft.includeGroupZones) return 'chooseArea';
+  if (!selectedDropItemHrids.value.length) return 'errorNoDropItems';
+  if (!ironCandidates.value) return 'errorNoTargets';
+  return '';
+});
+const ironFormat = {
+  target: getTargetLabel,
+  type: getContentTypeLabel,
+  reason: getReasonLabel,
+  metric: formatMetric,
+  rate: formatDropRate,
+  efficiency: getEfficiencyCellTitle,
+  icon: dropItemIconVisible,
+};
 const displayRows = computed(() =>
   Array.isArray(simulator.advisor.refinedRows) && simulator.advisor.refinedRows.length > 0
     ? simulator.advisor.refinedRows
@@ -1793,7 +1985,7 @@ function normalizeIroncowDraftWeight(value) {
   return numeric;
 }
 
-// 铁牛权重：三者之和（同一清洗口径的原始和，不再先取整）必须恰为 1（容差
+// 铁牛权重：四者之和（同一清洗口径的原始和，不再先取整）必须恰为 1（容差
 // 复用服务层导出常量，UI 与服务层 normalizeIroncowWeights 天然同判），
 // 否则不应用（不 rerank、不持久化），沿用上次合法权重；合法时 change 即
 // 应用并随 rerank 持久化。拒绝时 ironcowWeightSumValid 必为 false，红字
@@ -1946,3 +2138,37 @@ function applyToHome(row) {
   }, 180);
 }
 </script>
+
+<style scoped>
+.advisor-cow {
+  container-type: inline-size;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.advisor-cow :deep(button:focus-visible),
+.advisor-cow :deep(summary:focus-visible),
+.advisor-cow [role='region']:focus {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.iron-settings[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.iron-settings-grid {
+  display: grid;
+  align-items: end;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+@container (width < 49rem) {
+  .iron-settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (width < 24rem) {
+  .iron-settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

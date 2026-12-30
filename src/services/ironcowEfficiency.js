@@ -53,23 +53,15 @@ export function normalizeIroncowDropItemWeights(rawWeights, dropItemHrids = []) 
   return result;
 }
 
-// consumablesUsed 的键与 metric player hrid 的匹配：优先精确键，其次
-// 单玩家表的唯一键兜底（与 profitEstimator.resolvePlayerFromSimResult 同口径的
-// 保守子集；多玩家表且无精确键时返回空表，避免把别人的消耗算进来）。
-function resolveConsumablesUsed(simResult, playerHrid) {
-  const table = simResult?.consumablesUsed;
-  if (!table || typeof table !== 'object') {
-    return {};
-  }
-  if (table[playerHrid] != null && typeof table[playerHrid] === 'object') {
-    return table[playerHrid];
-  }
-  const keys = Object.keys(table);
-  if (keys.length === 1) {
-    const only = table[keys[0]];
-    return only && typeof only === 'object' ? only : {};
-  }
-  return {};
+export function ironcowTimeMetrics(hours, productionHours, xp, encounters) {
+  const total = hours + productionHours;
+  const effective = hours > 0 && encounters > 0;
+  return {
+    combatShare: effective ? hours / total : 0,
+    combatSupplyRatio: effective ? (productionHours > 0 ? hours / productionHours : Infinity) : 0,
+    xpPerHour: hours > 0 ? xp / hours : 0,
+    netXpPerHour: total > 0 ? xp / total : 0,
+  };
 }
 
 export function computeIroncowEfficiencyMetrics({
@@ -78,15 +70,16 @@ export function computeIroncowEfficiencyMetrics({
   hours = 0,
   dropItemHrids = [],
   dropItemWeights = {},
+  xpSkill = '',
+  enabled = true,
   productionIndex = getDefaultIroncowItemProductionIndex(),
   itemDetailMap = itemDetailIndex,
 } = {}) {
   const safeHours = Math.max(1e-9, toFiniteNumber(hours, 0));
   const normalizedWeights = normalizeIroncowDropItemWeights(dropItemWeights, dropItemHrids);
   const targetHrids = Object.keys(normalizedWeights);
-  // 非铁牛模式不消费效率指标（dropItemHrids 为空）：直接返回零值，避免每候选
-  // 每轮额外遍历整张掉落表（buildNoRngDropCountMap）与消耗品表。
-  if (targetHrids.length === 0) {
+  // 老推荐器显式关闭。空物品本身仍可评估补给与经验。
+  if (!enabled) {
     return {
       dropRatesByItem: {},
       dropItemWeights: {},
@@ -104,7 +97,9 @@ export function computeIroncowEfficiencyMetrics({
     };
   }
 
-  const dropCountMap = simResult ? buildNoRngDropCountMap(simResult, playerHrid) : new Map();
+  const dropCountMap = targetHrids.length
+    ? buildNoRngDropCountMap(simResult, playerHrid, { exactPlayer: true })
+    : new Map();
 
   const dropRatesByItem = {};
   let dropsPerHour = 0;
@@ -116,7 +111,11 @@ export function computeIroncowEfficiencyMetrics({
     weightedDropsPerHour += perHour * normalizedWeights[itemHrid];
   }
 
-  const consumablesUsed = resolveConsumablesUsed(simResult, playerHrid);
+  const consumablesUsed = simResult?.consumablesUsed?.[playerHrid] ?? {};
+  const experience = simResult?.experienceGained?.[playerHrid] ?? {};
+  const xp = xpSkill
+    ? toFiniteNumber(experience[xpSkill])
+    : Object.values(experience).reduce((sum, v) => sum + toFiniteNumber(v), 0);
   const production = computeIroncowConsumableProduction(productionIndex, consumablesUsed, itemDetailMap);
   const productionSecondsPerHour = production.totalSeconds / safeHours;
   const foodSecondsPerHour = production.foodSeconds / safeHours;
@@ -126,6 +125,12 @@ export function computeIroncowEfficiencyMetrics({
   const efficiencyPerHour = totalHoursPerCombatHour > 0 ? weightedDropsPerHour / totalHoursPerCombatHour : 0;
 
   return {
+    ...ironcowTimeMetrics(
+      toFiniteNumber(hours),
+      production.totalSeconds / SECONDS_PER_HOUR,
+      xp,
+      production.unproducibleItemHrids.length ? 0 : simResult?.encounters,
+    ),
     dropRatesByItem,
     dropItemWeights: normalizedWeights,
     weightedDropsPerHour,

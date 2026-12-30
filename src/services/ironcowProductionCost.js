@@ -3,7 +3,7 @@
 // 口径（2026-11-25 与用户确认）：
 // - 铁牛角色不能使用玩家市场，战斗消耗的食物 / 饮料只能自己生产，
 //   因此「获得物品的效率」= 掉落收益 ÷（战斗时长 + 生产这些消耗品的时长）；
-// - 生产工时递归到最底层原料：成品动作自身工时 + 全部 inputItems 的递归工时；
+// - 生产工时递归到最底层原料：成品动作自身工时 + 前级成品与全部普通原料的递归工时；
 // - 单件工时 = 动作标准工时 ÷ 该动作对目标物品的期望产出数量：
 //   · production 动作（烹饪 / 冲泡 / 加工 / 制作等）取 outputItems 的固定 count；
 //   · gathering 动作（采集 / 挤奶 / 伐木等）主产物在 dropTable，
@@ -52,7 +52,12 @@ export function buildIroncowItemProductionIndex(actionMap = actionDetailMap) {
     }
 
     const outputItems = Array.isArray(action.outputItems) ? action.outputItems : [];
-    const inputItems = Array.isArray(action.inputItems) ? action.inputItems : [];
+    const inputs = Array.isArray(action.inputItems) ? action.inputItems : [];
+    const upgradeItemHrid = String(action.upgradeItemHrid || '').trim();
+    const inputItems =
+      upgradeItemHrid && !inputs.some((item) => item?.itemHrid === upgradeItemHrid)
+        ? [...inputs, { itemHrid: upgradeItemHrid, count: 1 }]
+        : inputs;
     for (const output of outputItems) {
       const itemHrid = String(output?.itemHrid || '').trim();
       const outputCount = toFiniteNumber(output?.count, 0);
@@ -64,6 +69,7 @@ export function buildIroncowItemProductionIndex(actionMap = actionDetailMap) {
         baseSeconds,
         outputCount,
         inputItems,
+        upgradeItemHrid,
         source: 'production',
       });
     }
@@ -94,6 +100,7 @@ export function buildIroncowItemProductionIndex(actionMap = actionDetailMap) {
   return {
     recipesByItem,
     cache: new Map(),
+    bestRecipes: new Map(),
     // 每个物品「最优配方子树内的 0 工时战利品原料」缓存：与 cache 同 key 同步写入，
     // 缓存命中时调用方仍能取回该子树原料（见 resolveIroncowItemProductionSeconds）。
     lootInputsByItem: new Map(),
@@ -183,11 +190,14 @@ export function resolveIroncowItemProductionSeconds(index, itemHrid, stack = new
     }
     if (bestSeconds == null || unitSeconds < bestSeconds) {
       bestSeconds = unitSeconds;
+      index.bestRecipes?.set(key, recipe);
       bestLootInputHrids = recipeLootInputHrids;
     }
   }
   stack.delete(key);
 
+  // 递归子树可能只因祖先正在解析才无解，不应污染独立请求的缓存。
+  if (bestSeconds == null && stack.size) return null;
   index.cache.set(key, bestSeconds);
   index.lootInputsByItem?.set(key, bestSeconds == null ? EMPTY_LOOT_INPUT_HRIDS : bestLootInputHrids);
   if (lootSink && bestSeconds != null) {

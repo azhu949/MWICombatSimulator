@@ -1,6 +1,10 @@
 <template>
   <div class="surface-panel">
-    <h2 class="mb-3 font-heading text-lg font-semibold text-primary">
+    <h2
+      :class="
+        isIroncowMode ? 'mb-2 font-heading font-semibold' : 'mb-3 font-heading text-lg font-semibold text-primary'
+      "
+    >
       {{
         isIroncowMode
           ? t('common:vue.home.ironcowPanelTitle', 'Character & Bonuses')
@@ -34,8 +38,14 @@
       </label>
     </div>
 
-    <div class="mb-3 rounded-md border border-border bg-muted/50 p-3">
-      <label class="block">
+    <div
+      :class="
+        isIroncowMode
+          ? 'flex flex-wrap items-end gap-x-3 gap-y-2'
+          : 'mb-3 rounded-md border border-border bg-muted/50 p-3'
+      "
+    >
+      <label :class="isIroncowMode ? 'min-w-0 flex-1 basis-48 max-w-sm' : 'block'">
         <span class="control-label">{{ t('common:vue.home.profileSelectorLabel', 'Character Profile') }}</span>
         <Select v-model="profileSelectorPlayerId">
           <SelectTrigger :aria-label="t('common:vue.home.profileSelectorLabel', 'Character Profile')" />
@@ -46,7 +56,16 @@
           </SelectContent>
         </Select>
       </label>
-      <p class="mt-2 text-xs text-muted-foreground">
+      <HomeImportActions v-if="isIroncowMode" primary @open="$emit('open-import-export')" />
+      <p v-if="isIroncowMode" class="min-w-0 flex-1 basis-56 text-xs leading-5 text-muted-foreground">
+        {{
+          t(
+            'common:vue.home.ironcowProfileHint',
+            'Solo imports default to the selected character. Each character has separate levels and equipment.',
+          )
+        }}
+      </p>
+      <p v-else class="mt-2 text-xs text-muted-foreground">
         {{
           t(
             'common:vue.home.profileSelectorHint',
@@ -54,14 +73,17 @@
           )
         }}
       </p>
-      <p class="mt-1 text-xs" :class="activeProfileImported ? 'text-success' : 'text-primary'">
+      <p v-if="!isIroncowMode" class="mt-1 text-xs" :class="activeProfileImported ? 'text-success' : 'text-primary'">
         {{
           activeProfileImported
             ? t('common:vue.home.profileStatusImported', 'Imported')
             : t('common:vue.home.profileStatusNotImported', 'Not imported')
         }}
       </p>
-      <HomeLoadoutSelect />
+      <HomeLoadoutSelect
+        :compact="isIroncowMode"
+        :block-player-config-replacement="isIroncowMode ? blockPlayerConfigReplacement : undefined"
+      />
     </div>
 
     <div
@@ -299,7 +321,13 @@
       </div>
     </div>
 
-    <div class="mb-3 grid gap-3 sm:grid-cols-2">
+    <div
+      :class="
+        isIroncowMode
+          ? 'my-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-3 text-sm'
+          : 'mb-3 grid gap-3 sm:grid-cols-2'
+      "
+    >
       <label v-if="!isIroncowMode" class="block">
         <span class="control-label">{{ t('common:vue.home.simulationHours', 'Simulation Hours') }}</span>
         <input
@@ -326,7 +354,9 @@
         />
       </label>
       <div class="flex flex-wrap items-end gap-2">
-        <label class="status-chip min-h-9 flex items-center justify-center gap-2 text-sm">
+        <label
+          :class="isIroncowMode ? 'bonus-toggle' : 'status-chip min-h-9 flex items-center justify-center gap-2 text-sm'"
+        >
           <input
             :checked="combatScrollsEffectsEnabled"
             type="checkbox"
@@ -338,9 +368,31 @@
           {{ t('common:vue.home.combatScrolls.configureButton', 'Configure') }}
         </button>
       </div>
+      <template v-if="isIroncowMode">
+        <label class="bonus-toggle">
+          <input v-model="simulator.simulationSettings.mooPass" type="checkbox" />
+          {{ getOfficialGameText('mooPass', 'mooPass', 'MooPass') }}
+        </label>
+        <div v-for="bonus in communityBonuses" :key="bonus.level" class="flex items-center gap-2">
+          <label class="bonus-toggle">
+            <input v-model="simulator.simulationSettings[bonus.enabled]" type="checkbox" />
+            {{ bonus.label }}
+          </label>
+          <input
+            v-model.number="simulator.simulationSettings[bonus.level]"
+            class="control-input w-16! px-2! tabular-nums"
+            type="number"
+            min="1"
+            max="99"
+            :aria-label="bonus.levelLabel"
+            :title="bonus.levelLabel"
+            :disabled="!simulator.simulationSettings[bonus.enabled]"
+          />
+        </div>
+      </template>
     </div>
 
-    <div class="mb-3 grid gap-3 sm:grid-cols-3">
+    <div v-if="!isIroncowMode" class="mb-3 grid gap-3 sm:grid-cols-3">
       <label class="status-chip flex items-center justify-center gap-2 text-sm"
         ><input v-model="simulator.simulationSettings.mooPass" type="checkbox" />{{
           getOfficialGameText('mooPass', 'mooPass', 'MooPass')
@@ -358,7 +410,7 @@
       >
     </div>
 
-    <div class="mb-4 grid gap-3 sm:grid-cols-2">
+    <div v-if="!isIroncowMode" class="mb-4 grid gap-3 sm:grid-cols-2">
       <label class="block"
         ><span class="control-label">{{ t('common:vue.home.expLevel', 'EXP Level') }}</span
         ><input
@@ -414,9 +466,8 @@
     </div>
 
     <div class="flex min-w-0 flex-col gap-2" data-home-actions>
-      <div class="flex flex-wrap items-center gap-2" data-home-action-row="simulation">
+      <div v-if="!isIroncowMode" class="flex flex-wrap items-center gap-2" data-home-action-row="simulation">
         <button
-          v-if="!isIroncowMode"
           type="button"
           class="button-primary"
           :disabled="simulator.runtime.isRunning"
@@ -425,7 +476,6 @@
           {{ t('common:controls.startSimulation', 'Start Simulation') }}
         </button>
         <button
-          v-if="!isIroncowMode"
           type="button"
           class="button-danger"
           :disabled="!simulator.runtime.isRunning"
@@ -434,20 +484,7 @@
           {{ t('common:controls.stopSimulation', 'Stop') }}
         </button>
       </div>
-      <div
-        class="home-import-actions flex min-w-0 flex-wrap items-center gap-2"
-        data-home-action-row="import"
-        data-tm-import-anchor="simulator-home-actions"
-      >
-        <button
-          type="button"
-          class="button-secondary"
-          data-tm-import-reference="import-export"
-          @click="$emit('open-import-export')"
-        >
-          {{ t('common:controls.importExport', 'Import/Export') }}
-        </button>
-      </div>
+      <HomeImportActions v-if="!isIroncowMode" @open="$emit('open-import-export')" />
       <div class="flex flex-wrap items-center gap-2" data-home-action-row="configuration">
         <button type="button" class="button-secondary" @click="$emit('open-house-rooms')">
           {{ t('common:vue.home.houseRooms.button', 'House Rooms') }}
@@ -461,15 +498,17 @@
         <button type="button" class="button-secondary" @click="$emit('open-experimental')">
           {{ t('common:Experiment.ExperimentalFeatures', 'Experimental Features') }}
         </button>
-        <button type="button" class="button-secondary" @click="snapshotController.save">
-          {{ t('common:settingsPage.savePlayerConfigs', 'Save Player Configs') }}
-        </button>
-        <button type="button" class="button-secondary" @click="snapshotController.load">
-          {{ t('common:settingsPage.loadPlayerConfigs', 'Load Player Configs') }}
-        </button>
-        <button type="button" class="button-secondary" @click="$emit('open-snapshot-info')">
-          {{ t('common:settingsPage.viewPlayerSnapshotInfo', 'View Snapshot Info') }}
-        </button>
+        <div :class="isIroncowMode ? 'snapshot-actions flex max-w-full flex-wrap gap-1' : 'contents'">
+          <button type="button" class="button-secondary" @click="snapshotController.save">
+            {{ t('common:settingsPage.savePlayerConfigs', 'Save Player Configs') }}
+          </button>
+          <button type="button" class="button-secondary" @click="snapshotController.load">
+            {{ t('common:settingsPage.loadPlayerConfigs', 'Load Player Configs') }}
+          </button>
+          <button type="button" class="button-secondary" @click="$emit('open-snapshot-info')">
+            {{ t('common:settingsPage.viewPlayerSnapshotInfo', 'View Snapshot Info') }}
+          </button>
+        </div>
       </div>
     </div>
     <p v-if="snapshotStatusText" class="mt-2 text-xs" :class="snapshotStatusClass">{{ snapshotStatusText }}</p>
@@ -489,11 +528,13 @@ import { useGameDataText } from '../../composables/useGameDataText.js';
 import { useI18nText } from '../../composables/useI18nText.js';
 import { formatAssetScoreLabel } from '../../../services/assetScorePresentation.js';
 import { normalizeTaxMode } from '../../../services/marketPriceService.js';
+import HomeImportActions from './HomeImportActions.vue';
 import HomeLoadoutSelect from './HomeLoadoutSelect.vue';
 import { SearchCombobox } from '../ui/combobox/index.js';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '../ui/select/index.js';
 
 const props = defineProps({
+  blockPlayerConfigReplacement: Function,
   snapshotController: { type: Object, required: true },
 });
 defineEmits([
@@ -512,6 +553,20 @@ const { t } = useI18nText();
 // （战斗卷轴 / MooPass / 社区经验与掉落）与加成来源入口（房屋、成就、公会 shrine），
 // 只隐藏模拟参数、市场估值与开始/停止按钮。
 const isIroncowMode = computed(() => simulator.gameMode === GAME_MODE_IRONCOW);
+const communityBonuses = computed(() => [
+  {
+    enabled: 'comExpEnabled',
+    level: 'comExp',
+    label: t('common:vue.home.communityExp', 'Community EXP'),
+    levelLabel: t('common:vue.home.expLevel', 'EXP Level'),
+  },
+  {
+    enabled: 'comDropEnabled',
+    level: 'comDrop',
+    label: t('common:vue.home.communityDrop', 'Community Drop'),
+    levelLabel: t('common:vue.home.dropLevel', 'Drop Level'),
+  },
+]);
 const { getActionName, getItemName, getMonsterName, getOfficialGameText } = useGameDataText();
 const EMPTY_SELECT_VALUE = '__none__';
 const SIMULATION_UI_PERSIST_DELAY_MS = 250;
@@ -736,19 +791,29 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* The userscript owns the import control. Keep its button and feedback in row 2,
-   allowing long status messages to wrap without squeezing either button. */
-.home-import-actions :deep(#mwi-tm-import-control) {
-  display: contents;
+.bonus-toggle {
+  display: flex;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
 }
-
-.home-import-actions :deep(#mwi-tm-import-status) {
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
+.snapshot-actions button {
+  padding-inline: 0.5rem;
+  border-color: transparent;
+  background: transparent;
+  font-size: 0.8125rem;
 }
-
-.home-import-actions :deep(button) {
-  flex-shrink: 0;
+@container (width >= 62rem) {
+  .snapshot-actions {
+    margin-left: auto;
+  }
+}
+@container (width < 38rem) {
+  .snapshot-actions {
+    width: 100%;
+    border-top: 1px solid var(--border);
+    padding-top: 0.25rem;
+  }
 }
 </style>

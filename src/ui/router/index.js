@@ -1,6 +1,14 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { appScrollBehavior } from './scrollBehavior.js';
 
+const ironcowPages = [
+  ['supply', 'Save supplies'],
+  ['items', 'Farm items'],
+  ['xp', 'Gain XP'],
+  ['books', 'Skill book route'],
+  ['growth', 'Progression'],
+];
+
 const routes = [
   { path: '/', redirect: '/home' },
   {
@@ -15,6 +23,21 @@ const routes = [
     component: () => import('../pages/AdvisorPage.vue'),
     meta: { navLabelKey: 'common:menu.advisor', navLabel: 'Advisor / 刷图推荐', navGroup: 'simulation', navOrder: 2 },
   },
+  { path: '/ironcow-optimizer', name: 'ironcow-optimizer', redirect: '/ironcow-optimizer/supply' },
+  ...ironcowPages.map(([goal, navLabel], index) => ({
+    path: `/ironcow-optimizer/${goal}`,
+    name: `ironcow-${goal}`,
+    component: () => import('../pages/IroncowOptimizerPage.vue'),
+    meta: {
+      showCombatToolbar: false,
+      ironcowOnly: true,
+      ironcowGoal: goal,
+      navLabelKey: `common:ironcowOptimizer.${goal}`,
+      navLabel,
+      navGroup: 'ironcow',
+      navOrder: index + 1,
+    },
+  })),
   {
     path: '/food-optimizer',
     name: 'food-optimizer',

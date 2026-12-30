@@ -37,6 +37,7 @@ export function isReactiveSimulationBusy(store, options = {}) {
   return Boolean(
     store.runtime?.isRunning ||
     store.isAnyQueueRunning ||
+    store.ironcowOptimizer?.runtime?.isRunning ||
     store.advisor?.runtime?.isRunning ||
     (!ignoreAdvisorScanInFlight && store.advisor?.runtime?.scanInFlight) ||
     store.foodOptimizer?.runtime?.isRunning ||

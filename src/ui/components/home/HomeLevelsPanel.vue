@@ -1,10 +1,20 @@
 <template>
   <div class="surface-panel">
-    <h2 class="mb-3 font-heading text-lg font-semibold text-primary">
+    <h2
+      :class="
+        compact
+          ? 'mb-2 flex flex-wrap items-baseline gap-x-4 font-heading font-semibold'
+          : 'mb-3 font-heading text-lg font-semibold text-primary'
+      "
+    >
       {{ t('common:vue.home.levelsTitle', 'Levels') }}
+      <span v-if="compact" class="text-xs font-normal text-muted-foreground">
+        {{ t('common:vue.home.averageCombatLevel', 'Combat Level') }}
+        <output class="ml-1 text-sm font-semibold tabular-nums text-primary">{{ activePlayerCombatLevelLabel }}</output>
+      </span>
     </h2>
-    <div class="grid grid-cols-2 gap-3">
-      <label class="col-span-2 block">
+    <div :class="compact ? 'level-fields grid gap-x-3 gap-y-2' : 'grid grid-cols-2 gap-3'">
+      <label v-if="!compact" class="col-span-2 block">
         <span class="control-label">{{ t('common:vue.home.averageCombatLevel', 'Combat Level') }}</span>
         <input :value="activePlayerCombatLevelLabel" class="control-input" type="text" readonly />
       </label>
@@ -19,7 +29,14 @@
         />
       </label>
     </div>
-    <div v-if="levelEtaCards.length > 0" class="mt-4 space-y-3">
+    <div
+      v-if="levelEtaCards.length > 0"
+      :class="
+        compact
+          ? 'mt-3 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]'
+          : 'mt-4 space-y-3'
+      "
+    >
       <article
         v-for="card in levelEtaCards"
         :key="card.skillKey"
@@ -54,6 +71,7 @@ import { useGameDataText } from '../../composables/useGameDataText.js';
 import { useI18nText } from '../../composables/useI18nText.js';
 import { formatNumber } from './homeFormatters.js';
 
+const props = defineProps({ compact: Boolean });
 const simulator = useSimulatorStore();
 const { t } = useI18nText();
 const { getSkillName } = useGameDataText();
@@ -150,10 +168,12 @@ const levelEtaCards = computed(() => {
         bgClass: 'bg-muted/50',
         titleClass: 'text-foreground',
         messageClass: 'text-foreground/85',
-        message: t(
-          'common:vue.home.levelEtaMissingResult',
-          'Run a single-target simulation first to show upgrade time.',
-        ),
+        message: props.compact
+          ? t(
+              'common:vue.home.ironcowEtaUnavailable',
+              'Upgrade time needs an XP rate from a single-target run in Standard mode.',
+            )
+          : t('common:vue.home.levelEtaMissingResult', 'Run a single-target simulation first to show upgrade time.'),
       });
     } else if (eta.status === 'zero_xp_rate') {
       cards.push({
@@ -203,3 +223,17 @@ function formatEtaCompletionTime(hours) {
   });
 }
 </script>
+
+<style scoped>
+.level-fields {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+@container (width < 46rem) {
+  .level-fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.75rem), 1fr));
+  }
+  .level-fields input {
+    padding-inline: 0.5rem;
+  }
+}
+</style>

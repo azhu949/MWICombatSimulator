@@ -96,6 +96,7 @@ export function foodOptimizerBusy(store) {
   return (
     store.runtime.isRunning ||
     store.isAnyQueueRunning ||
+    store.ironcowOptimizer?.runtime?.isRunning ||
     store.advisor.runtime?.isRunning ||
     store.advisor.runtime?.scanInFlight ||
     store.triggerOptimizer?.runtime?.isRunning ||

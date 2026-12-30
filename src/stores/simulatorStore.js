@@ -315,6 +315,12 @@ export const useSimulatorStore = defineStore('simulator', {
         ...createAdvisorState(),
         ...loadAdvisorSettingsFromStorage(),
       },
+      ironcowOptimizer: {
+        sources: {},
+        draft: null,
+        reports: {},
+        runtime: { goal: '', isRunning: false, cancelled: false, phase: '', completed: 0, total: 0, error: '' },
+      },
       foodOptimizer: createFoodOptimizerState(),
       triggerOptimizer: createTriggerOptimizerState(),
       budgetOptimizer: createBudgetOptimizerState(),
@@ -683,6 +689,18 @@ export const useSimulatorStore = defineStore('simulator', {
       this.results.activeResultPlayerHrid = summaryRow?.playerHrid || targetPlayerHrid;
       return this.results.activeResultPlayerHrid;
     },
+    resetIroncowInputs(replacedIds = this.players.map((p) => p.id)) {
+      // Imported character slots can reuse the same IDs. Never transfer a previous
+      // character's inventory or book progress to its replacement.
+      const state = this.ironcowOptimizer;
+      for (const id of replacedIds) delete state.sources[id];
+      state.draft = null;
+      state.reports = {};
+      if (!state.runtime.isRunning) {
+        state.runtime.phase = '';
+        state.runtime.error = '';
+      }
+    },
     clearOtherPlayersForSoloImport(targetPlayerId = this.activePlayerId) {
       const normalizedTargetId = String(targetPlayerId || this.activePlayerId);
       const hasTargetPlayer = this.players.some((player) => String(player.id) === normalizedTargetId);
@@ -715,6 +733,7 @@ export const useSimulatorStore = defineStore('simulator', {
         this.setImportedProfileState(player.id, false);
       }
 
+      this.resetIroncowInputs(this.players.filter((p) => String(p.id) !== normalizedTargetId).map((p) => p.id));
       this.persistPlayerAchievements();
       return true;
     },
@@ -750,6 +769,7 @@ export const useSimulatorStore = defineStore('simulator', {
         this.setImportedProfileState(playerId, false);
       }
 
+      this.resetIroncowInputs(normalizedIds);
       this.persistPlayerAchievements();
       return true;
     },
@@ -843,6 +863,7 @@ export const useSimulatorStore = defineStore('simulator', {
 
         try {
           let nextPlayers = [...this.players];
+          const sources = {};
           let preferredSimulationSettings = null;
           let fallbackSimulationSettings = null;
 
@@ -852,6 +873,7 @@ export const useSimulatorStore = defineStore('simulator', {
               nextPlayers.find((player) => String(player.id) === String(playerId)) || createEmptyPlayerConfig(playerId);
 
             const parsed = parseSoloImportConfig(snapshotText, sourcePlayer, this.simulationSettings);
+            if (parsed.ironcowSource) sources[playerId] = parsed.ironcowSource;
             this.ensurePlayerConfig(parsed.player);
             nextPlayers = nextPlayers.map((player) =>
               String(player.id) === String(playerId) ? parsed.player : player,
@@ -881,6 +903,8 @@ export const useSimulatorStore = defineStore('simulator', {
           });
           this.persistPlayerAchievements();
           // 快照恢复同样整体替换玩家配置，触发器/预算优化结果随之失效。
+          this.resetIroncowInputs(loadedPlayerIds);
+          Object.assign(this.ironcowOptimizer.sources, sources);
           this.resetTriggerOptimizerResults();
           this.resetBudgetOptimizerResults();
 
@@ -1250,6 +1274,7 @@ export const useSimulatorStore = defineStore('simulator', {
           this.setImportedBaselineSnapshot(player.id, player);
         });
         // 玩家配置被整体替换，既有触发器/预算优化结果不再对应任何当前输入。
+        this.resetIroncowInputs();
         this.resetTriggerOptimizerResults();
         this.resetBudgetOptimizerResults();
         this.simulationSettings = {
@@ -1308,6 +1333,8 @@ export const useSimulatorStore = defineStore('simulator', {
         this.setImportedProfileState(targetId, true);
         this.setImportedBaselineSnapshot(targetId, result.player);
         // 玩家配置被替换，既有触发器/预算优化结果不再对应任何当前输入。
+        this.resetIroncowInputs([targetId]);
+        if (result.ironcowSource) this.ironcowOptimizer.sources[targetId] = result.ironcowSource;
         this.resetTriggerOptimizerResults();
         this.resetBudgetOptimizerResults();
         this.simulationSettings = {

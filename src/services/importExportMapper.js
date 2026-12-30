@@ -27,6 +27,9 @@ import {
   readLabyrinthShopUpgradeLevel,
 } from '../shared/labyrinthShopUpgrades.js';
 import { sanitizeAssetScorePayload } from './assetScorePresentation.js';
+import { ironcowGrowthItems } from './ironcowSupply.js';
+import { ironcowSkillLevels } from './ironcowRequirements.js';
+import { normalizeSkillingProfile } from './skillingImportMapper.js';
 
 const NON_WEAPON_SLOTS = EQUIPMENT_SLOT_KEYS.filter((slot) => slot !== 'weapon');
 const COMBAT_ABILITY_SLOT_COUNT = 5;
@@ -952,7 +955,7 @@ function sanitizeCraftingTeaSlots(raw) {
   return result;
 }
 
-function readCharacterGear(parsed) {
+function readCharacterGear(parsed, stock = null, worn = null) {
   const equipped = {};
   const inventory = new Map();
   const ownerId = parsed.character?.id ?? parsed.sharableCharacter?.id;
@@ -973,9 +976,23 @@ function readCharacterGear(parsed) {
 
     if (location === '/item_locations/inventory') {
       inventory.set(itemHrid, Math.max(inventory.get(itemHrid) ?? 0, enhancementLevel));
+      const rawCount = entry.count ?? rawEntry.count;
+      const count = typeof rawCount === 'number' || typeof rawCount === 'string' ? Number(rawCount) : NaN;
+      if (
+        stock &&
+        Number.isSafeInteger(count) &&
+        count > 0 &&
+        itemHrid !== '/items/coin' &&
+        ironcowGrowthItems().has(itemHrid) &&
+        (!itemDetailIndex[itemHrid]?.equipmentType || enhancementLevel === 0)
+      ) {
+        const total = (stock[itemHrid] || 0) + count;
+        if (Number.isSafeInteger(total)) stock[itemHrid] = total;
+      }
       continue;
     }
 
+    worn?.push({ itemHrid, itemLocationHrid: location, enhancementLevel, count: 1 });
     const slot = resolveEquipmentSlotFromItemLocationHrid(location);
     if (slot) {
       equipped[slot] = { itemHrid, enhancementLevel };
@@ -983,6 +1000,33 @@ function readCharacterGear(parsed) {
   }
 
   return { equipped, inventory };
+}
+
+function readIroncowSkills(parsed, worn) {
+  const { skills, equipment, talismans, buffsBySource, drinkSlotsByActionType } = normalizeSkillingProfile({
+    ...parsed,
+    characterItems: worn ?? [],
+  });
+  // A shared or partial snapshot can verify equipment requirements even when
+  // it cannot supply a personal production estimate.
+  if (
+    !worn ||
+    !['cooking', 'brewing', 'foraging', 'milking', 'woodcutting', 'cheesesmithing', 'tailoring', 'crafting'].some(
+      (k) => skills['/skills/' + k],
+    )
+  )
+    return { skillLevels: ironcowSkillLevels({ skilling: { skills } }), skilling: null };
+  // Keep explicit expiry data for the voluntary short-run estimate. Imported
+  // personal drink buffs would duplicate the effects of the same active slots.
+  return {
+    skilling: {
+      skills,
+      equipment: equipment.filter((e) => e.isEquipped),
+      talismans,
+      buffsBySource,
+      drinkSlotsByActionType,
+    },
+  };
 }
 
 function extractCurrentCharacterAbilities(parsed) {
@@ -1475,6 +1519,11 @@ function importShareableProfile(parsed, existingPlayer, existingSimulationSettin
     }),
     simulationSettings: extractShareableSimulationSettings(parsed, existingSimulationSettings),
     detectedFormat: 'main-site-share-profile',
+    ironcowSource: {
+      owner: String(profile.sharableCharacter?.id || ''),
+      inventory: null,
+      ...readIroncowSkills(profile),
+    },
     combatConfigSource: snapshotLabel,
   };
 }
@@ -1602,7 +1651,9 @@ function importMainSiteCurrentCharacter(parsed, existingPlayer, existingSimulati
         ).player
       : null;
   if (!combatPlayer) requireCompleteCombatSnapshot(parsed, 'current-character', true);
-  const gear = combatPlayer ? null : readCharacterGear(parsed);
+  const inventory = parsed.characterItems && typeof parsed.characterItems === 'object' ? {} : null;
+  const worn = [];
+  const gear = readCharacterGear(parsed, inventory, worn);
   const fallbackPlayer = deepClone(existingPlayer || createEmptyPlayerConfig(1));
   const rawPlayer = {
     id: String(fallbackPlayer.id || '1'),
@@ -1676,6 +1727,11 @@ function importMainSiteCurrentCharacter(parsed, existingPlayer, existingSimulati
     }),
     simulationSettings,
     detectedFormat: 'main-site-current-character',
+    ironcowSource: {
+      owner: String(parsed.character?.id || ''),
+      inventory,
+      ...readIroncowSkills(parsed, worn),
+    },
     combatConfigSource: combatPlayer ? selected.label : 'current-character',
     labyrinthUpgradesImport,
   };

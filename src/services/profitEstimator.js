@@ -512,7 +512,7 @@ function getProfitDropMaps(simResult, playerHrid, options = {}) {
  * 地牢（isDungeon）、null 与非对象输入一律返回空 Map。
  * 刷图推荐器铁牛模式用它把所选目标物品折算成掉落/h。
  */
-export function buildNoRngDropCountMap(simResult, playerHrid) {
+export function buildNoRngDropCountMap(simResult, playerHrid, { exactPlayer = false } = {}) {
   const dropCountMap = new Map();
   // 非对象输入（null/原始值）与地牢一律返回空 Map：原始值在严格模式下
   // 不可写属性，提前排除以免下方缓存写入抛 TypeError。
@@ -520,7 +520,8 @@ export function buildNoRngDropCountMap(simResult, playerHrid) {
     return dropCountMap;
   }
 
-  const resolvedPlayer = resolvePlayerFromSimResult(simResult, playerHrid);
+  if (exactPlayer && !hasPlayerScopedData(simResult, playerHrid)) return dropCountMap;
+  const resolvedPlayer = exactPlayer ? playerHrid : resolvePlayerFromSimResult(simResult, playerHrid);
   // 同一 simResult 的同一玩家会被重复调用：advisor 铁牛模式的
   // summarizeAdvisorTargetResult 里，利润路径（summarizeResult→
   // estimateNoRngProfit）与掉落路径（buildAdvisorDropRateMetrics）对 metric

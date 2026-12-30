@@ -2,6 +2,11 @@ import sharedWorkerClient, { WorkerClient } from './workerClient.js';
 
 export const DEDICATED_WORKER_SCOPE_QUEUE = 'queue';
 export const DEDICATED_WORKER_SCOPE_ADVISOR = 'advisor';
+export const DEDICATED_WORKER_SCOPE_IRONCOW = 'ironcow-optimizer';
+
+export function stopIroncowWorkerRuns() {
+  cancelDedicatedWorkerRuns((handle) => handle.scope === DEDICATED_WORKER_SCOPE_IRONCOW);
+}
 export const DEDICATED_WORKER_SCOPE_EXPERIMENTAL = 'experimental';
 // 技能触发器优化器：每个候选评估各起一个专用 worker。
 export const DEDICATED_WORKER_SCOPE_TRIGGER_OPTIMIZER = 'trigger-optimizer';

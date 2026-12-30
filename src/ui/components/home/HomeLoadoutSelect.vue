@@ -1,6 +1,10 @@
 <template>
-  <div v-if="visibleLoadouts.length > 0" class="mt-3 border-t border-border pt-3" data-loadout-controls>
-    <label class="block">
+  <div
+    v-if="visibleLoadouts.length > 0"
+    :class="compact ? 'flex min-w-0 basis-full flex-wrap items-end gap-2' : 'mt-3 border-t border-border pt-3'"
+    data-loadout-controls
+  >
+    <label :class="compact ? 'min-w-0 max-w-sm flex-1 basis-40' : 'block'">
       <span class="control-label">{{ t('common:vue.home.loadout.selectLabel', 'Loadout') }}</span>
       <Select v-model="selectedLoadoutId">
         <SelectTrigger :aria-label="t('common:vue.home.loadout.selectLabel', 'Loadout')" />
@@ -11,12 +15,12 @@
         </SelectContent>
       </Select>
     </label>
-    <div class="mt-2 flex flex-wrap gap-2">
+    <div :class="compact ? 'contents' : 'mt-2 flex flex-wrap gap-2'">
       <button type="button" class="button-primary" :disabled="!selectedLoadoutId" @click="requestApplySelectedLoadout">
         {{ t('common:vue.home.loadout.apply', 'Apply') }}
       </button>
     </div>
-    <p class="mt-2 text-xs text-muted-foreground">
+    <p class="text-xs text-muted-foreground" :class="compact ? 'min-w-0 flex-1 basis-64 pb-1' : 'mt-2'">
       {{
         t(
           'common:vue.home.loadout.hint',
@@ -60,6 +64,7 @@ import { useI18nText } from '../../composables/useI18nText.js';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '../ui/select/index.js';
 import BaseModal from '../BaseModal.vue';
 
+const props = defineProps({ compact: Boolean, blockPlayerConfigReplacement: Function });
 const simulator = useSimulatorStore();
 const { t } = useI18nText();
 const { activePlayer } = useHomeBuildComparison();
@@ -131,7 +136,7 @@ watch(
 // 且没有撤销入口：单击 Apply 只打开确认弹窗，确认后才写入，写入的仍是打开弹窗时选中的那一套
 // （弹窗期间配装列表被外部刷新也不会改成别的配装）。
 function requestApplySelectedLoadout() {
-  if (!selectedLoadoutId.value) {
+  if (!selectedLoadoutId.value || props.blockPlayerConfigReplacement?.()) {
     return;
   }
   pendingLoadoutId.value = selectedLoadoutId.value;
@@ -146,7 +151,7 @@ function closeApplyConfirm() {
 function confirmApplySelectedLoadout() {
   const loadoutId = pendingLoadoutId.value;
   closeApplyConfirm();
-  if (loadoutId) {
+  if (loadoutId && !props.blockPlayerConfigReplacement?.()) {
     simulator.applyActivePlayerLoadout(loadoutId);
   }
 }

@@ -151,10 +151,36 @@
       />
 
       <main class="mx-auto w-full max-w-[1500px] px-3 py-4 sm:px-5 sm:py-5">
-        <!-- 铁牛模式：开放「首页」（玩家数据导入的唯一入口）与「刷图推荐」页，
-             其余路由仍替换为筹备中空态；补丁说明页正常渲染。 -->
         <div
-          v-if="isIroncowMode && route.name !== 'patch-notes' && route.name !== 'home' && route.name !== 'advisor'"
+          v-if="ironcowRun?.isRunning && (!isIroncowMode || route.meta.ironcowGoal !== ironcowRun.goal)"
+          class="surface-panel mb-4 flex flex-wrap items-center gap-3 text-sm"
+          role="status"
+        >
+          <RouterLink
+            v-if="isIroncowMode"
+            :to="{ name: `ironcow-${ironcowRun.goal}` }"
+            class="font-semibold text-primary underline underline-offset-4"
+          >
+            {{ t(`common:ironcowOptimizer.${ironcowRun.goal}`) }}
+          </RouterLink>
+          <strong v-else>{{ t('common:menu.ironcowOptimizer', 'Iron Cow Optimizer') }}</strong>
+          <span v-if="ironcowRun.total">{{ ironcowRun.completed }} / {{ ironcowRun.total }}</span>
+          <span v-else>{{ t(`common:ironcowOptimizer.${ironcowRun.phase}`) }}</span>
+          <button type="button" class="button-secondary" :disabled="ironcowRun.cancelled" @click="stopIroncowRun">
+            {{ t('common:ironcowOptimizer.stop', 'Stop') }}
+          </button>
+        </div>
+        <div v-if="route.meta.ironcowOnly && !isIroncowMode" class="surface-panel text-sm">
+          {{ t('common:ironcowOptimizer.switchMode', 'Switch to Iron Cow Mode to use this page.') }}
+        </div>
+        <div
+          v-else-if="
+            isIroncowMode &&
+            !route.meta.ironcowOnly &&
+            route.name !== 'patch-notes' &&
+            route.name !== 'home' &&
+            route.name !== 'advisor'
+          "
           class="flex min-h-[50vh] items-center justify-center"
           data-ironcow-placeholder
         >
@@ -790,7 +816,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { RouterView, useRoute, useRouter } from 'vue-router';
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { AlertTriangle, Languages, Moon, Sun } from '@lucide/vue';
 import {
   houseRoomDetailIndex as houseRoomDetailMap,
@@ -816,6 +842,7 @@ import {
 // 顶栏模式切换兜底专用：触发器优化器运行注册表在两版统一忙碌清单之外（轻量模块，仅依赖
 // simulatorWorkerRuns，可安全静态引入，无主包体积风险）。
 import { hasTriggerOptimizerRunInProgress } from '../services/triggerOptimizerRunRegistry.js';
+import { stopIroncowWorkerRuns } from '../services/simulatorWorkerRuns.js';
 import { useGameDataText } from './composables/useGameDataText.js';
 import { useI18nText } from './composables/useI18nText.js';
 import { useTheme } from './composables/useTheme.js';
@@ -908,6 +935,7 @@ const { getAbilityName, getActionName, getEquipmentSlotName, getHouseRoomName, g
 // 空态占位、战斗工具栏与市场价指示器隐藏、侧边栏只留底部通用入口；状态与
 // 持久化由 store 承载（simulator.gameMode / setGameMode）。
 const isIroncowMode = computed(() => simulator.gameMode === GAME_MODE_IRONCOW);
+const ironcowRun = computed(() => simulator.ironcowOptimizer?.runtime);
 const showCombatToolbar = computed(() => !isIroncowMode.value && route.meta?.showCombatToolbar !== false);
 // 顶栏玩家卡片条：铁牛态不显示战斗指令栏（不跑模拟），但角色选择与命名是纯配置入口，
 // 与金币市场无关——保留显示；其中的资产分徽章按模式关闭（铁牛不算金币口径的价值）。
@@ -999,6 +1027,10 @@ const gameModeToggleAriaLabel = computed(() => {
     ? t('common:vue.app.switchToStandardMode', 'Switch to Standard Mode')
     : t('common:vue.app.switchToIroncowMode', 'Switch to Iron Cow Mode');
 });
+function stopIroncowRun() {
+  simulator.ironcowOptimizer.runtime.cancelled = true;
+  stopIroncowWorkerRuns();
+}
 function toggleGameMode() {
   // 点击时刻的非响应式兜底，拦截两类响应式清单不可见 / 失真的窗口：完整版
   // isSimulationBusy 拦预算优化注册表收尾等非响应式模块级窗口（只登记非响应式句柄 /
@@ -1029,6 +1061,7 @@ function toggleGameMode() {
     notifyModeSwitchLocked();
     return;
   }
+  if (isIroncowMode.value && route.meta.ironcowOnly) router.replace({ name: 'home' });
   simulator.setGameMode(isIroncowMode.value ? GAME_MODE_STANDARD : GAME_MODE_IRONCOW);
 }
 

@@ -167,6 +167,7 @@ export function summarizeAdvisorTargetResult(
   const fallbackKillsPerHour = toFiniteNumber(simResult?.encounters, 0) / hours;
   // 铁牛口径：掉落与消耗都只统计 metric player 本人，保证产出与投入同主体。
   const efficiencyMetrics = computeIroncowEfficiencyMetrics({
+    enabled: dropItemHrids.length > 0,
     simResult,
     playerHrid: metricPlayerHrid,
     hours,

@@ -1,15 +1,21 @@
 <template>
-  <div class="space-y-4 xl:col-span-12">
+  <div :class="isIroncowMode ? 'min-w-0' : 'space-y-4 xl:col-span-12'">
     <div class="surface-panel">
-      <h2 class="mb-3 font-heading text-lg font-semibold text-primary">
+      <h2
+        :class="
+          isIroncowMode ? 'mb-2 font-heading font-semibold' : 'mb-3 font-heading text-lg font-semibold text-primary'
+        "
+      >
         {{ getOfficialGameText('equipmentPanel', 'title', 'Equipment') }}
       </h2>
-      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div
+        :class="isIroncowMode ? 'equipment-fields grid gap-x-4 gap-y-2' : 'grid gap-3 md:grid-cols-2 xl:grid-cols-3'"
+      >
         <div
           v-for="slot in equipmentSlots"
           :key="slot"
           :class="[
-            'rounded-md border p-3',
+            isIroncowMode ? 'min-w-0 rounded-md' : 'rounded-md border p-3',
             isEquipmentSlotChanged(slot) ? 'border-primary/40 bg-primary/10' : 'border-border',
           ]"
         >
@@ -180,3 +186,20 @@ function clampSlotEnhancementLevel(slot) {
   target.enhancementLevel = Number.isFinite(parsed) ? Math.min(Math.max(parsed, 0), 20) : 0;
 }
 </script>
+
+<style scoped>
+.equipment-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+@container (21rem <= width < 34rem) {
+  .equipment-fields > div {
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .equipment-fields .control-label {
+    margin: 0;
+  }
+}
+</style>

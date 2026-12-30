@@ -188,6 +188,7 @@ function otherRunsBusy(store) {
   return (
     Boolean(store.runtime?.isRunning) ||
     Boolean(store.isAnyQueueRunning) ||
+    Boolean(store.ironcowOptimizer?.runtime?.isRunning) ||
     Boolean(store.advisor?.runtime?.isRunning) ||
     Boolean(store.advisor?.runtime?.scanInFlight) ||
     Boolean(store.foodOptimizer?.runtime?.isRunning) ||

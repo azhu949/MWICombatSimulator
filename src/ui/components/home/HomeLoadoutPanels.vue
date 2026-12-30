@@ -1,14 +1,18 @@
 <template>
-  <div class="grid gap-4 lg:grid-cols-2">
+  <div :class="isIroncowMode ? 'loadout-fields grid items-start gap-3' : 'grid gap-4 lg:grid-cols-2'">
     <div class="surface-panel">
-      <h2 class="mb-3 font-heading text-lg font-semibold text-primary">
+      <h2
+        :class="
+          isIroncowMode ? 'mb-2 font-heading font-semibold' : 'mb-3 font-heading text-lg font-semibold text-primary'
+        "
+      >
         {{ t('common:vue.home.foodDrinksTitle', 'Food & Drinks') }}
       </h2>
-      <div class="space-y-3">
+      <div :class="isIroncowMode ? 'space-y-2' : 'space-y-3'">
         <div v-for="slotIndex in 3" :key="`food-${slotIndex}`" class="grid gap-2">
           <div
             :class="[
-              'rounded-md border p-2',
+              isIroncowMode ? 'consumable-row min-w-0 rounded-md' : 'rounded-md border p-2',
               foodSlotChangedFlags[slotIndex - 1] ? 'border-primary/40 bg-primary/10' : 'border-border',
             ]"
           >
@@ -46,11 +50,11 @@
           </div>
         </div>
       </div>
-      <div class="mt-3 space-y-3">
+      <div :class="isIroncowMode ? 'mt-3 space-y-2 border-t border-border pt-3' : 'mt-3 space-y-3'">
         <div v-for="slotIndex in 3" :key="`drink-${slotIndex}`" class="grid gap-2">
           <div
             :class="[
-              'rounded-md border p-2',
+              isIroncowMode ? 'consumable-row min-w-0 rounded-md' : 'rounded-md border p-2',
               drinkSlotChangedFlags[slotIndex - 1] ? 'border-primary/40 bg-primary/10' : 'border-border',
             ]"
           >
@@ -91,7 +95,11 @@
     </div>
 
     <div class="surface-panel">
-      <h2 class="mb-1 font-heading text-lg font-semibold text-primary">
+      <h2
+        :class="
+          isIroncowMode ? 'mb-1 font-heading font-semibold' : 'mb-1 font-heading text-lg font-semibold text-primary'
+        "
+      >
         {{ getOfficialGameText('abilitiesPanel', 'title', 'Abilities') }}
       </h2>
       <p class="mb-3 text-xs text-muted-foreground">
@@ -102,16 +110,22 @@
           )
         }}
       </p>
-      <div class="space-y-3">
+      <div :class="isIroncowMode ? 'divide-y divide-border' : 'space-y-3'">
         <div
           v-for="slotIndex in 5"
           :key="`ability-${slotIndex}`"
           :class="[
-            'rounded-md border p-2',
+            isIroncowMode ? 'min-w-0 py-2 first:pt-0 last:pb-0' : 'rounded-md border p-2',
             abilitySlotChangedFlags[slotIndex - 1] ? 'border-primary/40 bg-primary/10' : 'border-border',
           ]"
         >
-          <div class="grid gap-2 sm:grid-cols-[1fr_88px]">
+          <div
+            :class="
+              isIroncowMode
+                ? 'ability-row grid grid-cols-[minmax(0,1fr)_4.5rem] items-end gap-2'
+                : 'grid gap-2 sm:grid-cols-[1fr_88px]'
+            "
+          >
             <div>
               <div class="flex items-center justify-between gap-2">
                 <span class="control-label min-w-0 truncate">
@@ -158,6 +172,7 @@
               <label class="control-label">{{ t('common:vue.home.levelShort', 'Lv') }}</label>
               <input
                 v-model.number="activePlayer.abilities[slotIndex - 1].level"
+                :aria-label="`${triggerController.getAbilitySlotLabel(slotIndex - 1)} ${t('common:vue.home.levelShort', 'Lv')}`"
                 class="control-input"
                 type="number"
                 min="1"
@@ -216,6 +231,7 @@ import { computed } from 'vue';
 import { ArrowDown, ArrowUp } from '@lucide/vue';
 import { abilityDetailIndex as abilityDetailMap } from '../../../shared/gameDataIndex.js';
 import { MAX_TRIGGER_COUNT } from '../../../services/triggerMapper.js';
+import { GAME_MODE_IRONCOW } from '../../../services/gameMode.js';
 import { normalizeAbilitySlotIndex } from '../../../services/utils.js';
 import { useSimulatorStore } from '../../../stores/simulatorStore.js';
 import { useHomeBuildComparison } from '../../composables/useHomeBuildComparison.js';
@@ -229,6 +245,7 @@ const props = defineProps({
   triggerController: { type: Object, required: true },
 });
 const simulator = useSimulatorStore();
+const isIroncowMode = computed(() => simulator.gameMode === GAME_MODE_IRONCOW);
 const { t } = useI18nText();
 const { getAbilityName, getItemName, getOfficialGameText } = useGameDataText();
 const { activePlayer, foodSlotChangedFlags, drinkSlotChangedFlags, abilitySlotChangedFlags } = useHomeBuildComparison();
@@ -257,7 +274,9 @@ const emptyOption = computed(() => ({ value: '', label: t('common:vue.common.non
 const foodComboboxOptions = computed(() => [emptyOption.value, ...simulator.options.food.map(itemOption)]);
 const drinkComboboxOptions = computed(() => [emptyOption.value, ...simulator.options.drinks.map(itemOption)]);
 const abilityUpgradeCostDrafts = computed(() =>
-  Array.from({ length: 5 }, (_, slotIndex) => simulator.resolveActivePlayerAbilityUpgradeCostDraft(slotIndex)),
+  isIroncowMode.value
+    ? []
+    : Array.from({ length: 5 }, (_, slotIndex) => simulator.resolveActivePlayerAbilityUpgradeCostDraft(slotIndex)),
 );
 
 // 缓存 targetView：模板原先每个槽位调用 4 次 targetView（每次含多次 JSON.stringify + sanitizeTriggerList），
@@ -330,3 +349,26 @@ function swapAbilitySlots(fromIndex, toIndex) {
   }
 }
 </script>
+
+<style scoped>
+.consumable-row {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  column-gap: 0.5rem;
+  align-items: center;
+}
+.consumable-row > .control-label {
+  margin: 0;
+}
+.consumable-row > [data-trigger-target] {
+  grid-column: 1 / -1;
+}
+.ability-row input[type='number'] {
+  padding-inline: 0.5rem;
+}
+@container (width >= 49rem) {
+  .loadout-fields {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+</style>

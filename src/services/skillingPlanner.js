@@ -127,7 +127,7 @@ function addBonusTotals(...sources) {
   return result;
 }
 
-function buffExpirationAt(buff) {
+export function buffExpirationAt(buff) {
   const duration = Math.max(0, finiteNumber(buff?.duration, 0));
   if (duration <= 0) {
     return null;
@@ -1101,6 +1101,61 @@ function drinkLoadoutSignature(loadout) {
     .join('|');
 }
 
+// The combat supply planner needs production rates without building a market ledger.
+export function skillingActionRates(action, skillLevel, bonuses, abundance = 0) {
+  const actionLevel = finiteNumber(action?.levelRequirement?.level, 1) + bonuses.actionLevel;
+  const effectiveSkillLevel = Math.max(1, finiteNumber(skillLevel, 1) + bonuses.skillLevel);
+  const levelEfficiency = Math.max(0, effectiveSkillLevel - actionLevel) / 100;
+  const actionSeconds = Math.max(
+    SKILLING_MIN_ACTION_SECONDS,
+    finiteNumber(action?.baseTimeSeconds, SKILLING_MIN_ACTION_SECONDS) / Math.max(EPSILON, 1 + bonuses.actionSpeed),
+  );
+  const efficiencyMultiplier = 1 + bonuses.efficiency + levelEfficiency;
+  const actionsPerHour = efficiencyMultiplier > EPSILON ? (3600 / actionSeconds) * efficiencyMultiplier : 0;
+  const artisanMultiplier = Math.max(0, 1 - clamp(bonuses.artisan, 0, 0.95));
+  const outputMultiplier = Math.max(0, 1 + bonuses.outputQuantity) * (1 + 2 * abundance);
+  return {
+    actionsPerHour,
+    actionSeconds,
+    artisanMultiplier,
+    outputMultiplier,
+    unlocked: effectiveSkillLevel >= actionLevel,
+  };
+}
+
+export function equippedSkillingBonuses(profile, actionTypeHrid, skillHrid, useTea = false, now = Date.now()) {
+  const { totals } = collectSkillingProfileBonuses(profile, actionTypeHrid, skillHrid, now);
+  const equipped = [];
+  let slots = 1;
+  for (const instance of profile.equipment) {
+    if (!instance.isEquipped) continue;
+    const definition = defaultSkillingData.equipment.find((item) => item.hrid === instance.itemHrid);
+    if (!definition) continue;
+    const stats = resolveEnhancedEquipmentStats(instance, definition, defaultSkillingData.totalBonusMultipliers);
+    equipped.push(equipmentBonusesForSkill(stats, skillHrid));
+    slots = Math.max(slots, 1 + (definition.drinkSlots || 0));
+  }
+  const drinks = [];
+  const occupied = new Set();
+  if (useTea) {
+    for (const drink of importedDrinkSlots(profile, actionTypeHrid, defaultSkillingData)) {
+      if (!drink.usableInActionTypeMap?.[actionTypeHrid] || !(drink.durationSeconds > 0)) continue;
+      if (drink.buffs.some((b) => occupied.has(b.uniqueHrid))) continue;
+      drinks.push(drink);
+      for (const buff of drink.buffs) occupied.add(buff.uniqueHrid);
+      if (drinks.length === slots) break;
+    }
+  }
+  const concentration = Math.max(1, 1 + equipped.reduce((s, b) => s + b.drinkConcentration, 0));
+  const byDrink = Object.fromEntries(drinks.map((d) => [d.hrid, concentration]));
+  const effects = drinkBonuses(drinks, skillHrid, byDrink, 1 + (totals.invigoration || 0));
+  return {
+    ...addBonusTotals(totals, ...equipped, effects),
+    abundance: totals.abundance || 0,
+    teas: drinks.map((d) => ({ key: d.hrid, seconds: d.durationSeconds / concentration })),
+  };
+}
+
 export function calculateSkillingActionCandidate({
   action,
   skillHrid,
@@ -1143,15 +1198,13 @@ export function calculateSkillingActionCandidate({
     rareFind: finiteNumber(equipmentLoadout?.bonuses?.rareFind, 0),
   };
   const bonuses = addBonusTotals(externalBonuses, drinks, equipment);
-  const actionLevel = finiteNumber(action?.levelRequirement?.level, 1) + bonuses.actionLevel;
-  const effectiveSkillLevel = Math.max(1, finiteNumber(skillLevel, 1) + bonuses.skillLevel);
-  const levelEfficiency = Math.max(0, effectiveSkillLevel - actionLevel) / 100;
-  const actionSeconds = Math.max(
-    SKILLING_MIN_ACTION_SECONDS,
-    finiteNumber(action?.baseTimeSeconds, SKILLING_MIN_ACTION_SECONDS) / Math.max(EPSILON, 1 + bonuses.actionSpeed),
+  const abundance = GATHERING_SKILL_KEYS.has(skill) ? externalBonuses?.abundance || 0 : 0;
+  const { actionsPerHour, actionSeconds, artisanMultiplier, outputMultiplier } = skillingActionRates(
+    action,
+    skillLevel,
+    bonuses,
+    abundance,
   );
-  const efficiencyMultiplier = 1 + bonuses.efficiency + levelEfficiency;
-  const actionsPerHour = efficiencyMultiplier > EPSILON ? (3600 / actionSeconds) * efficiencyMultiplier : 0;
   const experiencePerAction =
     roundExperience(
       finiteNumber(action?.experienceGain?.value, 0) *
@@ -1202,9 +1255,6 @@ export function calculateSkillingActionCandidate({
   const durationSeconds = durationHours * 3600;
   const requiredItems = {};
   const outputItems = {};
-  const artisanMultiplier = Math.max(0, 1 - clamp(bonuses.artisan, 0, 0.95));
-  const abundance = GATHERING_SKILL_KEYS.has(skill) ? externalBonuses?.abundance || 0 : 0;
-  const outputMultiplier = Math.max(0, 1 + bonuses.outputQuantity) * (1 + 2 * abundance);
   if (externalBonuses?.prosperity && PROSPERITY_SKILL_KEYS.has(skill)) {
     const vendorValue = (action?.outputItems || []).reduce(
       (sum, item) => sum + finiteNumber(itemVendorPriceByHrid[item.itemHrid]) * finiteNumber(item.count),
