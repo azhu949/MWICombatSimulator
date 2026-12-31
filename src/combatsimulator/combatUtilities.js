@@ -57,6 +57,13 @@ class CombatUtilities {
     return power ? 1 + power * Math.min(1, Math.max(0, target.combatDetails.maxHitpoints / 10000)) : 1;
   }
 
+  // 与 Rust 引擎一致，先缩小随机区间，避免把低伤害集中到下限。
+  static getDamageRollMinimum(min, max, abilityEffect, consistency) {
+    if (abilityEffect?.combatStyleHrid === '/combat_styles/dragonbreath') return Math.max(min, max * 0.5);
+    if (!abilityEffect && consistency > 0) return Math.max(min, max * consistency);
+    return min;
+  }
+
   static getDamageTakenRatio(resistance, penetration) {
     const effective = resistance > 0 ? resistance / (1 + penetration) : resistance;
     return effective < 0 ? (100 - effective) / 100 : 100 / (100 + effective);
@@ -225,8 +232,12 @@ class CombatUtilities {
         overallResistanceDamageRatioFlat);
 
     const stats = source.combatDetails.combatStats;
-    if (!abilityEffect && stats.consistency)
-      sourceMinDamage = Math.max(sourceMinDamage, sourceMaxDamage * stats.consistency);
+    sourceMinDamage = CombatUtilities.getDamageRollMinimum(
+      sourceMinDamage,
+      sourceMaxDamage,
+      abilityEffect,
+      stats.consistency,
+    );
     if (Math.random() < critChance) {
       sourcePenetration += stats.shatter || 0;
       sourceMaxDamage = sourceMaxDamage * (1 + bonusCritDamage);

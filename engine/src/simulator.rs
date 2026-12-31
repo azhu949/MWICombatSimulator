@@ -3146,9 +3146,13 @@ impl CombatSimulator {
                 let id = self.take_event_id();
                 self.queue.add_event(SimEvent::AbilityCastEnd { time, id, source, ability_slot: slot });
                 used_ability = true;
-                // 2026-12-24 更新：蓄力技能（龙息 / 流星雨）施放后进入蓄力状态。
+                // 龙息、流星雨从蓄力起算冷却。眩晕或沉默取消结算，但不退还冷却。
                 if is_charged {
-                    self.arena.get_mut(source).is_charging = true;
+                    let unit = self.arena.get_mut(source);
+                    if let Some(ability) = &mut unit.abilities[slot] {
+                        ability.last_used = self.simulation_time;
+                        unit.is_charging = true;
+                    }
                 }
             }
             drop(prof_ability_cast);
@@ -4321,9 +4325,7 @@ impl CombatSimulator {
         true
     }
 
-    /// 只扣蓝 + 玩家侧蓝耗记账。`last_used` 的写入由调用方完成：取还式窗口内
-    /// （见 `try_use_ability`）技能槽位为 None，冷却时间戳写在调用方的 owned 副本上，
-    /// 随 restore 一并落回槽位。
+    /// 只扣蓝和记录玩家侧蓝耗。蓄力技能在排程时记录冷却，普通技能在结算时记录。
     fn spend_ability_mana(&mut self, source: UnitId, ability_hrid: Hrid, mana_cost: f64) {
         let is_player = self.arena.get(source).is_player;
         if is_player {
@@ -4356,14 +4358,15 @@ impl CombatSimulator {
             return Ok(false);
         };
 
+        self.arena.get_mut(source).is_charging = false;
         if !self.can_use_ability(source, ability.mana_cost, true) {
             self.arena.get_mut(source).abilities[slot] = Some(ability);
             return Ok(false);
         }
 
-        let time = self.simulation_time;
-        ability.last_used = time;
-        self.arena.get_mut(source).is_charging = false;
+        if !ability.is_charged {
+            ability.last_used = self.simulation_time;
+        }
         self.last_ability_damage_dealt = 0.0;
         self.spend_ability_mana(source, ability.hrid, ability.mana_cost);
 

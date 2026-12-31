@@ -332,7 +332,10 @@ pub fn process_attack_with_modifiers(
             + armor_damage_ratio_flat
             + overall_resistance_damage_ratio_flat);
 
-    if ability_effect.is_none() && stats.consistency > 0.0 {
+    // 掷伤害前缩小区间。龙息按实测取最大伤害的 50% 为下限，稳定只影响普攻。
+    if ability_effect.is_some() && combat_style == Hrid::COMBAT_STYLE_DRAGONBREATH {
+        source_min_damage = source_min_damage.max(source_max_damage * 0.5);
+    } else if ability_effect.is_none() && stats.consistency > 0.0 {
         source_min_damage = source_min_damage.max(source_max_damage * stats.consistency);
     }
     if rng.next_f64() < crit_chance {

@@ -1,4 +1,20 @@
 {
+  "2026年12月31日（v3.4.1）": {
+    "label": {
+      "zh": "2026年12月31日（v3.4.1）",
+      "en": "December 31, 2026 (v3.4.1)"
+    },
+    "bugFixes": {
+      "zh": [
+        "龙息技能的伤害下限改为最大伤害的 50%，稳定属性只影响普通攻击。",
+        "龙息与流星雨改为从开始蓄力时计算冷却，被眩晕或沉默取消时不退还冷却。"
+      ],
+      "en": [
+        "Dragonbreath damage now rolls between 50% of maximum and maximum; Consistency only affects basic attacks.",
+        "Dragonbreath and Meteor Shower now start their cooldown when charging begins; a stun or silence cancels the cast without refunding the cooldown."
+      ]
+    }
+  },
   "2026年12月30日（v3.4.0）": {
     "label": {
       "zh": "2026年12月30日（v3.4.0）",

@@ -1269,18 +1269,21 @@ function processAttackForCombatPreview(source, target, abilityEffect = null) {
     ? (abilityEffect.overallResistanceDamageRatio ?? 0) * source.combatDetails.totalOverallResistance
     : 0;
 
-  let sourceMinDamage =
+  const sourceMinDamage =
     sourceDamageMultiplier * (1 + baseDamageFlat + armorDamageRatioFlat + overallResistanceDamageRatioFlat);
-  let sourceMaxDamage =
+  const sourceMaxDamage =
     sourceDamageMultiplier *
     (baseDamageRatio * sourceAutoAttackMaxDamage +
       baseDamageFlat +
       armorDamageRatioFlat +
       overallResistanceDamageRatioFlat);
-  if (!abilityEffect && source.combatDetails.combatStats.consistency) {
-    sourceMinDamage = Math.max(sourceMinDamage, sourceMaxDamage * source.combatDetails.combatStats.consistency);
-  }
-  let damageRoll = getCombatPreviewDeterministicInt(sourceMinDamage, sourceMaxDamage);
+  const rollMin = CombatUtilities.getDamageRollMinimum(
+    sourceMinDamage,
+    sourceMaxDamage,
+    abilityEffect,
+    source.combatDetails.combatStats.consistency,
+  );
+  let damageRoll = getCombatPreviewDeterministicInt(rollMin, sourceMaxDamage);
   damageRoll *= 1 + source.combatDetails.combatStats.taskDamage;
   damageRoll *= 1 + target.combatDetails.combatStats.damageTaken;
   if (!abilityEffect) {
